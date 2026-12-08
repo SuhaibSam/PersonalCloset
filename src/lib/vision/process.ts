@@ -2,6 +2,7 @@
 
 import { DETECTION_LABELS, FASHION_LABELS, SEGMENT_LABELS, type CategoryId } from "../constants";
 import { vision } from "./client";
+import { decontaminate, keyMatte } from "./matte";
 import { aiAnalyze, aiRedraw, AiError, type AiItem } from "../ai";
 import {
   autoLevels, blurMask, boxArea, components, dominantColor, filterDetections, keepComponents,
@@ -499,13 +500,20 @@ export async function onWhite(cutout: Blob, side = 1024): Promise<Blob> {
   return toBlob(c, "image/jpeg", 0.92);
 }
 
-/** Take the AI-redrawn photo, cut it out and tidy it like any other item. */
+/**
+ * Take the AI-redrawn photo, cut it out and tidy it like any other item.
+ * Edge pixels are cleaned of background colour (no halo) and shadows are removed.
+ */
 export async function cutoutFromStudio(img: Blob, { straighten = false } = {}): Promise<Blob> {
   const src = await loadPhoto(img, 1200);
-  // AI studio photos have a flat, uniform background: a colour key cuts them out
-  // instantly. Only if that doesn't look right do we run the (slow) on-device model.
-  const key = keyOutBackground(src);
-  let alpha = key.alpha;
+  const W = src.width, H = src.height;
+  const ctx = src.getContext("2d", { willReadFrequently: true })!;
+  const data = ctx.getImageData(0, 0, W, H);
+
+  // Fast path: AI studio photos have a plain backdrop, so a colour key cuts them out
+  // instantly. If that can't be trusted, use the careful on-device model.
+  const key = keyMatte(data.data, W, H);
+  let alpha: Uint8Array = key.alpha;
   if (!key.ok) {
     try {
       alpha = await removeBgFull(src);
@@ -513,71 +521,18 @@ export async function cutoutFromStudio(img: Blob, { straighten = false } = {}): 
       /* keep the colour-key result */
     }
   }
-  const { labels, comps } = components(alpha, src.width, src.height);
+  const { labels, comps } = components(alpha, W, H);
   if (comps.length) {
     const biggest = comps.reduce((a, b) => (b.area > a.area ? b : a));
     // keep the main piece plus other real parts (the other shoe or earring, pieces of a thin chain), not specks
     const keep = new Set(comps.filter((c) => c.area >= Math.max(biggest.area * 0.03, 40)).map((c) => c.id));
-    keepComponents(alpha, src.width, src.height, labels, keep);
+    keepComponents(alpha, W, H, labels, keep);
   }
-  const cut = cutWithMask(src, { xmin: 0, ymin: 0, xmax: src.width, ymax: src.height }, alpha) ?? src;
+  decontaminate(data.data, alpha, W, H);
+  ctx.putImageData(data, 0, 0);
+  const cut = cutWithMask(src, { xmin: 0, ymin: 0, xmax: W, ymax: H }, alpha) ?? src;
   const { canvas } = finishItem(cut, { straighten, enhance: false });
   return encodeCutout(canvas);
-}
-
-type KeyResult = { alpha: Uint8Array; ok: boolean };
-
-/**
- * Remove a plain studio background: measure the background colour and how much it
- * varies along the photo's edges, flood-fill from the edges within that tolerance,
- * and say whether the result can be trusted. It can't if the garment's own colours
- * come close to the background (e.g. cream on light grey): then shaded parts of the
- * garment could be eaten away, so the caller uses the on-device model instead.
- */
-function keyOutBackground(src: Canvas): KeyResult {
-  const W = src.width, H = src.height;
-  const d = src.getContext("2d", { willReadFrequently: true })!.getImageData(0, 0, W, H).data;
-
-  // Background colour and noise from the border pixels.
-  const border: number[] = [];
-  const stepX = Math.max(1, Math.floor(W / 200)), stepY = Math.max(1, Math.floor(H / 200));
-  for (let x = 0; x < W; x += stepX) border.push(x, (H - 1) * W + x);
-  for (let y = 0; y < H; y += stepY) border.push(y * W, y * W + W - 1);
-  const med = (arr: number[]) => arr.slice().sort((a, b) => a - b)[arr.length >> 1];
-  const bg = [0, 1, 2].map((c) => med(border.map((p) => d[p * 4 + c])));
-  const dist = (p: number) => Math.abs(d[p * 4] - bg[0]) + Math.abs(d[p * 4 + 1] - bg[1]) + Math.abs(d[p * 4 + 2] - bg[2]);
-  const bd = border.map(dist).sort((a, b) => a - b);
-  const noise = bd[Math.floor(bd.length * 0.9)];
-  const tol = Math.min(30, Math.max(10, noise * 1.5 + 6));
-  const borderUniform = bd[Math.floor(bd.length * 0.97)] <= tol; // edges really are one plain colour
-
-  const alpha = new Uint8Array(W * H).fill(255);
-  const stack: number[] = [];
-  for (let x = 0; x < W; x++) stack.push(x, (H - 1) * W + x);
-  for (let y = 0; y < H; y++) stack.push(y * W, y * W + W - 1);
-  while (stack.length) {
-    const p = stack.pop()!;
-    if (!alpha[p] || dist(p) > tol) continue;
-    alpha[p] = 0;
-    const x = p % W, y = (p / W) | 0;
-    if (x > 0) stack.push(p - 1); if (x < W - 1) stack.push(p + 1);
-    if (y > 0) stack.push(p - W); if (y < H - 1) stack.push(p + W);
-  }
-
-  // How close do the garment's darkest/shadiest parts come to the background?
-  const fgDist: number[] = [];
-  let fg = 0;
-  const stride = Math.max(1, Math.floor((W * H) / 40000));
-  for (let p = 0; p < W * H; p++) {
-    if (!alpha[p]) continue;
-    fg++;
-    if (p % stride === 0) fgDist.push(dist(p));
-  }
-  fgDist.sort((a, b) => a - b);
-  const frac = fg / (W * H);
-  const closest = fgDist.length ? fgDist[Math.floor(fgDist.length * 0.05)] : 0;
-  const ok = borderUniform && frac > 0.02 && frac < 0.92 && closest > tol * 2.5;
-  return { alpha: blurMask(alpha, W, H, 1), ok };
 }
 
 // ───────────────────────── AI (Gemini) pipeline ─────────────────────────

@@ -1,3 +1,4 @@
+import { BACKDROPS } from "@/lib/vision/matte";
 import {
   friendlyGeminiError, generate, guard, IMAGE_MODEL, imageCallCost, json, readImage, recordUsage, REDRAW_RESERVE,
 } from "@/lib/server/ai";
@@ -7,7 +8,7 @@ export const maxDuration = 120;
 
 const SMALL = new Set(["jewelry", "bag", "accessory", "shoes"]);
 
-function prompt(description: string, box: number[] | null, light: boolean, category: string) {
+function prompt(description: string, box: number[] | null, backdrop: string, category: string) {
   const where = box && box.length === 4
     ? ` It is the item in the region from ${(box[1] / 10).toFixed(0)}% to ${(box[3] / 10).toFixed(0)}% across and ${(box[0] / 10).toFixed(0)}% to ${(box[2] / 10).toFixed(0)}% down the photo.`
     : "";
@@ -18,7 +19,8 @@ ${SMALL.has(category)
       ? "Arrange it as a clean jewellery catalogue shot: watches with the strap laid open or closed in a neat curve and the dial facing the camera, bracelets and bangles as neat circles, rings upright, necklaces and chains laid in a smooth curve, clasp closed. Show the item large in the frame."
       : "Show it as a clean catalogue product shot from the front (shoes as a neat pair at a slight angle), upright, perfectly in shape and centred, with a small margin around it."
     : "Lay it out perfectly flat and symmetrical, front side facing the camera, smooth and wrinkle-free as if freshly ironed, sleeves and legs straight and neat, centred with a small margin around it."}
-Plain solid ${light ? "dark charcoal grey (#5a5a5a)" : "pure white (#ffffff)"} background, soft even studio lighting, no shadow and no reflection, the background completely flat and uniform right up to the edges.
+Background: one plain solid ${BACKDROPS[backdrop]}, completely flat and uniform right up to the edges of the image.
+Soft even studio lighting. Absolutely no shadow (not even a contact shadow under the item), no reflection, no floor, no gradient, no vignette.
 Keep the item exactly the same: identical colours, fabric texture, proportions, prints, printed text and lettering, logos, labels, seams, buttons and trims. Do not add, remove or invent any details.`;
 }
 
@@ -30,13 +32,16 @@ export async function POST(req: Request) {
     const description = String(form.get("description") ?? "the main clothing item").slice(0, 1500);
     const box = JSON.parse(String(form.get("box") ?? "null"));
     const category = String(form.get("category") ?? "");
-    // Light items go on dark grey, everything else on white, so the item always stands out from its background.
+    // The analysis picks a backdrop that contrasts with every colour on the item; otherwise:
+    // light items go on charcoal, everything else on white.
     const light = /\b(white|cream|ivory|off-white|ecru|beige|sand|stone|oatmeal|nude|champagne|light|pale|pastel|silver|lemon|baby)\b/i
       .test(String(form.get("color") ?? ""));
+    const asked = String(form.get("backdrop") ?? "");
+    const backdrop = BACKDROPS[asked] ? asked : light ? "charcoal" : "white";
 
     const res = await generate({
       model: IMAGE_MODEL,
-      contents: [{ role: "user", parts: [{ inlineData: { data: base64, mimeType } }, { text: prompt(description, box, light, category) }] }],
+      contents: [{ role: "user", parts: [{ inlineData: { data: base64, mimeType } }, { text: prompt(description, box, backdrop, category) }] }],
       config: {
         responseModalities: ["IMAGE"],
         imageConfig: { aspectRatio: "1:1", imageSize: "1K" },
