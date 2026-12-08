@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
+import { aiStatus } from "@/lib/ai";
 import { useAuth } from "@/lib/auth";
 import { isConfigured } from "@/lib/supabase";
 import { SetupNotice } from "./SetupNotice";
@@ -28,6 +29,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const { ready, session, badges } = useAuth();
   const router = useRouter();
   const path = usePathname();
+
+  useEffect(() => { if (session) aiStatus(); }, [session]);
 
   useEffect(() => {
     if (ready && isConfigured && !session) router.replace(`/login?next=${encodeURIComponent(path)}`);

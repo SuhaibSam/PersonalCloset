@@ -7,7 +7,7 @@ import { useAuth } from "@/lib/auth";
 import { BUCKET, CATEGORIES, SEASONS } from "@/lib/constants";
 import { supabase } from "@/lib/supabase";
 import { onModelProgress } from "@/lib/vision/client";
-import { aiReadLabel, aiStatus, AiError, type AiStatus } from "@/lib/ai";
+import { aiReadLabel, aiStatus, cachedAiStatus, AiError, type AiStatus } from "@/lib/ai";
 import {
   processPhotoAI, detectorMode, getDetectorPref, loadPhoto, plainCandidate, processPhoto, recoverFromCrash, resetDetector,
   setDetectorPref, toBlob, type Candidate, type DetectorPref, type Mode,
@@ -41,10 +41,15 @@ export default function AddPage() {
 
   // AI studio photos (Gemini), billed to the site owner, with a monthly limit.
   const [ai, setAi] = useState<AiStatus>({ enabled: false });
+  const [aiKnown, setAiKnown] = useState(false); // don't show either option box until we know
   const [useAi, setUseAi] = useState(true);
   const [aiNote, setAiNote] = useState("");
   const [redoing, setRedoing] = useState<string | null>(null);
-  useEffect(() => { aiStatus().then(setAi); }, []);
+  useEffect(() => {
+    const cached = cachedAiStatus();
+    if (cached) { setAi(cached); setAiKnown(true); }
+    aiStatus().then((s) => { setAi(s); setAiKnown(true); });
+  }, []);
   const aiOn = ai.enabled && useAi;
   const aed = (usd: number) => Math.max(0, usd * 3.6725).toFixed(0);
 
@@ -228,7 +233,8 @@ export default function AddPage() {
           <button className="btn btn-primary !px-6 !py-3" onClick={() => cameraRef.current?.click()}>Take a photo</button>
           <button className="btn btn-ghost !px-6 !py-3" onClick={() => filesRef.current?.click()}>Choose photos</button>
         </div>
-        {ai.enabled && (
+        {!aiKnown && <div className="mt-8 h-24 max-w-xl rounded-2xl bg-paper/60" aria-hidden="true" />}
+        {aiKnown && ai.enabled && (
           <div className="mt-8 max-w-xl rounded-2xl bg-paper p-4">
             <label className="flex items-start gap-3">
               <input type="checkbox" className="mt-1" checked={useAi} onChange={(e) => setUseAi(e.target.checked)} />
@@ -243,7 +249,7 @@ export default function AddPage() {
             </label>
           </div>
         )}
-        {mode === "laid" && !aiOn && (
+        {aiKnown && mode === "laid" && !aiOn && (
           <fieldset className="mt-8 max-w-xl rounded-2xl bg-paper p-4">
             <legend className="sr-only">Item detection</legend>
             <p className="mb-2 font-medium">Finding separate pieces</p>

@@ -25,12 +25,26 @@ export class AiError extends Error {
   constructor(message: string, public code?: string) { super(message); }
 }
 
+const CACHE_KEY = "hangtag.ai.status";
+
+/** Last known AI status on this device (instant, may be slightly out of date), or null on first visit. */
+export function cachedAiStatus(): AiStatus | null {
+  try {
+    const v = localStorage.getItem(CACHE_KEY);
+    return v ? JSON.parse(v) : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function aiStatus(): Promise<AiStatus> {
   try {
     const r = await fetch("/api/ai", { cache: "no-store" });
-    return await r.json();
+    const s: AiStatus = await r.json();
+    try { localStorage.setItem(CACHE_KEY, JSON.stringify(s)); } catch {}
+    return s;
   } catch {
-    return { enabled: false };
+    return cachedAiStatus() ?? { enabled: false };
   }
 }
 
