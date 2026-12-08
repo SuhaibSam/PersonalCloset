@@ -184,7 +184,7 @@ export default function ItemPage() {
     : studio.preview ?? urls[displayPath(item)];
 
   return (
-    <div className="grid gap-8 md:grid-cols-[1.1fr_1fr]">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-8 md:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
       <div>
         <div className="stage relative aspect-square overflow-hidden rounded-2xl">
           {mainUrl ? (

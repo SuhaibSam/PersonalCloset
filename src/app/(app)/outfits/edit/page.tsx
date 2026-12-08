@@ -94,7 +94,7 @@ function Editor() {
   }
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
       <div>
         <h1 className="mb-4 text-3xl font-bold">{forPartner ? `An outfit for ${first}` : "New outfit"}</h1>
         <OutfitBoard
