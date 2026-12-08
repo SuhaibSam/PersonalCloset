@@ -10,9 +10,11 @@ type Props = {
   onClick?: () => void;
   selected?: boolean;
   compact?: boolean;
+  /** Selection mode: show a tick box on the card. */
+  selectable?: boolean;
 };
 
-export function GarmentCard({ item, url, href, onClick, selected, compact }: Props) {
+export function GarmentCard({ item, url, href, onClick, selected, compact, selectable }: Props) {
   const body = (
     <>
       <div className={`stage relative aspect-square overflow-hidden rounded-xl ${selected ? "ring-2 ring-cobalt" : ""}`}>
@@ -23,7 +25,10 @@ export function GarmentCard({ item, url, href, onClick, selected, compact }: Pro
           <div className="h-full w-full animate-pulse bg-chalk/60" />
         )}
         {item.favorite && <span className="absolute right-2 top-2 text-rose" aria-label="Favourite">♥</span>}
-        {item.is_private && <span className="absolute left-2 top-2 rounded-full bg-ink/80 px-2 py-0.5 text-[11px] text-white">Only me</span>}
+        {item.is_private && !selectable && <span className="absolute left-2 top-2 rounded-full bg-ink/80 px-2 py-0.5 text-[11px] text-white">Only me</span>}
+        {selectable && (
+          <span className={`absolute left-2 top-2 grid h-6 w-6 place-items-center rounded-full border-2 text-xs font-bold ${selected ? "border-cobalt bg-cobalt text-white" : "border-white bg-paper/80 text-transparent shadow-sm"}`} aria-hidden="true">✓</span>
+        )}
         {item.back_path && !compact && <span className="absolute bottom-2 right-2 rounded-full bg-paper/90 px-2 py-0.5 text-[11px] text-mute shadow-sm">+ back</span>}
       </div>
       {!compact && (

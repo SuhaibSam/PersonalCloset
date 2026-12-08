@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { CATEGORIES, SEASONS } from "@/lib/constants";
 import { displayPath, type Item } from "@/lib/types";
 import { useSignedUrls } from "@/lib/useSignedUrls";
@@ -12,6 +12,10 @@ type Props = {
   onPick?: (item: Item) => void;
   selectedIds?: Set<string>;
   dense?: boolean;
+  /** Selection mode (shows tick boxes). Use with onPick and selectedIds. */
+  selectable?: boolean;
+  /** Called with the items currently shown after filters, e.g. for "Select all". */
+  onShown?: (items: Item[]) => void;
 };
 
 const SORTS = {
@@ -21,7 +25,7 @@ const SORTS = {
   color: { label: "Colour", fn: (a: Item, b: Item) => (a.color ?? "").localeCompare(b.color ?? "") },
 };
 
-export function ClosetBrowser({ items, linkToItem = true, onPick, selectedIds, dense }: Props) {
+export function ClosetBrowser({ items, linkToItem = true, onPick, selectedIds, dense, selectable, onShown }: Props) {
   const [cat, setCat] = useState<string>("all");
   const [season, setSeason] = useState<string>("all");
   const [q, setQ] = useState("");
@@ -48,6 +52,7 @@ export function ClosetBrowser({ items, linkToItem = true, onPick, selectedIds, d
   }, [items, cat, season, q, favs, sort, brand]);
 
   const urls = useSignedUrls(shown.map(displayPath));
+  useEffect(() => { onShown?.(shown); }, [shown]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div>
@@ -94,6 +99,7 @@ export function ClosetBrowser({ items, linkToItem = true, onPick, selectedIds, d
               onClick={onPick ? () => onPick(item) : undefined}
               selected={selectedIds?.has(item.id)}
               compact={dense}
+              selectable={selectable}
             />
           ))}
         </div>

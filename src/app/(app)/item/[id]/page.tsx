@@ -9,7 +9,8 @@ import { BUCKET, CATEGORIES, FORMALITY, SEASONS, categoryLabel } from "@/lib/con
 import { forgetUrl, supabase } from "@/lib/supabase";
 import { displayPath, personName, type Item, type Profile } from "@/lib/types";
 import { useSignedUrls } from "@/lib/useSignedUrls";
-import { aiReadLabel, aiRedraw, aiStatus } from "@/lib/ai";
+import { aiReadLabel, aiStatus } from "@/lib/ai";
+import { makeStudioCutout, saveStudioCutout } from "@/lib/redrawItem";
 
 export default function ItemPage() {
   const { id } = useParams<{ id: string }>();
@@ -141,22 +142,7 @@ export default function ItemPage() {
     setStudio({ busy: true, step: "Making a studio photo… this takes up to a minute" });
     setError("");
     try {
-      const { onWhite, cutoutFromStudio } = await import("@/lib/vision/process");
-      const db = supabase().storage.from(BUCKET);
-      // Prefer the original photo (most detail); fall back to the cut-out on white.
-      let photo: Blob | null = null;
-      if (item!.original_path) photo = (await db.download(item!.original_path)).data;
-      if (!photo) {
-        const { data } = await db.download(item!.image_path);
-        if (!data) throw new Error("Couldn't load the photo.");
-        photo = await onWhite(data);
-      }
-      const description = item!.ai_description
-        || [item!.name, item!.color && `main colour ${item!.color}`, categoryLabel(item!.category).toLowerCase(), item!.material, item!.pattern, item!.notes]
-          .filter(Boolean).join(", ");
-      const img = await aiRedraw(photo, { description, color: item!.color ?? "", box_2d: null, category: item!.category }, session!.access_token);
-      setStudio({ busy: true, step: "Cutting out the new photo…" });
-      const cut = await cutoutFromStudio(img);
+      const cut = await makeStudioCutout(item!, session!.access_token);
       setStudio({ busy: false, step: "", preview: URL.createObjectURL(cut), blob: cut });
     } catch (e: any) {
       setStudio({ busy: false, step: "" });
@@ -166,18 +152,16 @@ export default function ItemPage() {
 
   async function keepStudio() {
     if (!studio.blob) return;
-    const db = supabase();
-    const ext = studio.blob.type === "image/webp" ? "webp" : "png";
-    const path = `${item!.owner_id}/items/${item!.id}-studio-${Date.now()}.${ext}`;
-    const { error } = await db.storage.from(BUCKET).upload(path, studio.blob, { contentType: studio.blob.type });
-    if (error) return setError(error.message);
-    if (item!.studio_path) { await db.storage.from(BUCKET).remove([item!.studio_path]); forgetUrl(item!.studio_path); }
-    await db.from("items").update({ studio_path: path, use_studio: true }).eq("id", item!.id);
-    const next = { ...item!, studio_path: path, use_studio: true };
-    setItem(next); setDraft({ ...draft!, studio_path: path, use_studio: true });
-    URL.revokeObjectURL(studio.preview!);
-    setStudio({ busy: false, step: "" });
+    try {
+      const next = await saveStudioCutout(item!, studio.blob);
+      setItem(next); setDraft({ ...draft!, studio_path: next.studio_path, use_studio: true });
+      URL.revokeObjectURL(studio.preview!);
+      setStudio({ busy: false, step: "" });
+    } catch (e: any) {
+      setError(e?.message ?? String(e));
+    }
   }
+
 
   const mainUrl = view === "original" && item.original_path ? urls[item.original_path]
     : view === "back" && item.back_path ? urls[item.back_path]
