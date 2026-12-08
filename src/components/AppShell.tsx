@@ -1,0 +1,86 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect } from "react";
+import { useAuth } from "@/lib/auth";
+import { isConfigured } from "@/lib/supabase";
+import { SetupNotice } from "./SetupNotice";
+import { Spinner, Wordmark } from "./ui";
+
+const NAV = [
+  { href: "/closet", label: "Closet", icon: "M4 6h16M7 6v12M17 6v12M5 18h14" },
+  { href: "/outfits", label: "Outfits", icon: "M8 4l4 2 4-2 3 4-3 2v10H8V10L5 8z", badge: "outfits" as const },
+  { href: "/add", label: "Add", icon: "M12 5v14M5 12h14", primary: true },
+  { href: "/friends", label: "Friends", icon: "M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm7 0a2.5 2.5 0 1 0 0-5M3 19c0-3 3-5 6-5s6 2 6 5m2-5c2 0 4 1.5 4 4", badge: "friends" as const },
+  { href: "/settings", label: "Me", icon: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm-7 8c0-3.5 3-6 7-6s7 2.5 7 6" },
+];
+
+function Icon({ d }: { d: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d={d} />
+    </svg>
+  );
+}
+
+export function AppShell({ children }: { children: React.ReactNode }) {
+  const { ready, session, badges } = useAuth();
+  const router = useRouter();
+  const path = usePathname();
+
+  useEffect(() => {
+    if (ready && isConfigured && !session) router.replace(`/login?next=${encodeURIComponent(path)}`);
+  }, [ready, session, router, path]);
+
+  if (!isConfigured) return <SetupNotice />;
+  if (!ready || !session) {
+    return <div className="grid min-h-dvh place-items-center"><Spinner label="Opening your closet…" /></div>;
+  }
+
+  const active = (href: string) => path === href || path.startsWith(href + "/");
+
+  return (
+    <div className="min-h-dvh pb-24 md:pb-10">
+      <header className="sticky top-0 z-30 border-b border-line/70 bg-chalk/85 backdrop-blur">
+        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4">
+          <Link href="/closet" aria-label="Hangtag home"><Wordmark /></Link>
+          <nav className="hidden items-center gap-1 md:flex" aria-label="Main">
+            {NAV.map((n) => (
+              <Link
+                key={n.href}
+                href={n.href}
+                className={`relative rounded-full px-3.5 py-1.5 text-sm font-medium ${n.primary ? "bg-ink text-white hover:bg-cobalt" : active(n.href) ? "bg-paper shadow-[inset_0_0_0_1px_var(--color-line)]" : "text-mute hover:text-ink"}`}
+              >
+                {n.primary ? "+ Add clothes" : n.label}
+                {n.badge && badges[n.badge] > 0 && (
+                  <span className="ml-1.5 rounded-full bg-rose px-1.5 text-[11px] font-semibold text-white">{badges[n.badge]}</span>
+                )}
+              </Link>
+            ))}
+          </nav>
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-6xl px-4 pt-6">{children}</main>
+
+      <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-paper/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden" aria-label="Main">
+        <div className="mx-auto grid max-w-md grid-cols-5">
+          {NAV.map((n) => (
+            <Link key={n.href} href={n.href} className={`relative flex flex-col items-center gap-0.5 py-2 text-[11px] ${active(n.href) ? "text-ink" : "text-mute"}`}>
+              {n.primary ? (
+                <span className="-mt-5 grid h-12 w-12 place-items-center rounded-full bg-ink text-white shadow-lg"><Icon d={n.icon} /></span>
+              ) : (
+                <Icon d={n.icon} />
+              )}
+              <span className={active(n.href) ? "font-semibold" : ""}>{n.label}</span>
+              {n.badge && badges[n.badge] > 0 && (
+                <span className="absolute right-[22%] top-1 h-2 w-2 rounded-full bg-rose" aria-label={`${badges[n.badge]} new`} />
+              )}
+            </Link>
+          ))}
+        </div>
+      </nav>
+    </div>
+  );
+}

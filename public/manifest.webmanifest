@@ -1,0 +1,10 @@
+{
+  "name": "Hangtag",
+  "short_name": "Hangtag",
+  "description": "Your closet, online.",
+  "start_url": "/closet",
+  "display": "standalone",
+  "background_color": "#eceef1",
+  "theme_color": "#eceef1",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}

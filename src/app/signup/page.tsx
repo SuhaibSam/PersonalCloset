@@ -1,0 +1,87 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { SetupNotice } from "@/components/SetupNotice";
+import { ErrorNote, Wordmark } from "@/components/ui";
+import { isConfigured, supabase } from "@/lib/supabase";
+
+export default function SignupPage() {
+  const router = useRouter();
+  const [name, setName] = useState("");
+  const [username, setUsername] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [checkEmail, setCheckEmail] = useState(false);
+
+  if (!isConfigured) return <SetupNotice />;
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setError("");
+    const u = username.trim().toLowerCase();
+    if (!/^[a-z0-9_]{3,24}$/.test(u)) return setError("Usernames use 3–24 lowercase letters, numbers or underscores.");
+    if (password.length < 8) return setError("Use at least 8 characters for your password.");
+    setBusy(true);
+    const db = supabase();
+    const { data: free, error: rpcErr } = await db.rpc("username_available", { name: u });
+    if (rpcErr) { setBusy(false); return setError("Couldn't reach the database. Has schema.sql been run in Supabase?"); }
+    if (!free) { setBusy(false); return setError(`@${u} is taken. Try another username.`); }
+    const { data, error } = await db.auth.signUp({
+      email,
+      password,
+      options: { data: { username: u, display_name: name.trim() }, emailRedirectTo: `${location.origin}/closet` },
+    });
+    setBusy(false);
+    if (error) return setError(error.message);
+    if (data.session) router.replace("/closet");
+    else setCheckEmail(true);
+  }
+
+  return (
+    <main className="mx-auto max-w-sm px-5 py-14">
+      <Link href="/"><Wordmark /></Link>
+      {checkEmail ? (
+        <>
+          <h1 className="mt-10 text-4xl font-extrabold">Check your email</h1>
+          <p className="mt-4 text-mute">We sent a confirmation link to <b className="text-ink">{email}</b>. Open it on this device to finish setting up your closet.</p>
+          <Link href="/login" className="btn btn-ghost mt-8">Back to log in</Link>
+        </>
+      ) : (
+        <>
+          <h1 className="mt-10 text-4xl font-extrabold">Start your closet</h1>
+          <form onSubmit={submit} className="mt-8 space-y-4">
+            <label className="block">
+              <span className="mb-1 block text-sm font-medium">Your name</span>
+              <input className="field" required value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
+            </label>
+            <label className="block">
+              <span className="mb-1 block text-sm font-medium">Username</span>
+              <div className="flex items-center gap-1">
+                <span className="text-mute">@</span>
+                <input className="field" required value={username} onChange={(e) => setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ""))} autoComplete="username" maxLength={24} />
+              </div>
+              <span className="mt-1 block text-xs text-mute">Friends find you by this.</span>
+            </label>
+            <label className="block">
+              <span className="mb-1 block text-sm font-medium">Email</span>
+              <input className="field" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
+            </label>
+            <label className="block">
+              <span className="mb-1 block text-sm font-medium">Password</span>
+              <input className="field" type="password" required value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" minLength={8} />
+            </label>
+            <ErrorNote>{error}</ErrorNote>
+            <button className="btn btn-primary w-full !py-3" disabled={busy}>{busy ? "Creating account…" : "Create account"}</button>
+            <p className="text-center text-sm text-mute">
+              Already have one? <Link href="/login" className="font-medium text-cobalt hover:underline">Log in</Link>
+            </p>
+          </form>
+        </>
+      )}
+    </main>
+  );
+}

@@ -1,0 +1,271 @@
+-- Hangtag database schema
+-- Run this once in Supabase: SQL Editor → New query → paste → Run.
+-- It is safe to re-run on an empty project.
+
+create extension if not exists "pgcrypto";
+
+-- ───────────────────────── Tables ─────────────────────────
+
+create table if not exists public.profiles (
+  id uuid primary key references auth.users (id) on delete cascade,
+  username text unique not null check (username ~ '^[a-z0-9_]{3,24}$'),
+  display_name text not null default '',
+  share_with_friends boolean not null default true,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.items (
+  id uuid primary key default gen_random_uuid(),
+  owner_id uuid not null references public.profiles (id) on delete cascade,
+  name text not null default '',
+  category text not null default 'other',
+  color text,
+  color_hex text,
+  seasons text[] not null default '{}',
+  tags text[] not null default '{}',
+  notes text not null default '',
+  image_path text not null,          -- cleaned cut-out (transparent background)
+  original_path text,                -- the original photo, if kept
+  studio_path text,                  -- optional AI "studio look" cut-out
+  use_studio boolean not null default false,
+  is_private boolean not null default false, -- hidden from everyone but the owner
+  favorite boolean not null default false,
+  wear_count integer not null default 0,
+  last_worn date,
+  created_at timestamptz not null default now()
+);
+create index if not exists items_owner_idx on public.items (owner_id, created_at desc);
+
+create table if not exists public.friendships (
+  id uuid primary key default gen_random_uuid(),
+  requester_id uuid not null references public.profiles (id) on delete cascade,
+  addressee_id uuid not null references public.profiles (id) on delete cascade,
+  status text not null default 'pending' check (status in ('pending', 'accepted')),
+  created_at timestamptz not null default now(),
+  check (requester_id <> addressee_id)
+);
+create unique index if not exists friendships_pair_idx on public.friendships
+  (least(requester_id, addressee_id), greatest(requester_id, addressee_id));
+
+create table if not exists public.partnerships (
+  id uuid primary key default gen_random_uuid(),
+  requester_id uuid not null references public.profiles (id) on delete cascade,
+  addressee_id uuid not null references public.profiles (id) on delete cascade,
+  status text not null default 'pending' check (status in ('pending', 'accepted')),
+  created_at timestamptz not null default now(),
+  check (requester_id <> addressee_id)
+);
+create unique index if not exists partnerships_pair_idx on public.partnerships
+  (least(requester_id, addressee_id), greatest(requester_id, addressee_id));
+
+create table if not exists public.outfits (
+  id uuid primary key default gen_random_uuid(),
+  owner_id uuid not null references public.profiles (id) on delete cascade,   -- who will wear it
+  created_by uuid not null references public.profiles (id) on delete cascade, -- who put it together
+  title text not null default '',
+  occasion text not null default '',
+  note text not null default '',
+  planned_for date,
+  status text not null default 'saved'
+    check (status in ('saved', 'suggested', 'accepted', 'declined')),
+  reply text not null default '',
+  layout jsonb not null default '[]'::jsonb, -- [{item_id, x, y, w, z}] in % of the board
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists outfits_owner_idx on public.outfits (owner_id, created_at desc);
+create index if not exists outfits_creator_idx on public.outfits (created_by, created_at desc);
+
+-- ───────────────────────── Helper functions ─────────────────────────
+
+create or replace function public.are_friends(a uuid, b uuid)
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (
+    select 1 from friendships
+    where status = 'accepted'
+      and ((requester_id = a and addressee_id = b) or (requester_id = b and addressee_id = a))
+  );
+$$;
+
+create or replace function public.are_partners(a uuid, b uuid)
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (
+    select 1 from partnerships
+    where status = 'accepted'
+      and ((requester_id = a and addressee_id = b) or (requester_id = b and addressee_id = a))
+  );
+$$;
+
+-- Can `viewer` see `owner`'s (non-private) clothes?
+create or replace function public.can_view_closet(viewer uuid, owner uuid)
+returns boolean language sql stable security definer set search_path = public as $$
+  select viewer = owner
+      or public.are_partners(viewer, owner)
+      or (public.are_friends(viewer, owner)
+          and coalesce((select share_with_friends from profiles where id = owner), false));
+$$;
+
+create or replace function public.username_available(name text)
+returns boolean language sql stable security definer set search_path = public as $$
+  select not exists (select 1 from profiles where username = lower(name));
+$$;
+grant execute on function public.username_available(text) to anon, authenticated;
+
+-- Mark clothes as worn today (only your own items are updated).
+create or replace function public.mark_worn(item_ids uuid[])
+returns void language sql security invoker set search_path = public as $$
+  update items
+     set wear_count = wear_count + 1, last_worn = current_date
+   where id = any(item_ids) and owner_id = auth.uid();
+$$;
+grant execute on function public.mark_worn(uuid[]) to authenticated;
+
+-- Create a profile automatically when someone signs up.
+create or replace function public.handle_new_user()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  insert into public.profiles (id, username, display_name)
+  values (
+    new.id,
+    coalesce(nullif(lower(new.raw_user_meta_data ->> 'username'), ''),
+             'user_' || substr(replace(new.id::text, '-', ''), 1, 8)),
+    coalesce(new.raw_user_meta_data ->> 'display_name', '')
+  );
+  return new;
+end;
+$$;
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created
+  after insert on auth.users
+  for each row execute function public.handle_new_user();
+
+-- Each person can have only one linked partner.
+create or replace function public.check_single_partner()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if exists (
+    select 1 from partnerships p
+    where p.id <> new.id and p.status = 'accepted'
+      and (p.requester_id in (new.requester_id, new.addressee_id)
+        or p.addressee_id in (new.requester_id, new.addressee_id))
+  ) then
+    raise exception 'One of you is already linked with a partner.';
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists partnerships_single on public.partnerships;
+create trigger partnerships_single
+  before insert or update on public.partnerships
+  for each row execute function public.check_single_partner();
+
+create or replace function public.touch_updated_at()
+returns trigger language plpgsql as $$
+begin new.updated_at = now(); return new; end;
+$$;
+drop trigger if exists outfits_touch on public.outfits;
+create trigger outfits_touch before update on public.outfits
+  for each row execute function public.touch_updated_at();
+
+-- ───────────────────────── Row level security ─────────────────────────
+
+alter table public.profiles     enable row level security;
+alter table public.items        enable row level security;
+alter table public.friendships  enable row level security;
+alter table public.partnerships enable row level security;
+alter table public.outfits      enable row level security;
+
+-- Profiles: any signed-in user can look people up by username; you edit only yours.
+drop policy if exists "profiles read" on public.profiles;
+create policy "profiles read" on public.profiles for select to authenticated using (true);
+drop policy if exists "profiles update own" on public.profiles;
+create policy "profiles update own" on public.profiles for update to authenticated
+  using (id = auth.uid()) with check (id = auth.uid());
+
+-- Items
+drop policy if exists "items read" on public.items;
+create policy "items read" on public.items for select to authenticated using (
+  owner_id = auth.uid()
+  or (not is_private and public.can_view_closet(auth.uid(), owner_id))
+);
+drop policy if exists "items insert own" on public.items;
+create policy "items insert own" on public.items for insert to authenticated
+  with check (owner_id = auth.uid());
+drop policy if exists "items update own" on public.items;
+create policy "items update own" on public.items for update to authenticated
+  using (owner_id = auth.uid()) with check (owner_id = auth.uid());
+drop policy if exists "items delete own" on public.items;
+create policy "items delete own" on public.items for delete to authenticated
+  using (owner_id = auth.uid());
+
+-- Friendships
+drop policy if exists "friendships read" on public.friendships;
+create policy "friendships read" on public.friendships for select to authenticated
+  using (auth.uid() in (requester_id, addressee_id));
+drop policy if exists "friendships request" on public.friendships;
+create policy "friendships request" on public.friendships for insert to authenticated
+  with check (requester_id = auth.uid() and status = 'pending');
+drop policy if exists "friendships accept" on public.friendships;
+create policy "friendships accept" on public.friendships for update to authenticated
+  using (addressee_id = auth.uid()) with check (addressee_id = auth.uid());
+drop policy if exists "friendships remove" on public.friendships;
+create policy "friendships remove" on public.friendships for delete to authenticated
+  using (auth.uid() in (requester_id, addressee_id));
+
+-- Partnerships
+drop policy if exists "partnerships read" on public.partnerships;
+create policy "partnerships read" on public.partnerships for select to authenticated
+  using (auth.uid() in (requester_id, addressee_id));
+drop policy if exists "partnerships request" on public.partnerships;
+create policy "partnerships request" on public.partnerships for insert to authenticated
+  with check (requester_id = auth.uid() and status = 'pending');
+drop policy if exists "partnerships accept" on public.partnerships;
+create policy "partnerships accept" on public.partnerships for update to authenticated
+  using (addressee_id = auth.uid()) with check (addressee_id = auth.uid());
+drop policy if exists "partnerships remove" on public.partnerships;
+create policy "partnerships remove" on public.partnerships for delete to authenticated
+  using (auth.uid() in (requester_id, addressee_id));
+
+-- Outfits: the wearer and the person who made it can see and edit it.
+-- You can make outfits for yourself, or for your linked partner.
+drop policy if exists "outfits read" on public.outfits;
+create policy "outfits read" on public.outfits for select to authenticated
+  using (auth.uid() in (owner_id, created_by));
+drop policy if exists "outfits create" on public.outfits;
+create policy "outfits create" on public.outfits for insert to authenticated
+  with check (
+    created_by = auth.uid()
+    and (owner_id = auth.uid() or public.are_partners(auth.uid(), owner_id))
+  );
+drop policy if exists "outfits update" on public.outfits;
+create policy "outfits update" on public.outfits for update to authenticated
+  using (auth.uid() in (owner_id, created_by));
+drop policy if exists "outfits delete" on public.outfits;
+create policy "outfits delete" on public.outfits for delete to authenticated
+  using (auth.uid() in (owner_id, created_by));
+
+-- ───────────────────────── Photo storage ─────────────────────────
+-- Private bucket. Files live under "<user id>/...". Friends/partner can read
+-- photos of people whose closet they are allowed to see.
+
+insert into storage.buckets (id, name, public)
+values ('wardrobe', 'wardrobe', false)
+on conflict (id) do nothing;
+
+drop policy if exists "wardrobe read" on storage.objects;
+create policy "wardrobe read" on storage.objects for select to authenticated using (
+  bucket_id = 'wardrobe'
+  and (
+    (storage.foldername(name))[1] = auth.uid()::text
+    or public.can_view_closet(auth.uid(), ((storage.foldername(name))[1])::uuid)
+  )
+);
+drop policy if exists "wardrobe upload own" on storage.objects;
+create policy "wardrobe upload own" on storage.objects for insert to authenticated
+  with check (bucket_id = 'wardrobe' and (storage.foldername(name))[1] = auth.uid()::text);
+drop policy if exists "wardrobe update own" on storage.objects;
+create policy "wardrobe update own" on storage.objects for update to authenticated
+  using (bucket_id = 'wardrobe' and (storage.foldername(name))[1] = auth.uid()::text);
+drop policy if exists "wardrobe delete own" on storage.objects;
+create policy "wardrobe delete own" on storage.objects for delete to authenticated
+  using (bucket_id = 'wardrobe' and (storage.foldername(name))[1] = auth.uid()::text);

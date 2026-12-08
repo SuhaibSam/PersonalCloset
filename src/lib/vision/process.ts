@@ -1,0 +1,325 @@
+"use client";
+
+import { DETECTION_LABELS, SEGMENT_LABELS, type CategoryId } from "../constants";
+import { vision } from "./client";
+import {
+  autoLevels, blurMask, components, dominantColor, filterDetections, keepComponents,
+  resizeMask, straightenAngle, type Box,
+} from "./geometry";
+
+export type Mode = "laid" | "worn";
+
+export type Candidate = {
+  key: string;
+  name: string;
+  category: CategoryId;
+  color: string;
+  colorHex: string;
+  seasons: string[];
+  cutout: Blob;
+  url: string;
+  include: boolean;
+  photoIndex: number;
+};
+
+type Canvas = HTMLCanvasElement;
+const MAX_SIDE = 1600;
+const OUT_SIDE = 900;
+const PREFIX = "a photo of a ";
+
+// ───────────────────────── canvas helpers ─────────────────────────
+
+function makeCanvas(w: number, h: number): [Canvas, CanvasRenderingContext2D] {
+  const c = document.createElement("canvas");
+  c.width = Math.max(1, Math.round(w));
+  c.height = Math.max(1, Math.round(h));
+  const ctx = c.getContext("2d", { willReadFrequently: true })!;
+  return [c, ctx];
+}
+
+export function toBlob(c: Canvas, type: string, quality?: number): Promise<Blob> {
+  return new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error("Could not encode image"))), type, quality));
+}
+
+/** WebP keeps transparency and is small; Safari falls back to PNG. */
+export async function encodeCutout(c: Canvas): Promise<Blob> {
+  const webp = await toBlob(c, "image/webp", 0.9);
+  return webp.type === "image/webp" ? webp : toBlob(c, "image/png");
+}
+
+export async function loadPhoto(file: Blob, maxSide = MAX_SIDE): Promise<Canvas> {
+  let bmp: ImageBitmap;
+  try {
+    bmp = await createImageBitmap(file, { imageOrientation: "from-image" } as ImageBitmapOptions);
+  } catch {
+    bmp = await createImageBitmap(file);
+  }
+  const s = Math.min(1, maxSide / Math.max(bmp.width, bmp.height));
+  const [c, ctx] = makeCanvas(bmp.width * s, bmp.height * s);
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(bmp, 0, 0, c.width, c.height);
+  bmp.close?.();
+  return c;
+}
+
+function crop(src: Canvas, b: Box): Canvas {
+  const [c, ctx] = makeCanvas(b.xmax - b.xmin, b.ymax - b.ymin);
+  ctx.drawImage(src, b.xmin, b.ymin, c.width, c.height, 0, 0, c.width, c.height);
+  return c;
+}
+
+function alphaBox(a: Uint8Array, w: number, h: number, t = 16): Box | null {
+  let xmin = w, ymin = h, xmax = -1, ymax = -1;
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++)
+      if (a[y * w + x] > t) {
+        if (x < xmin) xmin = x; if (x > xmax) xmax = x;
+        if (y < ymin) ymin = y; if (y > ymax) ymax = y;
+      }
+  return xmax < 0 ? null : { xmin, ymin, xmax: xmax + 1, ymax: ymax + 1 };
+}
+
+function extractAlpha(img: ImageData) {
+  const a = new Uint8Array(img.width * img.height);
+  for (let i = 0; i < a.length; i++) a[i] = img.data[i * 4 + 3];
+  return a;
+}
+
+/** Cut a region out of `src` using a same-size alpha mask → RGBA canvas cropped to the mask. */
+function cutWithMask(src: Canvas, region: Box, alpha: Uint8Array): Canvas | null {
+  const w = region.xmax - region.xmin, h = region.ymax - region.ymin;
+  const bb = alphaBox(alpha, w, h);
+  if (!bb) return null;
+  const c = crop(src, { xmin: region.xmin + bb.xmin, ymin: region.ymin + bb.ymin, xmax: region.xmin + bb.xmax, ymax: region.ymin + bb.ymax });
+  const ctx = c.getContext("2d", { willReadFrequently: true })!;
+  const img = ctx.getImageData(0, 0, c.width, c.height);
+  for (let y = 0; y < c.height; y++)
+    for (let x = 0; x < c.width; x++)
+      img.data[(y * c.width + x) * 4 + 3] = alpha[(y + bb.ymin) * w + (x + bb.xmin)];
+  ctx.putImageData(img, 0, 0);
+  return c;
+}
+
+// ───────────────────────── tidy-up ─────────────────────────
+
+/**
+ * Straighten (rotate so the garment sits square), gently correct contrast,
+ * and centre it on a transparent square-ish canvas.
+ */
+export function finishItem(cut: Canvas, { straighten = true, enhance = true } = {}) {
+  let c = cut;
+  if (straighten) {
+    const a = extractAlpha(c.getContext("2d")!.getImageData(0, 0, c.width, c.height));
+    const deg = straightenAngle(a, c.width, c.height);
+    if (deg) {
+      const t = (deg * Math.PI) / 180;
+      const W = Math.abs(c.width * Math.cos(t)) + Math.abs(c.height * Math.sin(t));
+      const H = Math.abs(c.width * Math.sin(t)) + Math.abs(c.height * Math.cos(t));
+      const [r, rctx] = makeCanvas(W, H);
+      rctx.imageSmoothingQuality = "high";
+      rctx.translate(r.width / 2, r.height / 2);
+      rctx.rotate(t);
+      rctx.drawImage(c, -c.width / 2, -c.height / 2);
+      const ra = extractAlpha(rctx.getImageData(0, 0, r.width, r.height));
+      const bb = alphaBox(ra, r.width, r.height);
+      c = bb ? crop(r, bb) : r;
+    }
+  }
+
+  const ctx = c.getContext("2d", { willReadFrequently: true })!;
+  const img = ctx.getImageData(0, 0, c.width, c.height);
+  const color = dominantColor(img.data); // from the untouched pixels
+  if (enhance) {
+    autoLevels(img.data);
+    ctx.putImageData(img, 0, 0);
+  }
+
+  const pad = 0.06;
+  const scale = Math.min(OUT_SIDE / (c.width * (1 + 2 * pad)), OUT_SIDE / (c.height * (1 + 2 * pad)), 1.5);
+  const dw = c.width * scale, dh = c.height * scale;
+  const side = Math.max(dw, dh) * (1 + 2 * pad);
+  const [out, octx] = makeCanvas(side, side);
+  octx.imageSmoothingQuality = "high";
+  octx.drawImage(c, (side - dw) / 2, (side - dh) / 2, dw, dh);
+  return { canvas: out, color };
+}
+
+const SEASON_HINTS: Record<string, string[]> = {
+  shorts: ["summer"], "tank top": ["summer"], sandals: ["summer"],
+  coat: ["autumn", "winter"], boots: ["autumn", "winter"], sweater: ["autumn", "winter"],
+  hoodie: ["autumn", "winter"], scarf: ["autumn", "winter"],
+};
+
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+async function toCandidate(cut: Canvas, label: string, category: CategoryId, photoIndex: number, opts?: { straighten?: boolean }): Promise<Candidate> {
+  const { canvas, color } = finishItem(cut, { straighten: opts?.straighten ?? true });
+  const blob = await encodeCutout(canvas);
+  return {
+    key: crypto.randomUUID(),
+    name: label ? cap(`${color.name} ${label}`) : cap(`${color.name} item`),
+    category,
+    color: color.name,
+    colorHex: color.hex,
+    seasons: SEASON_HINTS[label] ?? [],
+    cutout: blob,
+    url: URL.createObjectURL(blob),
+    include: true,
+    photoIndex,
+  };
+}
+
+// ───────────────────────── pipelines ─────────────────────────
+
+type Step = (msg: string) => void;
+
+async function removeBgFull(src: Canvas): Promise<Uint8Array> {
+  const blob = await toBlob(src, "image/jpeg", 0.92);
+  const r = await vision.removeBg(blob);
+  return resizeMask(r.alpha, r.width, r.height, src.width, src.height);
+}
+
+/** One or more items laid out flat / on a hanger / on a bed. */
+async function laidOut(src: Canvas, photoIndex: number, step: Step): Promise<Candidate[]> {
+  const W = src.width, H = src.height;
+  step("Looking for clothes in the photo…");
+  const queries = Object.keys(DETECTION_LABELS).map((l) => PREFIX + l);
+  const raw = await vision.detect(await toBlob(src, "image/jpeg", 0.92), queries, 0.08);
+  const dets = filterDetections(
+    raw.map((d) => ({ ...d, label: d.label.replace(PREFIX, "") })),
+    W, H,
+  );
+
+  if (!dets.length) return splitByShape(src, photoIndex, step);
+
+  const out: Candidate[] = [];
+  for (let i = 0; i < dets.length; i++) {
+    const d = dets[i];
+    step(`Cleaning up item ${i + 1} of ${dets.length}…`);
+    const bw = d.box.xmax - d.box.xmin, bh = d.box.ymax - d.box.ymin;
+    const pad = Math.round(Math.max(bw, bh) * 0.08);
+    const region: Box = {
+      xmin: Math.max(0, Math.floor(d.box.xmin - pad)),
+      ymin: Math.max(0, Math.floor(d.box.ymin - pad)),
+      xmax: Math.min(W, Math.ceil(d.box.xmax + pad)),
+      ymax: Math.min(H, Math.ceil(d.box.ymax + pad)),
+    };
+    const rw = region.xmax - region.xmin, rh = region.ymax - region.ymin;
+    const rc = crop(src, region);
+    const r = await vision.removeBg(await toBlob(rc, "image/jpeg", 0.92));
+    const alpha = resizeMask(r.alpha, r.width, r.height, rw, rh);
+
+    // Keep the shape(s) that belong to this detection box.
+    const { labels, comps } = components(alpha, rw, rh);
+    const inner = { xmin: d.box.xmin - region.xmin, ymin: d.box.ymin - region.ymin, xmax: d.box.xmax - region.xmin, ymax: d.box.ymax - region.ymin };
+    const inside = new Map<number, number>();
+    for (let y = Math.max(0, Math.floor(inner.ymin)); y < Math.min(rh, Math.ceil(inner.ymax)); y++)
+      for (let x = Math.max(0, Math.floor(inner.xmin)); x < Math.min(rw, Math.ceil(inner.xmax)); x++) {
+        const l = labels[y * rw + x];
+        if (l) inside.set(l, (inside.get(l) ?? 0) + 1);
+      }
+    let main = 0, mainIn = 0;
+    inside.forEach((n, l) => { if (n > mainIn) { mainIn = n; main = l; } });
+    if (!main || mainIn < rw * rh * 0.03) continue;
+    const mainArea = comps.find((c) => c.id === main)!.area;
+    const keep = new Set<number>([main]);
+    for (const c of comps) {
+      const n = inside.get(c.id) ?? 0;
+      if (c.id !== main && c.area > mainArea * 0.15 && n / c.area > 0.6) keep.add(c.id); // e.g. the 2nd shoe
+    }
+    keepComponents(alpha, rw, rh, labels, keep);
+    const cut = cutWithMask(src, region, alpha);
+    if (cut) out.push(await toCandidate(cut, d.label, DETECTION_LABELS[d.label] ?? "other", photoIndex));
+  }
+  return out.length ? out : splitByShape(src, photoIndex, step);
+}
+
+/** Fallback: remove the background, then treat each separate shape as an item. */
+async function splitByShape(src: Canvas, photoIndex: number, step: Step): Promise<Candidate[]> {
+  const W = src.width, H = src.height;
+  step("Removing the background…");
+  const alpha = await removeBgFull(src);
+  const { labels, comps } = components(alpha, W, H);
+  const big = comps.filter((c) => c.area >= W * H * 0.015).sort((a, b) => b.area - a.area).slice(0, 8);
+  const full: Box = { xmin: 0, ymin: 0, xmax: W, ymax: H };
+  if (!big.length) return [await toCandidate(src, "", "other", photoIndex, { straighten: false })];
+  const out: Candidate[] = [];
+  for (const c of big) {
+    const a = alpha.slice();
+    keepComponents(a, W, H, labels, new Set([c.id]));
+    const cut = cutWithMask(src, full, a);
+    if (cut) out.push(await toCandidate(cut, "", "other", photoIndex));
+  }
+  return out;
+}
+
+/** Clothes being worn by a person: segment each garment. */
+async function worn(src: Canvas, photoIndex: number, step: Step): Promise<Candidate[]> {
+  const W = src.width, H = src.height;
+  step("Finding each piece of the outfit…");
+  const masks = await vision.segment(await toBlob(src, "image/jpeg", 0.92));
+  const groups = new Map<string, { category: CategoryId; mask: Uint8Array }>();
+  for (const m of masks) {
+    const info = m.label ? SEGMENT_LABELS[m.label] : undefined;
+    if (!info) continue;
+    const full = resizeMask(m.mask, m.width, m.height, W, H);
+    const g = groups.get(info.name);
+    if (g) for (let i = 0; i < full.length; i++) g.mask[i] = Math.max(g.mask[i], full[i]);
+    else groups.set(info.name, { category: info.category, mask: full });
+  }
+  const out: Candidate[] = [];
+  const full: Box = { xmin: 0, ymin: 0, xmax: W, ymax: H };
+  for (const [name, g] of groups) {
+    step(`Cleaning up the ${name}…`);
+    const bin = new Uint8Array(g.mask.length);
+    let area = 0;
+    for (let i = 0; i < bin.length; i++) if (g.mask[i] > 127) { bin[i] = 255; area++; }
+    if (area < W * H * 0.004) continue;
+    const { labels, comps } = components(bin, W, H);
+    const biggest = Math.max(...comps.map((c) => c.area));
+    keepComponents(bin, W, H, labels, new Set(comps.filter((c) => c.area >= biggest * 0.1).map((c) => c.id)));
+    const soft = blurMask(bin, W, H, 2);
+    const cut = cutWithMask(src, full, soft);
+    if (cut) out.push(await toCandidate(cut, name, g.category, photoIndex));
+  }
+  return out;
+}
+
+export async function processPhoto(file: Blob, mode: Mode, photoIndex: number, step: Step): Promise<Candidate[]> {
+  step("Opening photo…");
+  const src = await loadPhoto(file);
+  return mode === "worn" ? worn(src, photoIndex, step) : laidOut(src, photoIndex, step);
+}
+
+/** No AI at all: the photo itself becomes the item (used if the models fail to load). */
+export async function plainCandidate(file: Blob, photoIndex: number): Promise<Candidate> {
+  const src = await loadPhoto(file, 1200);
+  return toCandidate(src, "", "other", photoIndex, { straighten: false });
+}
+
+// ───────────────────────── studio look ─────────────────────────
+
+/** Flatten a transparent cut-out onto white (what the generative model sees). */
+export async function onWhite(cutout: Blob, side = 1024): Promise<Blob> {
+  const bmp = await createImageBitmap(cutout);
+  const [c, ctx] = makeCanvas(side, side);
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, side, side);
+  const s = Math.min((side * 0.86) / bmp.width, (side * 0.86) / bmp.height);
+  ctx.drawImage(bmp, (side - bmp.width * s) / 2, (side - bmp.height * s) / 2, bmp.width * s, bmp.height * s);
+  return toBlob(c, "image/jpeg", 0.92);
+}
+
+/** Take the AI-redrawn photo, cut it out again and tidy it like any other item. */
+export async function cutoutFromStudio(img: Blob): Promise<Blob> {
+  const src = await loadPhoto(img, 1200);
+  const alpha = await removeBgFull(src);
+  const { labels, comps } = components(alpha, src.width, src.height);
+  if (comps.length) {
+    const biggest = comps.reduce((a, b) => (b.area > a.area ? b : a));
+    keepComponents(alpha, src.width, src.height, labels, new Set([biggest.id]));
+  }
+  const cut = cutWithMask(src, { xmin: 0, ymin: 0, xmax: src.width, ymax: src.height }, alpha) ?? src;
+  const { canvas } = finishItem(cut, { straighten: true, enhance: false });
+  return encodeCutout(canvas);
+}

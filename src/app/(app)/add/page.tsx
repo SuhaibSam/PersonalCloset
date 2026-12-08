@@ -1,0 +1,246 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import { ErrorNote, PageTitle } from "@/components/ui";
+import { useAuth } from "@/lib/auth";
+import { BUCKET, CATEGORIES, SEASONS } from "@/lib/constants";
+import { supabase } from "@/lib/supabase";
+import { onModelProgress } from "@/lib/vision/client";
+import { loadPhoto, plainCandidate, processPhoto, toBlob, type Candidate, type Mode } from "@/lib/vision/process";
+
+type Failed = { index: number; name: string; error: string };
+
+export default function AddPage() {
+  const { session } = useAuth();
+  const router = useRouter();
+  const [mode, setMode] = useState<Mode>("laid");
+  const [photos, setPhotos] = useState<File[]>([]);
+  const [phase, setPhase] = useState<"pick" | "working" | "review" | "saving">("pick");
+  const [step, setStep] = useState("");
+  const [download, setDownload] = useState<Record<string, number>>({});
+  const [cands, setCands] = useState<Candidate[]>([]);
+  const [failed, setFailed] = useState<Failed[]>([]);
+  const [keepOriginal, setKeepOriginal] = useState(true);
+  const [error, setError] = useState("");
+  const cameraRef = useRef<HTMLInputElement>(null);
+  const filesRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => onModelProgress((p) => setDownload((d) => ({ ...d, [p.model]: p.progress }))), []);
+  useEffect(() => () => cands.forEach((c) => URL.revokeObjectURL(c.url)), []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function run(files: File[]) {
+    if (!files.length) return;
+    const offset = photos.length;
+    setPhotos((p) => [...p, ...files]);
+    setPhase("working");
+    setError("");
+    for (let i = 0; i < files.length; i++) {
+      const index = offset + i;
+      const prefix = files.length > 1 ? `Photo ${i + 1} of ${files.length}: ` : "";
+      try {
+        const found = await processPhoto(files[i], mode, index, (s) => setStep(prefix + s));
+        if (!found.length) throw new Error("No clothes found in this photo.");
+        setCands((c) => [...c, ...found]);
+      } catch (e: any) {
+        console.error(e);
+        setFailed((f) => [...f, { index, name: files[i].name, error: e?.message ?? String(e) }]);
+      }
+    }
+    setStep("");
+    setPhase("review");
+  }
+
+  async function addPlain(f: Failed) {
+    const c = await plainCandidate(photos[f.index], f.index);
+    setCands((cs) => [...cs, c]);
+    setFailed((fs) => fs.filter((x) => x !== f));
+  }
+
+  const update = (key: string, patch: Partial<Candidate>) =>
+    setCands((cs) => cs.map((c) => (c.key === key ? { ...c, ...patch } : c)));
+
+  async function save() {
+    if (!session) return;
+    const chosen = cands.filter((c) => c.include);
+    if (!chosen.length) return setError("Pick at least one item to add.");
+    setPhase("saving");
+    setError("");
+    const db = supabase();
+    const uid = session.user.id;
+    try {
+      const originals: Record<number, string> = {};
+      if (keepOriginal) {
+        for (const idx of new Set(chosen.map((c) => c.photoIndex))) {
+          setStep("Saving original photos…");
+          const blob = await toBlob(await loadPhoto(photos[idx]), "image/jpeg", 0.85);
+          const path = `${uid}/originals/${crypto.randomUUID()}.jpg`;
+          const { error } = await db.storage.from(BUCKET).upload(path, blob, { contentType: "image/jpeg" });
+          if (!error) originals[idx] = path;
+        }
+      }
+      const rows = [];
+      for (let i = 0; i < chosen.length; i++) {
+        const c = chosen[i];
+        setStep(`Hanging up item ${i + 1} of ${chosen.length}…`);
+        const ext = c.cutout.type === "image/webp" ? "webp" : "png";
+        const id = crypto.randomUUID();
+        const path = `${uid}/items/${id}.${ext}`;
+        const { error } = await db.storage.from(BUCKET).upload(path, c.cutout, { contentType: c.cutout.type });
+        if (error) throw error;
+        rows.push({
+          id, owner_id: uid, name: c.name.trim() || "Untitled", category: c.category,
+          color: c.color, color_hex: c.colorHex, seasons: c.seasons, image_path: path,
+          original_path: originals[c.photoIndex] ?? null,
+        });
+      }
+      const { error } = await db.from("items").insert(rows);
+      if (error) throw error;
+      router.push("/closet");
+    } catch (e: any) {
+      setError(`Couldn't save: ${e?.message ?? e}`);
+      setPhase("review");
+    }
+  }
+
+  function reset() {
+    cands.forEach((c) => URL.revokeObjectURL(c.url));
+    setCands([]); setFailed([]); setPhotos([]); setPhase("pick");
+  }
+
+  const onFiles = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files ?? []).filter((f) => f.type.startsWith("image/") || /\.(heic|heif)$/i.test(f.name));
+    e.target.value = "";
+    run(files);
+  };
+
+  const downloading = Object.values(download).some((p) => p < 100);
+  const dlPct = Object.values(download).length
+    ? Math.round(Object.values(download).reduce((a, b) => a + b, 0) / Object.values(download).length)
+    : 0;
+
+  const inputs = (
+    <>
+      <input ref={cameraRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={onFiles} />
+      <input ref={filesRef} type="file" accept="image/*" multiple className="hidden" onChange={onFiles} />
+    </>
+  );
+
+  if (phase === "pick") {
+    return (
+      <>
+        <PageTitle>Add clothes</PageTitle>
+        {inputs}
+        <fieldset className="mb-6">
+          <legend className="mb-2 font-medium">What's in the photo?</legend>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {([
+              ["laid", "Clothes laid out or hanging", "One piece or several on a bed, floor, rail or hanger. Each piece becomes its own item."],
+              ["worn", "An outfit someone is wearing", "A mirror selfie or full-body photo. Top, bottoms, shoes, bag and accessories are split up."],
+            ] as const).map(([id, title, body]) => (
+              <label key={id} className={`cursor-pointer rounded-2xl border bg-paper p-4 ${mode === id ? "border-ink ring-1 ring-ink" : "border-line"}`}>
+                <input type="radio" name="mode" value={id} checked={mode === id} onChange={() => setMode(id)} className="sr-only" />
+                <span className="block font-semibold">{title}</span>
+                <span className="mt-1 block text-sm text-mute">{body}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        <div className="flex flex-wrap gap-3">
+          <button className="btn btn-primary !px-6 !py-3" onClick={() => cameraRef.current?.click()}>Take a photo</button>
+          <button className="btn btn-ghost !px-6 !py-3" onClick={() => filesRef.current?.click()}>Choose photos</button>
+        </div>
+        <div className="mt-8 max-w-prose space-y-2 text-sm text-mute">
+          <p><b className="text-ink">For best results:</b> use a plain surface with some contrast to the clothes, leave a little space between pieces, and shoot from straight above in good light.</p>
+          <p>Everything runs on your device. The first time, your browser downloads the AI models (about 200 MB, best on Wi-Fi); after that they're saved.</p>
+        </div>
+      </>
+    );
+  }
+
+  if (phase === "working" || phase === "saving") {
+    return (
+      <div className="mx-auto max-w-md py-16 text-center">
+        <div className="mx-auto mb-6 h-12 w-12 animate-spin rounded-full border-4 border-line border-t-cobalt" />
+        <h1 className="text-2xl font-bold">{phase === "saving" ? "Adding to your closet" : "Working on your photo"}</h1>
+        <p className="mt-2 text-mute" aria-live="polite">{step || "Starting…"}</p>
+        {phase === "working" && downloading && (
+          <div className="mt-6">
+            <div className="h-2 overflow-hidden rounded-full bg-line">
+              <div className="h-full bg-cobalt transition-[width]" style={{ width: `${dlPct}%` }} />
+            </div>
+            <p className="mt-2 text-xs text-mute">Downloading AI models — {dlPct}% (first time only)</p>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  // review
+  const count = cands.filter((c) => c.include).length;
+  return (
+    <>
+      {inputs}
+      <PageTitle action={<button className="btn btn-ghost" onClick={() => filesRef.current?.click()}>+ More photos</button>}>
+        {cands.length ? `Found ${cands.length} item${cands.length === 1 ? "" : "s"}` : "Nothing found yet"}
+      </PageTitle>
+
+      {failed.map((f) => (
+        <div key={f.index} className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-paper p-4">
+          <p className="text-sm"><b>{f.name}</b>: {f.error}</p>
+          <button className="btn btn-ghost !py-1.5 text-sm" onClick={() => addPlain(f)}>Add the photo as it is</button>
+        </div>
+      ))}
+
+      <p className="mb-5 text-mute">Check the names and categories. Untick anything that isn't right.</p>
+      <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        {cands.map((c) => (
+          <div key={c.key} className={`rounded-2xl bg-paper p-3 transition-opacity ${c.include ? "" : "opacity-45"}`}>
+            <div className="stage relative aspect-square rounded-xl">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={c.url} alt={c.name} className="garment h-full w-full object-contain p-3" />
+              <label className="absolute right-2 top-2 flex items-center gap-1.5 rounded-full bg-paper/90 px-2.5 py-1 text-sm shadow-sm">
+                <input type="checkbox" checked={c.include} onChange={(e) => update(c.key, { include: e.target.checked })} />
+                Add
+              </label>
+            </div>
+            <div className="mt-3 space-y-2">
+              <input className="field" value={c.name} onChange={(e) => update(c.key, { name: e.target.value })} aria-label="Name" />
+              <div className="flex gap-2">
+                <select className="field" value={c.category} onChange={(e) => update(c.key, { category: e.target.value as Candidate["category"] })} aria-label="Category">
+                  {CATEGORIES.map((k) => <option key={k.id} value={k.id}>{k.label}</option>)}
+                </select>
+                <span className="flex shrink-0 items-center gap-1.5 rounded-[10px] border border-line px-2.5 text-sm">
+                  <span className="h-3 w-3 rounded-full ring-1 ring-black/10" style={{ background: c.colorHex }} />
+                  {c.color}
+                </span>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {SEASONS.map((s) => (
+                  <button key={s} type="button" className="chip !px-2.5 !py-1 text-xs capitalize" aria-pressed={c.seasons.includes(s)}
+                    onClick={() => update(c.key, { seasons: c.seasons.includes(s) ? c.seasons.filter((x) => x !== s) : [...c.seasons, s] })}>
+                    {s}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div className="sticky bottom-20 z-20 mt-8 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-ink p-3 pl-5 text-white md:bottom-4">
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={keepOriginal} onChange={(e) => setKeepOriginal(e.target.checked)} />
+          Keep the original photo too
+        </label>
+        <div className="flex gap-2">
+          <button className="btn !text-white/80 hover:!text-white" onClick={reset}>Start over</button>
+          <button className="btn bg-white text-ink hover:bg-manila" onClick={save} disabled={!count}>
+            Add {count} to closet
+          </button>
+        </div>
+      </div>
+      <div className="mt-3"><ErrorNote>{error}</ErrorNote></div>
+    </>
+  );
+}

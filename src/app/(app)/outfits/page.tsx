@@ -1,0 +1,168 @@
+"use client";
+
+import Link from "next/link";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { OutfitBoard } from "@/components/OutfitBoard";
+import { Empty, PageTitle, Spinner } from "@/components/ui";
+import { useAuth } from "@/lib/auth";
+import { supabase } from "@/lib/supabase";
+import { displayPath, personName, type Item, type Outfit, type Profile } from "@/lib/types";
+import { useSignedUrls } from "@/lib/useSignedUrls";
+
+export default function OutfitsPage() {
+  const { session, partner, refresh } = useAuth();
+  const uid = session!.user.id;
+  const [outfits, setOutfits] = useState<Outfit[] | null>(null);
+  const [items, setItems] = useState<Record<string, Item>>({});
+  const [people, setPeople] = useState<Record<string, Profile>>({});
+
+  const load = useCallback(async () => {
+    const db = supabase();
+    const { data } = await db.from("outfits").select("*").or(`owner_id.eq.${uid},created_by.eq.${uid}`).order("updated_at", { ascending: false });
+    const list = (data ?? []) as Outfit[];
+    const ids = [...new Set(list.flatMap((o) => o.layout.map((l) => l.item_id)))];
+    const pids = [...new Set(list.flatMap((o) => [o.owner_id, o.created_by]))];
+    const [{ data: its }, { data: profs }] = await Promise.all([
+      ids.length ? db.from("items").select("*").in("id", ids) : Promise.resolve({ data: [] as Item[] }),
+      db.from("profiles").select("*").in("id", pids.length ? pids : [uid]),
+    ]);
+    setItems(Object.fromEntries((its ?? []).map((i: Item) => [i.id, i])));
+    setPeople(Object.fromEntries((profs ?? []).map((p: Profile) => [p.id, p])));
+    setOutfits(list);
+  }, [uid]);
+
+  useEffect(() => { load(); }, [load]);
+
+  const urls = useSignedUrls(Object.values(items).map(displayPath));
+
+  const groups = useMemo(() => {
+    const o = outfits ?? [];
+    return {
+      waiting: o.filter((x) => x.owner_id === uid && x.created_by !== uid && x.status === "suggested"),
+      mine: o.filter((x) => x.owner_id === uid && (x.status === "saved" || x.status === "accepted")),
+      made: o.filter((x) => x.created_by === uid && x.owner_id !== uid),
+      declined: o.filter((x) => x.owner_id === uid && x.created_by !== uid && x.status === "declined"),
+    };
+  }, [outfits, uid]);
+
+  async function respond(o: Outfit, status: "accepted" | "declined", reply: string) {
+    await supabase().from("outfits").update({ status, reply }).eq("id", o.id);
+    await load(); await refresh();
+  }
+  async function wore(o: Outfit) {
+    const ids = o.layout.map((l) => l.item_id).filter((id) => items[id]?.owner_id === uid);
+    await supabase().rpc("mark_worn", { item_ids: ids });
+    await load();
+  }
+  async function remove(o: Outfit) {
+    if (!confirm(`Delete “${o.title}”?`)) return;
+    await supabase().from("outfits").delete().eq("id", o.id);
+    await load(); await refresh();
+  }
+
+  if (!outfits) return <Spinner label="Loading outfits…" />;
+
+  const card = (o: Outfit) => (
+    <OutfitCard key={o.id} o={o} uid={uid} items={items} urls={urls} people={people} onRespond={respond} onWore={wore} onRemove={remove} />
+  );
+
+  return (
+    <>
+      <PageTitle
+        action={
+          <div className="flex flex-wrap gap-2">
+            {partner && <Link href={`/outfits/edit?for=${partner.id}`} className="btn btn-rose">Make one for {personName(partner).split(" ")[0]}</Link>}
+            <Link href="/outfits/edit" className="btn btn-primary">New outfit</Link>
+          </div>
+        }
+      >
+        Outfits
+      </PageTitle>
+
+      {groups.waiting.length > 0 && (
+        <section className="mb-10">
+          <h2 className="mb-3 text-xl font-bold text-rose">Picked out for you</h2>
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{groups.waiting.map(card)}</div>
+        </section>
+      )}
+
+      <section className="mb-10">
+        <h2 className="mb-3 text-xl font-bold">Your outfits</h2>
+        {groups.mine.length ? (
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{groups.mine.map(card)}</div>
+        ) : (
+          <Empty title="No outfits yet" body="Put pieces from your closet together on a board and save the looks you like." href="/outfits/edit" cta="Make an outfit" />
+        )}
+      </section>
+
+      {groups.made.length > 0 && (
+        <section className="mb-10">
+          <h2 className="mb-3 text-xl font-bold">You made for {personName(partner ?? people[groups.made[0].owner_id])}</h2>
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{groups.made.map(card)}</div>
+        </section>
+      )}
+
+      {groups.declined.length > 0 && (
+        <section>
+          <h2 className="mb-3 text-xl font-bold text-mute">Passed on</h2>
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{groups.declined.map(card)}</div>
+        </section>
+      )}
+    </>
+  );
+}
+
+const STATUS: Record<Outfit["status"], string> = {
+  saved: "", suggested: "Waiting for a reply", accepted: "Accepted", declined: "Passed",
+};
+
+function OutfitCard({ o, uid, items, urls, people, onRespond, onWore, onRemove }: {
+  o: Outfit; uid: string; items: Record<string, Item>; urls: Record<string, string>; people: Record<string, Profile>;
+  onRespond: (o: Outfit, s: "accepted" | "declined", reply: string) => void;
+  onWore: (o: Outfit) => void; onRemove: (o: Outfit) => void;
+}) {
+  const [reply, setReply] = useState("");
+  const fromPartner = o.created_by !== uid;
+  const forPartner = o.owner_id !== uid;
+  const creator = people[o.created_by], wearer = people[o.owner_id];
+  const missing = o.layout.filter((l) => !items[l.item_id]).length;
+
+  return (
+    <article className={`rounded-2xl bg-paper p-3 ${o.status === "suggested" && !forPartner ? "ring-2 ring-rose" : ""}`}>
+      <OutfitBoard layout={o.layout.filter((l) => items[l.item_id])} items={items} urls={urls} pathOf={displayPath} />
+      <div className="px-1 pt-3">
+        <div className="flex items-start justify-between gap-2">
+          <h3 className="font-display text-lg font-bold leading-tight">{o.title}</h3>
+          {forPartner && STATUS[o.status] && (
+            <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs ${o.status === "accepted" ? "bg-cobalt-soft text-cobalt" : "bg-chalk text-mute"}`}>{STATUS[o.status]}</span>
+          )}
+        </div>
+        <p className="text-sm text-mute">
+          {[o.occasion, o.planned_for && new Date(o.planned_for + "T00:00").toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })]
+            .filter(Boolean).join(", ")}
+          {fromPartner && <span className="text-rose">{o.occasion || o.planned_for ? ". " : ""}From {personName(creator)}</span>}
+          {forPartner && <>For {personName(wearer)}</>}
+        </p>
+        {o.note && <p className="mt-2 rounded-lg bg-chalk/70 px-3 py-2 text-sm">“{o.note}”</p>}
+        {o.reply && <p className="mt-2 rounded-lg bg-cobalt-soft/60 px-3 py-2 text-sm"><b>{forPartner ? personName(wearer) : "You"}:</b> {o.reply}</p>}
+        {missing > 0 && <p className="mt-2 text-xs text-mute">{missing} piece{missing > 1 ? "s are" : " is"} no longer shared or was removed.</p>}
+
+        <div className="mt-3 flex flex-wrap gap-2">
+          {o.status === "suggested" && !forPartner ? (
+            <>
+              <input className="field !py-1.5 text-sm" placeholder={`Reply to ${personName(creator).split(" ")[0]} (optional)`} value={reply} onChange={(e) => setReply(e.target.value)} />
+              <button className="btn btn-rose !py-1.5 text-sm" onClick={() => onRespond(o, "accepted", reply)}>Love it, keep it</button>
+              <button className="btn btn-ghost !py-1.5 text-sm" onClick={() => onRespond(o, "declined", reply)}>Not this time</button>
+            </>
+          ) : (
+            <>
+              {!forPartner && <button className="btn btn-ghost !py-1.5 text-sm" onClick={() => onWore(o)}>I wore this</button>}
+              {o.created_by === uid && <Link className="btn btn-ghost !py-1.5 text-sm" href={`/outfits/edit?id=${o.id}`}>Edit</Link>}
+              <button className="btn btn-ghost !py-1.5 text-sm !text-mute" onClick={() => onRemove(o)}>Delete</button>
+            </>
+          )}
+        </div>
+      </div>
+    </article>
+  );
+}

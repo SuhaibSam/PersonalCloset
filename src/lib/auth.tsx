@@ -1,0 +1,76 @@
+"use client";
+
+import type { Session } from "@supabase/supabase-js";
+import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { isConfigured, supabase } from "./supabase";
+import type { Profile } from "./types";
+
+type Ctx = {
+  ready: boolean;
+  session: Session | null;
+  profile: Profile | null;
+  partner: Profile | null;
+  badges: { friends: number; outfits: number };
+  refresh: () => Promise<void>;
+};
+
+const AuthCtx = createContext<Ctx>({
+  ready: false, session: null, profile: null, partner: null,
+  badges: { friends: 0, outfits: 0 }, refresh: async () => {},
+});
+
+export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const [ready, setReady] = useState(!isConfigured);
+  const [session, setSession] = useState<Session | null>(null);
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [partner, setPartner] = useState<Profile | null>(null);
+  const [badges, setBadges] = useState({ friends: 0, outfits: 0 });
+
+  const load = useCallback(async (s: Session | null) => {
+    if (!s) {
+      setProfile(null); setPartner(null); setBadges({ friends: 0, outfits: 0 });
+      return;
+    }
+    const db = supabase();
+    const uid = s.user.id;
+    const [{ data: me }, { data: links }, { count: fr }, { count: sug }] = await Promise.all([
+      db.from("profiles").select("*").eq("id", uid).maybeSingle(),
+      db.from("partnerships").select("*").eq("status", "accepted"),
+      db.from("friendships").select("id", { count: "exact", head: true }).eq("addressee_id", uid).eq("status", "pending"),
+      db.from("outfits").select("id", { count: "exact", head: true }).eq("owner_id", uid).eq("status", "suggested"),
+    ]);
+    const { count: pr } = await db.from("partnerships").select("id", { count: "exact", head: true }).eq("addressee_id", uid).eq("status", "pending");
+    setProfile(me ?? null);
+    const link = links?.[0];
+    if (link) {
+      const pid = link.requester_id === uid ? link.addressee_id : link.requester_id;
+      const { data: p } = await db.from("profiles").select("*").eq("id", pid).maybeSingle();
+      setPartner(p ?? null);
+    } else setPartner(null);
+    setBadges({ friends: (fr ?? 0) + (pr ?? 0), outfits: sug ?? 0 });
+  }, []);
+
+  useEffect(() => {
+    if (!isConfigured) return;
+    const db = supabase();
+    db.auth.getSession().then(async ({ data }) => {
+      setSession(data.session);
+      await load(data.session).catch(console.error);
+      setReady(true);
+    });
+    const { data: sub } = db.auth.onAuthStateChange((event, s) => {
+      setSession(s);
+      if (event === "SIGNED_IN" || event === "SIGNED_OUT" || event === "USER_UPDATED") {
+        // defer: don't call Supabase inside the auth callback
+        setTimeout(() => load(s).catch(console.error), 0);
+      }
+    });
+    return () => sub.subscription.unsubscribe();
+  }, [load]);
+
+  const refresh = useCallback(() => load(session), [load, session]);
+
+  return <AuthCtx.Provider value={{ ready, session, profile, partner, badges, refresh }}>{children}</AuthCtx.Provider>;
+}
+
+export const useAuth = () => useContext(AuthCtx);

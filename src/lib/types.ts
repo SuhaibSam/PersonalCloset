@@ -1,0 +1,59 @@
+export type Profile = {
+  id: string;
+  username: string;
+  display_name: string;
+  share_with_friends: boolean;
+  created_at: string;
+};
+
+export type Item = {
+  id: string;
+  owner_id: string;
+  name: string;
+  category: string;
+  color: string | null;
+  color_hex: string | null;
+  seasons: string[];
+  tags: string[];
+  notes: string;
+  image_path: string;
+  original_path: string | null;
+  studio_path: string | null;
+  use_studio: boolean;
+  is_private: boolean;
+  favorite: boolean;
+  wear_count: number;
+  last_worn: string | null;
+  created_at: string;
+};
+
+export type Link = {
+  id: string;
+  requester_id: string;
+  addressee_id: string;
+  status: "pending" | "accepted";
+  created_at: string;
+};
+
+export type LayoutEntry = { item_id: string; x: number; y: number; w: number; z: number };
+
+export type Outfit = {
+  id: string;
+  owner_id: string;
+  created_by: string;
+  title: string;
+  occasion: string;
+  note: string;
+  planned_for: string | null;
+  status: "saved" | "suggested" | "accepted" | "declined";
+  reply: string;
+  layout: LayoutEntry[];
+  created_at: string;
+  updated_at: string;
+};
+
+export const displayPath = (item: Item) =>
+  item.use_studio && item.studio_path ? item.studio_path : item.image_path;
+
+export const personName = (p?: Pick<Profile, "display_name" | "username"> | null) =>
+  p ? p.display_name || p.username : "Someone";
