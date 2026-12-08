@@ -1,5 +1,6 @@
 import { InferenceClient } from "@huggingface/inference";
 import { createClient } from "@supabase/supabase-js";
+import { SUPABASE_KEY, SUPABASE_URL } from "@/lib/env";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -22,7 +23,7 @@ export async function POST(req: Request) {
 
   // Only signed-in users of this app may use your Hugging Face credits.
   const auth = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL, key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const url = SUPABASE_URL, key = SUPABASE_KEY;
   if (!auth || !url || !key) return Response.json({ error: "Sign in first." }, { status: 401 });
   const { data, error } = await createClient(url, key).auth.getUser(auth);
   if (error || !data.user) return Response.json({ error: "Sign in first." }, { status: 401 });

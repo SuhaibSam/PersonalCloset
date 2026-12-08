@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { SetupNotice } from "@/components/SetupNotice";
 import { ErrorNote, Wordmark } from "@/components/ui";
+import { SUPABASE_URL } from "@/lib/env";
 import { isConfigured, supabase } from "@/lib/supabase";
 
 export default function SignupPage() {
@@ -28,12 +29,9 @@ export default function SignupPage() {
     setBusy(true);
     const db = supabase();
     const { data: free, error: rpcErr } = await db.rpc("username_available", { name: u });
-    if (rpcErr) {
-      setBusy(false);
-      console.error(rpcErr);
-      return setError(`Couldn't check the username: ${rpcErr.message}${rpcErr.code ? ` (code ${rpcErr.code})` : ""}. Run the latest supabase/schema.sql in Supabase's SQL Editor, then try again.`);
-    }
-    if (!free) { setBusy(false); return setError(`@${u} is taken. Try another username.`); }
+    // If the check itself fails, carry on: the database still enforces unique usernames.
+    if (rpcErr) console.warn("username check failed", rpcErr);
+    if (free === false) { setBusy(false); return setError(`@${u} is taken. Try another username.`); }
     const { data, error } = await db.auth.signUp({
       email,
       password,
@@ -43,7 +41,11 @@ export default function SignupPage() {
     if (error) {
       return setError(/database error/i.test(error.message)
         ? "Supabase couldn't create your profile. Run the latest supabase/schema.sql in the SQL Editor, then try again."
-        : error.message);
+        : /already registered/i.test(error.message)
+          ? "That email already has an account. Log in instead."
+          : /duplicate|unique/i.test(error.message)
+            ? `@${u} is taken. Try another username.`
+            : `${error.message} (server: ${SUPABASE_URL || "not set"})`);
     }
     if (data.session) router.replace("/closet");
     else setCheckEmail(true);
