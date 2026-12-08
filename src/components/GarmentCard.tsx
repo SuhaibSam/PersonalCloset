@@ -33,6 +33,9 @@ export function GarmentCard({ item, url, href, onClick, selected, compact }: Pro
           </span>
         </div>
       )}
+      {!compact && item.brand && (
+        <p className="mt-1 truncate pl-1 text-xs text-mute">{item.brand}{item.size ? `, size ${item.size}` : ""}</p>
+      )}
     </>
   );
   if (href) return <Link href={href} className="block min-w-0">{body}</Link>;

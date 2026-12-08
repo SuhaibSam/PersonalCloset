@@ -16,6 +16,8 @@ export const categoryLabel = (id: string) =>
 
 export const SEASONS = ["spring", "summer", "autumn", "winter"] as const;
 
+export const FORMALITY = ["casual", "smart casual", "formal", "sport", "lounge"] as const;
+
 /** Text prompts for the zero-shot detector → our category. */
 export const DETECTION_LABELS: Record<string, CategoryId> = {
   "t-shirt": "top",

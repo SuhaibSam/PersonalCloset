@@ -8,7 +8,16 @@ export type AiItem = {
   box_2d: number[];
   fully_visible: boolean;
   seasons?: string[];
+  brand?: string | null;
+  brand_evidence?: string | null;
+  size?: string | null;
+  material?: string | null;
+  pattern?: string | null;
+  formality?: string | null;
+  tags?: string[];
 };
+
+export type LabelInfo = { brand?: string | null; size?: string | null; material?: string | null; care?: string | null; made_in?: string | null };
 
 export type AiStatus = { enabled: boolean; spent?: number; limit?: number };
 
@@ -50,4 +59,12 @@ export async function aiRedraw(photo: Blob, item: Pick<AiItem, "description" | "
   form.append("box", JSON.stringify(item.box_2d ?? null));
   const r = await post("/api/ai/redraw", token, form);
   return r.blob();
+}
+
+/** Read a clothing label photo (brand, size, material, care). Less than a cent. */
+export async function aiReadLabel(photo: Blob, token: string): Promise<LabelInfo> {
+  const form = new FormData();
+  form.append("image", photo, "label.jpg");
+  const r = await post("/api/ai/label", token, form);
+  return r.json();
 }

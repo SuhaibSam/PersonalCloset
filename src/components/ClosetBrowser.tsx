@@ -27,6 +27,8 @@ export function ClosetBrowser({ items, linkToItem = true, onPick, selectedIds, d
   const [q, setQ] = useState("");
   const [favs, setFavs] = useState(false);
   const [sort, setSort] = useState<keyof typeof SORTS>("newest");
+  const [brand, setBrand] = useState("all");
+  const brands = useMemo(() => [...new Set(items.map((i) => i.brand?.trim()).filter(Boolean) as string[])].sort((a, b) => a.localeCompare(b)), [items]);
 
   const counts = useMemo(() => {
     const m: Record<string, number> = {};
@@ -40,9 +42,10 @@ export function ClosetBrowser({ items, linkToItem = true, onPick, selectedIds, d
       .filter((i) => cat === "all" || i.category === cat)
       .filter((i) => season === "all" || i.seasons.includes(season))
       .filter((i) => !favs || i.favorite)
-      .filter((i) => !needle || [i.name, i.color, ...i.tags, i.notes].join(" ").toLowerCase().includes(needle))
+      .filter((i) => brand === "all" || i.brand?.trim() === brand)
+      .filter((i) => !needle || [i.name, i.color, i.brand, i.material, i.pattern, i.size, ...i.tags, i.notes].join(" ").toLowerCase().includes(needle))
       .sort(SORTS[sort].fn);
-  }, [items, cat, season, q, favs, sort]);
+  }, [items, cat, season, q, favs, sort, brand]);
 
   const urls = useSignedUrls(shown.map(displayPath));
 
@@ -58,11 +61,17 @@ export function ClosetBrowser({ items, linkToItem = true, onPick, selectedIds, d
       </div>
       {!dense && (
         <div className="mb-5 flex flex-wrap items-center gap-2">
-          <input className="field max-w-xs !py-2" placeholder="Search name, colour, tag" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search clothes" />
+          <input className="field max-w-xs !py-2" placeholder="Search name, brand, colour, tag" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search clothes" />
           <select className="field w-auto !py-2" value={season} onChange={(e) => setSeason(e.target.value)} aria-label="Season">
             <option value="all">Any season</option>
             {SEASONS.map((s) => <option key={s} value={s}>{s[0].toUpperCase() + s.slice(1)}</option>)}
           </select>
+          {brands.length > 0 && (
+            <select className="field w-auto !py-2" value={brand} onChange={(e) => setBrand(e.target.value)} aria-label="Brand">
+              <option value="all">Any brand</option>
+              {brands.map((b) => <option key={b} value={b}>{b}</option>)}
+            </select>
+          )}
           <select className="field w-auto !py-2" value={sort} onChange={(e) => setSort(e.target.value as keyof typeof SORTS)} aria-label="Sort">
             {Object.entries(SORTS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
           </select>

@@ -2,14 +2,14 @@
 
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { ErrorNote, Spinner } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
-import { BUCKET, CATEGORIES, SEASONS, categoryLabel } from "@/lib/constants";
+import { BUCKET, CATEGORIES, FORMALITY, SEASONS, categoryLabel } from "@/lib/constants";
 import { forgetUrl, supabase } from "@/lib/supabase";
 import { displayPath, personName, type Item, type Profile } from "@/lib/types";
 import { useSignedUrls } from "@/lib/useSignedUrls";
-import { aiRedraw, aiStatus } from "@/lib/ai";
+import { aiReadLabel, aiRedraw, aiStatus } from "@/lib/ai";
 
 export default function ItemPage() {
   const { id } = useParams<{ id: string }>();
@@ -23,6 +23,8 @@ export default function ItemPage() {
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState("");
   const [studioEnabled, setStudioEnabled] = useState(false);
+  const labelRef = useRef<HTMLInputElement>(null);
+  const [labelBusy, setLabelBusy] = useState(false);
   const [studio, setStudio] = useState<{ busy: boolean; step: string; preview?: string; blob?: Blob }>({ busy: false, step: "" });
 
   useEffect(() => {
@@ -54,10 +56,32 @@ export default function ItemPage() {
     const { error } = await supabase().from("items").update({
       name: next.name, category: next.category, color: next.color, seasons: next.seasons,
       tags: next.tags, notes: next.notes, is_private: next.is_private, favorite: next.favorite, use_studio: next.use_studio,
+      brand: next.brand?.trim() || null, size: next.size?.trim() || null, material: next.material?.trim() || null,
+      pattern: next.pattern?.trim() || null, formality: next.formality || null, care: next.care?.trim() || null,
     }).eq("id", item!.id);
     setSaving(false);
     if (error) return setError(error.message);
     setItem(next); setDraft(next); setSaved(true);
+  }
+
+  async function scanLabel(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file || !session) return;
+    setLabelBusy(true); setError("");
+    try {
+      const { loadPhoto, toBlob } = await import("@/lib/vision/process");
+      const info = await aiReadLabel(await toBlob(await loadPhoto(file, 1600), "image/jpeg", 0.9), session.access_token);
+      if (![info.brand, info.size, info.material, info.care].some(Boolean)) setError("Couldn't read that label. Try a closer, sharper photo.");
+      set({
+        brand: info.brand || draft!.brand, size: info.size || draft!.size, material: info.material || draft!.material,
+        care: [info.care, info.made_in && `Made in ${info.made_in}`].filter(Boolean).join(". ") || draft!.care,
+      });
+    } catch (err: any) {
+      setError(err?.message ?? String(err));
+    } finally {
+      setLabelBusy(false);
+    }
   }
 
   async function wore() {
@@ -90,8 +114,9 @@ export default function ItemPage() {
         if (!data) throw new Error("Couldn't load the photo.");
         photo = await onWhite(data);
       }
-      const description = [item!.name, item!.color && `main colour ${item!.color}`, categoryLabel(item!.category).toLowerCase(), item!.notes]
-        .filter(Boolean).join(", ");
+      const description = item!.ai_description
+        || [item!.name, item!.color && `main colour ${item!.color}`, categoryLabel(item!.category).toLowerCase(), item!.material, item!.pattern, item!.notes]
+          .filter(Boolean).join(", ");
       const img = await aiRedraw(photo, { description, color: item!.color ?? "", box_2d: null }, session!.access_token);
       setStudio({ busy: true, step: "Cutting out the new photo…" });
       const cut = await cutoutFromStudio(img);
@@ -186,6 +211,41 @@ export default function ItemPage() {
                 </div>
               </label>
             </div>
+            <div className="grid grid-cols-[1fr_7rem] gap-3">
+              <label className="block">
+                <span className="mb-1 block text-sm font-medium">Brand</span>
+                <input className="field" placeholder="Optional" value={draft.brand ?? ""} onChange={(e) => set({ brand: e.target.value })} />
+              </label>
+              <label className="block">
+                <span className="mb-1 block text-sm font-medium">Size</span>
+                <input className="field" value={draft.size ?? ""} onChange={(e) => set({ size: e.target.value })} />
+              </label>
+            </div>
+            {studioEnabled && (
+              <div className="-mt-2">
+                <input ref={labelRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={scanLabel} />
+                <button type="button" className="text-sm font-medium text-cobalt hover:underline disabled:opacity-50" disabled={labelBusy} onClick={() => labelRef.current?.click()}>
+                  {labelBusy ? "Reading label…" : "Scan the label to fill brand, size, fabric and care"}
+                </button>
+              </div>
+            )}
+            <div className="grid grid-cols-2 gap-3">
+              <label className="block">
+                <span className="mb-1 block text-sm font-medium">Fabric</span>
+                <input className="field" placeholder="e.g. 100% cotton" value={draft.material ?? ""} onChange={(e) => set({ material: e.target.value })} />
+              </label>
+              <label className="block">
+                <span className="mb-1 block text-sm font-medium">Pattern</span>
+                <input className="field" placeholder="e.g. striped" value={draft.pattern ?? ""} onChange={(e) => set({ pattern: e.target.value })} />
+              </label>
+            </div>
+            <label className="block">
+              <span className="mb-1 block text-sm font-medium">Style</span>
+              <select className="field" value={draft.formality ?? ""} onChange={(e) => set({ formality: e.target.value || null })}>
+                <option value="">Not set</option>
+                {FORMALITY.map((f) => <option key={f} value={f}>{f[0].toUpperCase() + f.slice(1)}</option>)}
+              </select>
+            </label>
             <div>
               <span className="mb-1 block text-sm font-medium">Seasons</span>
               <div className="flex flex-wrap gap-1.5">
@@ -199,6 +259,10 @@ export default function ItemPage() {
               <span className="mb-1 block text-sm font-medium">Tags</span>
               <input className="field" placeholder="work, linen, gift from mum" value={draft.tags.join(", ")}
                 onChange={(e) => set({ tags: e.target.value.split(",").map((t) => t.trim()).filter(Boolean) })} />
+            </label>
+            <label className="block">
+              <span className="mb-1 block text-sm font-medium">Care</span>
+              <input className="field" placeholder="e.g. Machine wash 30°C" value={draft.care ?? ""} onChange={(e) => set({ care: e.target.value })} />
             </label>
             <label className="block">
               <span className="mb-1 block text-sm font-medium">Notes</span>
@@ -227,8 +291,13 @@ export default function ItemPage() {
         ) : (
           <div>
             <h1 className="text-3xl font-bold">{item.name}</h1>
+            {item.brand && <p className="mt-1 text-lg font-medium">{item.brand}</p>}
             <p className="mt-2 capitalize text-mute">{[categoryLabel(item.category), item.color, item.seasons.join(" / ")].filter(Boolean).join(", ")}</p>
             {item.tags.length > 0 && <p className="mt-3 flex flex-wrap gap-1.5">{item.tags.map((t) => <span key={t} className="chip">{t}</span>)}</p>}
+            <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+              {([["Size", item.size], ["Fabric", item.material], ["Pattern", item.pattern], ["Style", item.formality], ["Care", item.care]] as const)
+                .filter(([, v]) => v).map(([k, v]) => (<Fragment key={k}><dt className="text-mute">{k}</dt><dd>{v}</dd></Fragment>))}
+            </dl>
             {item.notes && <p className="mt-4 whitespace-pre-wrap">{item.notes}</p>}
           </div>
         )}

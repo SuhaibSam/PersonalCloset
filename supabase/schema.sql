@@ -302,3 +302,14 @@ alter table public.ai_usage enable row level security;
 grant select, insert on public.ai_usage to service_role;
 grant usage on sequence public.ai_usage_id_seq to service_role;
 notify pgrst, 'reload schema';
+
+-- ───────────────────────── Smarter item details ─────────────────────────
+alter table public.items add column if not exists brand text;
+alter table public.items add column if not exists size text;
+alter table public.items add column if not exists material text;
+alter table public.items add column if not exists pattern text;
+alter table public.items add column if not exists formality text;
+alter table public.items add column if not exists care text;
+alter table public.items add column if not exists ai_description text;
+create index if not exists items_brand_idx on public.items (owner_id, brand);
+notify pgrst, 'reload schema';

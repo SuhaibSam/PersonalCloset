@@ -22,6 +22,13 @@ export type Item = {
   use_studio: boolean;
   is_private: boolean;
   favorite: boolean;
+  brand: string | null;
+  size: string | null;
+  material: string | null;
+  pattern: string | null;
+  formality: string | null;
+  care: string | null;
+  ai_description: string | null;
   wear_count: number;
   last_worn: string | null;
   created_at: string;

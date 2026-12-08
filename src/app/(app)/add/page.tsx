@@ -7,7 +7,7 @@ import { useAuth } from "@/lib/auth";
 import { BUCKET, CATEGORIES, SEASONS } from "@/lib/constants";
 import { supabase } from "@/lib/supabase";
 import { onModelProgress } from "@/lib/vision/client";
-import { aiStatus, AiError, type AiStatus } from "@/lib/ai";
+import { aiReadLabel, aiStatus, AiError, type AiStatus } from "@/lib/ai";
 import {
   processPhotoAI, detectorMode, getDetectorPref, loadPhoto, plainCandidate, processPhoto, recoverFromCrash, resetDetector,
   setDetectorPref, toBlob, type Candidate, type DetectorPref, type Mode,
@@ -85,6 +85,31 @@ export default function AddPage() {
     setPhase("review");
   }
 
+  const labelRef = useRef<HTMLInputElement>(null);
+  const [labelFor, setLabelFor] = useState<string | null>(null);
+  const [labelBusy, setLabelBusy] = useState<string | null>(null);
+  async function onLabelPhoto(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    const key = labelFor;
+    if (!file || !key || !session) return;
+    setLabelBusy(key);
+    try {
+      const blob = await toBlob(await loadPhoto(file, 1600), "image/jpeg", 0.9);
+      const info = await aiReadLabel(blob, session.access_token);
+      setCands((cs) => cs.map((c) => (c.key === key ? {
+        ...c,
+        brand: info.brand || c.brand, brandEvidence: info.brand ? "label photo" : c.brandEvidence,
+        size: info.size || c.size, material: info.material || c.material, care: info.care || c.care,
+        note: [info.brand, info.size, info.material].some(Boolean) ? "Label read." : "Couldn't read that label. Try a closer, sharper photo.",
+      } : c)));
+    } catch (err) {
+      update(key, { note: `Label not read: ${(err as Error).message}` });
+    } finally {
+      setLabelBusy(null);
+    }
+  }
+
   async function redo(c: Candidate) {
     if (!c.redo) return;
     setRedoing(c.key);
@@ -141,6 +166,9 @@ export default function AddPage() {
           id, owner_id: uid, name: c.name.trim() || "Untitled", category: c.category,
           color: c.color, color_hex: c.colorHex, seasons: c.seasons, image_path: path,
           original_path: originals[c.photoIndex] ?? null,
+          brand: c.brand?.trim() || null, size: c.size?.trim() || null, material: c.material || null,
+          pattern: c.pattern || null, formality: c.formality || null, care: c.care || null,
+          tags: c.tags ?? [], ai_description: c.aiDescription || null,
         });
       }
       const { error } = await db.from("items").insert(rows);
@@ -172,6 +200,7 @@ export default function AddPage() {
     <>
       <input ref={cameraRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={onFiles} />
       <input ref={filesRef} type="file" accept="image/*" multiple className="hidden" onChange={onFiles} />
+      <input ref={labelRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={onLabelPhoto} />
     </>
   );
 
@@ -304,6 +333,21 @@ export default function AddPage() {
             )}
             <div className="mt-3 space-y-2">
               <input className="field" value={c.name} onChange={(e) => update(c.key, { name: e.target.value })} aria-label="Name" />
+              <div className="flex gap-2">
+                <input className="field" placeholder="Brand (optional)" value={c.brand ?? ""} onChange={(e) => update(c.key, { brand: e.target.value, brandEvidence: undefined })} aria-label="Brand" />
+                <input className="field w-24 shrink-0" placeholder="Size" value={c.size ?? ""} onChange={(e) => update(c.key, { size: e.target.value })} aria-label="Size" />
+              </div>
+              {(c.brandEvidence || ai.enabled) && (
+                <div className="flex items-center justify-between gap-2 text-xs text-mute">
+                  <span>{c.brandEvidence ? `Brand read from the ${c.brandEvidence}.` : c.material ?? ""}</span>
+                  {ai.enabled && (
+                    <button type="button" className="shrink-0 font-medium text-cobalt hover:underline disabled:opacity-50" disabled={labelBusy !== null}
+                      onClick={() => { setLabelFor(c.key); labelRef.current?.click(); }}>
+                      {labelBusy === c.key ? "Reading label…" : "Scan label"}
+                    </button>
+                  )}
+                </div>
+              )}
               <div className="flex gap-2">
                 <select className="field" value={c.category} onChange={(e) => update(c.key, { category: e.target.value as Candidate["category"] })} aria-label="Category">
                   {CATEGORIES.map((k) => <option key={k.id} value={k.id}>{k.label}</option>)}

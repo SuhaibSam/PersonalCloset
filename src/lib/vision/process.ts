@@ -25,6 +25,15 @@ export type Candidate = {
   redo?: () => Promise<{ cutout: Blob; url: string }>;
   /** Shown on the review card, e.g. why the AI redraw wasn't used. */
   note?: string;
+  brand?: string;
+  brandEvidence?: string;
+  size?: string;
+  material?: string;
+  pattern?: string;
+  formality?: string;
+  care?: string;
+  tags?: string[];
+  aiDescription?: string;
 };
 
 type Canvas = HTMLCanvasElement;
@@ -583,6 +592,14 @@ export async function processPhotoAI(file: Blob, mode: Mode, photoIndex: number,
       seasons: (item.seasons ?? []).filter((x) => ["spring", "summer", "autumn", "winter"].includes(x)),
       include: item.fully_visible !== false,
       photoIndex,
+      brand: item.brand ?? undefined,
+      brandEvidence: item.brand_evidence ?? undefined,
+      size: item.size ?? undefined,
+      material: item.material ?? undefined,
+      pattern: item.pattern ?? undefined,
+      formality: item.formality ?? undefined,
+      tags: (item.tags ?? []).slice(0, 6),
+      aiDescription: item.description,
     };
     const redo = async () => {
       const cutout = await cutoutFromStudio(await aiRedraw(photo, item, token));
