@@ -44,11 +44,13 @@ function progress(model: string) {
   };
 }
 
-function getPipe(task: string, model: string, dtype: string) {
-  const key = `${task}:${model}:${dtype}`;
+// A variant is "dtype" (runs on the CPU via WebAssembly) or "gpu:dtype" (runs on the graphics chip via WebGPU).
+function getPipe(task: string, model: string, variant: string) {
+  const key = `${task}:${model}:${variant}`;
+  const [device, dtype] = variant.startsWith("gpu:") ? ["webgpu", variant.slice(4)] : ["wasm", variant];
   if (!pipes.has(key)) {
     const p = lib().then((tf) =>
-      tf.pipeline(task as any, model, { device: "wasm", dtype, progress_callback: progress(model) } as any),
+      tf.pipeline(task as any, model, { device, dtype, progress_callback: progress(model) } as any),
     );
     pipes.set(key, p);
     p.catch(() => pipes.delete(key));
@@ -91,10 +93,10 @@ function alphaOf(img: TF.RawImage): Uint8Array {
 async function handle(req: Req): Promise<{ result: any; transfer?: Transferable[] }> {
   switch (req.type) {
     case "detect": {
-      const { blob, labels, threshold, dtype } = req.payload as { blob: Blob; labels: string[]; threshold: number; dtype: string };
+      const { blob, labels, threshold, variant } = req.payload as { blob: Blob; labels: string[]; threshold: number; variant: string };
       const img = await toImage(blob);
       const out = await withModel("zero-shot-object-detection", MODELS.detector, (det) =>
-        det(img, labels, { threshold, percentage: false }), [dtype],
+        det(img, labels, { threshold, percentage: false }), [variant],
       );
       return { result: out };
     }

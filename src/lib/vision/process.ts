@@ -186,7 +186,11 @@ const ls = {
 export type DetectorPref = "full" | "light";
 export const getDetectorPref = (): DetectorPref => (ls.get(PREF_KEY) === "light" ? "light" : "full");
 export const setDetectorPref = (p: DetectorPref) => ls.set(PREF_KEY, p);
-const dtypeFor = (p: DetectorPref) => (p === "full" ? "fp32" : "q8") as "fp32" | "q8";
+const hasGpu = () => typeof navigator !== "undefined" && "gpu" in navigator;
+/** Detector variants to try, best first: graphics chip half-size, CPU full-size, CPU compressed. */
+const variantsFor = (p: DetectorPref) =>
+  p === "full" ? [...(hasGpu() ? ["gpu:fp16"] : []), "fp32"] : ["q8"];
+const usableVariant = (p: DetectorPref) => variantsFor(p).find((v) => !ls.get(BROKEN_KEY(v)));
 
 /** Called on page load: if the page died while loading the detector last time, don't try that variant again. */
 export function recoverFromCrash() {
@@ -197,13 +201,14 @@ export function recoverFromCrash() {
 /** Which detector this device will use: "full", "light", or null (shape splitting only). */
 export function detectorMode(): DetectorPref | null {
   const pref = getDetectorPref();
-  if (!ls.get(BROKEN_KEY(dtypeFor(pref)))) return pref;
-  if (pref === "full" && !ls.get(BROKEN_KEY("q8"))) return "light";
+  if (usableVariant(pref)) return pref;
+  if (pref === "full" && usableVariant("light")) return "light";
   return null;
 }
 
 export function resetDetector() {
-  ls.del(BROKEN_KEY("fp32")); ls.del(BROKEN_KEY("q8")); ls.del(LOADING_KEY);
+  for (const v of ["gpu:fp16", "fp32", "q8"]) ls.del(BROKEN_KEY(v));
+  ls.del(LOADING_KEY);
 }
 
 /** Name a cut-out garment (zero-shot CLIP). Returns "" if unsure or unavailable. */
@@ -237,17 +242,17 @@ async function laidOut(src: Canvas, photoIndex: number, step: Step): Promise<Can
   let dets: { label: string; score: number; box: Box }[] = [];
   const mode = detectorMode();
   if (mode) {
-    const dtype = dtypeFor(mode);
+    const variant = usableVariant(mode)!;
     step("Looking for clothes in the photo…");
-    ls.set(LOADING_KEY, dtype); // if the page crashes (out of memory) we'll know next time
+    ls.set(LOADING_KEY, variant); // if the page crashes (out of memory) we'll know next time
     try {
       const queries = Object.keys(DETECTION_LABELS).map((l) => PREFIX + l);
-      const raw = await vision.detect(await toBlob(src, "image/jpeg", 0.92), queries, 0.08, dtype);
+      const raw = await vision.detect(await toBlob(src, "image/jpeg", 0.92), queries, 0.08, variant);
       dets = filterDetections(raw.map((d) => ({ ...d, label: d.label.replace(PREFIX, "") })), W, H);
     } catch (err) {
       // This device can't run this detector variant: remember that and use shapes + naming instead.
-      console.warn(`Detector (${dtype}) unavailable, using shape splitting`, err);
-      ls.set(BROKEN_KEY(dtype), "1");
+      console.warn(`Detector (${variant}) unavailable, using shape splitting`, err);
+      ls.set(BROKEN_KEY(variant), "1");
     } finally {
       ls.del(LOADING_KEY);
     }

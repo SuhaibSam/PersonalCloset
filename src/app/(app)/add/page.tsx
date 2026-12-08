@@ -168,7 +168,7 @@ export default function AddPage() {
             <legend className="sr-only">Item detection</legend>
             <p className="mb-2 font-medium">Finding separate pieces</p>
             <div className="flex flex-wrap gap-2">
-              <button type="button" className="chip" aria-pressed={pref === "full"} onClick={() => choosePref("full")}>Best (about 600 MB once)</button>
+              <button type="button" className="chip" aria-pressed={pref === "full"} onClick={() => choosePref("full")}>Best (300–600 MB once)</button>
               <button type="button" className="chip" aria-pressed={pref === "light"} onClick={() => choosePref("light")}>Lighter (about 150 MB once)</button>
             </div>
             {active !== pref && (

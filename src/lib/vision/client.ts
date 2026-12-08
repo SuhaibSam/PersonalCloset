@@ -25,7 +25,7 @@ function getWorker() {
       msg.ok ? p.resolve(msg.result) : p.reject(new Error(msg.error));
     };
     worker.onerror = (e) => {
-      const err = new Error(e.message || "The AI helper crashed. Try a smaller photo or reload the page.");
+      const err = new HelperCrash("The AI helper ran out of memory. Reload the page and try again.");
       pending.forEach((p) => p.reject(err));
       pending.clear();
       worker?.terminate();
@@ -35,12 +35,25 @@ function getWorker() {
   return worker;
 }
 
-function call<T>(type: string, payload: any): Promise<T> {
+class HelperCrash extends Error {}
+
+function send<T>(type: string, payload: any): Promise<T> {
   const id = ++seq;
   return new Promise<T>((resolve, reject) => {
     pending.set(id, { resolve, reject });
     getWorker().postMessage({ id, type, payload });
   });
+}
+
+/** Run a request; if the helper crashed (usually out of memory), start a fresh one and try once more. */
+async function call<T>(type: string, payload: any, retry = true): Promise<T> {
+  try {
+    return await send<T>(type, payload);
+  } catch (err) {
+    if (!(err instanceof HelperCrash) || !retry) throw err;
+    await new Promise((r) => setTimeout(r, 1200)); // let the browser free the crashed helper's memory
+    return send<T>(type, payload);
+  }
 }
 
 export const onModelProgress = (fn: (p: ModelProgress) => void) => {
@@ -49,8 +62,9 @@ export const onModelProgress = (fn: (p: ModelProgress) => void) => {
 };
 
 export const vision = {
-  detect: (blob: Blob, labels: string[], threshold: number, dtype: "fp32" | "q8") =>
-    call<Detection[]>("detect", { blob, labels, threshold, dtype }),
+  // No retry for the detector: if it crashes, the app switches method instead.
+  detect: (blob: Blob, labels: string[], threshold: number, variant: string) =>
+    call<Detection[]>("detect", { blob, labels, threshold, variant }, false),
   removeBg: (blob: Blob) => call<AlphaResult>("removeBg", { blob }),
   segment: (blob: Blob) => call<SegMask[]>("segment", { blob }),
   classify: (blob: Blob, labels: string[]) => call<{ label: string; score: number }[]>("classify", { blob, labels }),
