@@ -16,7 +16,7 @@ Take photos of your clothes and Hangtag finds each piece, removes the background
 | Background removal | ISNet cuts each item out cleanly (transparent background). |
 | Straighten & prettify | Each cut-out is rotated square, gently colour-corrected, centred, and shown on a soft studio backdrop. |
 | Auto-tagging | Category from the detector, colour name from the pixels, season hints (e.g. coats → autumn/winter). You review everything before saving. |
-| **Studio look** (optional) | AI redraws an item as a smooth, wrinkle-free flat-lay. Your clean cut-out is always kept; switch between them anytime. Needs a free Hugging Face token (see step 5). |
+| **AI studio photos** | Gemini finds each piece; Nano Banana 2.1 redraws it flat, straight and wrinkle-free on a clean background, keeping its colours and prints. ~0.15 AED per piece with a monthly limit (step 5). **Redraw** any piece you don't like. |
 | Closet | Filter by category, season, favourites; search; sort by newest / least worn / colour. "I wore this today" counter. |
 | Friends | Search by username, send/accept requests, browse friends' closets. Turn sharing off in **Me**, or mark single items **Only me**. |
 | Couples | Link one partner. Build an outfit for them on a drag-and-drop board (from their closet and yours), add a note and a date, and send it. They can **Love it** or say **Not this time**, with a reply. |
@@ -64,12 +64,26 @@ In Supabase → **Authentication → URL Configuration**:
 This makes the "confirm your email" links open your site.
 *Tip:* for a small private group you can turn off email confirmation in **Authentication → Sign In / Providers → Email → Confirm email**, so people can log in right after signing up.
 
-### 5. (Optional) Turn on "Studio look"
+### 5. Turn on AI studio photos (Gemini)
 
-1. Create a free account at <https://huggingface.co>, then go to **Settings → Access Tokens → Create new token** → *Fine-grained*, tick **"Make calls to Inference Providers"**, and create it.
-2. In Vercel → your project → **Settings → Environment Variables**, add `HF_TOKEN` with that token, then **Deployments → ⋯ → Redeploy**.
+With this on, every piece is found by Gemini and redrawn by **Nano Banana 2.1** as a flat, straight, wrinkle-free product photo (hangers, people and other clothes removed). It costs about **$0.04 (≈0.15 AED) per piece**, billed to your Google account, with a monthly limit you set. Without it, the app uses the free on-device method.
 
-Free Hugging Face accounts get a small monthly credit, enough for a handful of studio images; after that the button shows a clear message until next month (or you can upgrade). Everything else in the app keeps working without it. Only signed-in users of your app can use your token.
+1. Go to <https://aistudio.google.com/apikey> → **Create API key** (it creates a Google Cloud project for you).
+2. Turn on billing for that project: in AI Studio open **Billing** (or <https://console.cloud.google.com/billing>) and link a payment card. Nano Banana 2.1 has no free tier, so this is required.
+3. *(Recommended)* In Google Cloud → **Billing → Budgets & alerts**, create a budget (e.g. 100 AED) so Google emails you if spending gets close.
+4. In Supabase → **Project Settings → API keys**, copy the **service_role / secret** key. (Keep it secret — it only goes into Vercel.)
+5. Run the latest `supabase/schema.sql` again in the SQL Editor (it adds the `ai_usage` table used for the monthly limit).
+6. In Vercel → **Settings → Environment Variables**, add:
+
+   | Name | Value |
+   |---|---|
+   | `GEMINI_API_KEY` | the key from step 1 |
+   | `SUPABASE_SERVICE_ROLE_KEY` | the key from step 4 |
+   | `AI_MONTHLY_LIMIT_USD` | `27.2` (≈ 100 AED; change any time) |
+
+7. **Deployments → ⋯ → Redeploy.**
+
+When the monthly limit is reached, the app quietly switches to the free on-device method until the 1st of next month.
 
 ### 6. Invite people
 
@@ -105,12 +119,12 @@ npm run dev                  # open http://localhost:3000
   - `Xenova/segformer_b2_clothes` — splitting worn outfits into pieces
   - `Xenova/clip-vit-base-patch32` — names each piece when the detector can't run on a device (the app then splits the photo by separate shapes, so leave a little space between items)
 - Straightening (minimum-area rotation of the garment outline), colour naming (k-means + Lab colour distance) and tidy-up are plain TypeScript in `src/lib/vision/`.
-- **Studio look**: `src/app/api/studio/route.ts` calls `black-forest-labs/FLUX.1-Kontext-dev` through Hugging Face Inference Providers. Change the model with `HF_STUDIO_MODEL`.
+- **AI studio photos**: `src/app/api/ai/` — `analyze` (Gemini Flash finds and describes items), `redraw` (Nano Banana 2.1 makes the product photo), and a monthly spending limit tracked in the `ai_usage` table.
 
 ```
 src/
   app/                 pages (closet, add, item, outfits, friends, u/[username], settings, login, signup)
-  app/api/studio/      optional AI studio-look endpoint
+  app/api/ai/          Gemini endpoints (analyze, redraw, budget status)
   components/          closet grid, garment card, outfit board, nav
   lib/vision/          in-browser AI worker + image processing
 supabase/schema.sql    database, privacy rules, storage

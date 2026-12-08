@@ -9,6 +9,7 @@ import { BUCKET, CATEGORIES, SEASONS, categoryLabel } from "@/lib/constants";
 import { forgetUrl, supabase } from "@/lib/supabase";
 import { displayPath, personName, type Item, type Profile } from "@/lib/types";
 import { useSignedUrls } from "@/lib/useSignedUrls";
+import { aiRedraw, aiStatus } from "@/lib/ai";
 
 export default function ItemPage() {
   const { id } = useParams<{ id: string }>();
@@ -34,7 +35,7 @@ export default function ItemPage() {
         setOwner(p ?? null);
       }
     });
-    fetch("/api/studio").then((r) => r.json()).then((j) => setStudioEnabled(Boolean(j.enabled))).catch(() => {});
+    aiStatus().then((a) => setStudioEnabled(a.enabled));
   }, [id]);
 
   const urls = useSignedUrls([item ? displayPath(item) : null, item?.original_path, item?.image_path, item?.studio_path]);
@@ -76,22 +77,24 @@ export default function ItemPage() {
   }
 
   async function makeStudio() {
-    setStudio({ busy: true, step: "Sending to the AI studio…" });
+    setStudio({ busy: true, step: "Making a studio photo… this takes up to a minute" });
     setError("");
     try {
       const { onWhite, cutoutFromStudio } = await import("@/lib/vision/process");
-      const { data: blob, error: dlErr } = await supabase().storage.from(BUCKET).download(item!.image_path);
-      if (dlErr || !blob) throw new Error("Couldn't load the photo.");
-      const form = new FormData();
-      form.append("image", await onWhite(blob), "item.jpg");
-      const res = await fetch("/api/studio", {
-        method: "POST",
-        headers: { authorization: `Bearer ${session?.access_token}` },
-        body: form,
-      });
-      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error ?? `Studio failed (${res.status})`);
+      const db = supabase().storage.from(BUCKET);
+      // Prefer the original photo (most detail); fall back to the cut-out on white.
+      let photo: Blob | null = null;
+      if (item!.original_path) photo = (await db.download(item!.original_path)).data;
+      if (!photo) {
+        const { data } = await db.download(item!.image_path);
+        if (!data) throw new Error("Couldn't load the photo.");
+        photo = await onWhite(data);
+      }
+      const description = [item!.name, item!.color && `main colour ${item!.color}`, categoryLabel(item!.category).toLowerCase(), item!.notes]
+        .filter(Boolean).join(", ");
+      const img = await aiRedraw(photo, { description, color: item!.color ?? "", box_2d: null }, session!.access_token);
       setStudio({ busy: true, step: "Cutting out the new photo…" });
-      const cut = await cutoutFromStudio(await res.blob());
+      const cut = await cutoutFromStudio(img);
       setStudio({ busy: false, step: "", preview: URL.createObjectURL(cut), blob: cut });
     } catch (e: any) {
       setStudio({ busy: false, step: "" });
@@ -145,7 +148,7 @@ export default function ItemPage() {
           <div className="mt-5 rounded-2xl bg-paper p-4">
             <h2 className="font-bold">Studio look</h2>
             <p className="mt-1 text-sm text-mute">
-              AI redraws this piece as a smooth, wrinkle-free flat-lay. It can change small details, so your clean cut-out is always kept.
+              AI redraws this piece as a smooth, wrinkle-free flat-lay (about 0.15 AED). Your current photo is always kept, so you can switch back.
             </p>
             {studio.busy ? (
               <div className="mt-3"><Spinner label={studio.step} /></div>

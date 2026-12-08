@@ -287,3 +287,18 @@ create policy "wardrobe delete own" on storage.objects for delete to authenticat
 
 -- Make the API pick up the new tables and functions right away.
 notify pgrst, 'reload schema';
+
+-- ───────────────────────── AI usage (spending limit) ─────────────────────────
+-- Written only by the server (service role key); nobody can read or change it from the app.
+create table if not exists public.ai_usage (
+  id bigint generated always as identity primary key,
+  user_id uuid references public.profiles (id) on delete set null,
+  kind text not null,
+  cost_usd numeric(10, 5) not null,
+  created_at timestamptz not null default now()
+);
+create index if not exists ai_usage_month_idx on public.ai_usage (created_at);
+alter table public.ai_usage enable row level security;
+grant select, insert on public.ai_usage to service_role;
+grant usage on sequence public.ai_usage_id_seq to service_role;
+notify pgrst, 'reload schema';

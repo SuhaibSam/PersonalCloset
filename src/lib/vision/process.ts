@@ -2,6 +2,7 @@
 
 import { DETECTION_LABELS, FASHION_LABELS, SEGMENT_LABELS, type CategoryId } from "../constants";
 import { vision } from "./client";
+import { aiAnalyze, aiRedraw, AiError, type AiItem } from "../ai";
 import {
   autoLevels, blurMask, boxArea, components, dominantColor, filterDetections, keepComponents,
   resizeMask, straightenAngle, type Box,
@@ -20,6 +21,10 @@ export type Candidate = {
   url: string;
   include: boolean;
   photoIndex: number;
+  /** AI items: redraw again (costs another redraw). */
+  redo?: () => Promise<{ cutout: Blob; url: string }>;
+  /** Shown on the review card, e.g. why the AI redraw wasn't used. */
+  note?: string;
 };
 
 type Canvas = HTMLCanvasElement;
@@ -483,16 +488,142 @@ export async function onWhite(cutout: Blob, side = 1024): Promise<Blob> {
   return toBlob(c, "image/jpeg", 0.92);
 }
 
-/** Take the AI-redrawn photo, cut it out again and tidy it like any other item. */
-export async function cutoutFromStudio(img: Blob): Promise<Blob> {
+/** Take the AI-redrawn photo, cut it out and tidy it like any other item. */
+export async function cutoutFromStudio(img: Blob, { straighten = false } = {}): Promise<Blob> {
   const src = await loadPhoto(img, 1200);
-  const alpha = await removeBgFull(src);
+  let alpha: Uint8Array;
+  try {
+    alpha = await removeBgFull(src);
+  } catch {
+    alpha = keyOutBackground(src); // plain studio background: simple colour key works too
+  }
   const { labels, comps } = components(alpha, src.width, src.height);
   if (comps.length) {
     const biggest = comps.reduce((a, b) => (b.area > a.area ? b : a));
-    keepComponents(alpha, src.width, src.height, labels, new Set([biggest.id]));
+    // keep the main piece plus any sizeable second part (e.g. the other shoe)
+    const keep = new Set(comps.filter((c) => c.area >= biggest.area * 0.2).map((c) => c.id));
+    keepComponents(alpha, src.width, src.height, labels, keep);
   }
   const cut = cutWithMask(src, { xmin: 0, ymin: 0, xmax: src.width, ymax: src.height }, alpha) ?? src;
-  const { canvas } = finishItem(cut, { straighten: true, enhance: false });
+  const { canvas } = finishItem(cut, { straighten, enhance: false });
   return encodeCutout(canvas);
+}
+
+/** Remove a plain background by flood-filling from the edges with the corner colour. */
+function keyOutBackground(src: Canvas): Uint8Array {
+  const W = src.width, H = src.height;
+  const d = src.getContext("2d", { willReadFrequently: true })!.getImageData(0, 0, W, H).data;
+  const corners = [0, W - 1, (H - 1) * W, H * W - 1].map((p) => [d[p * 4], d[p * 4 + 1], d[p * 4 + 2]]);
+  const bg = [0, 1, 2].map((c) => corners.map((k) => k[c]).sort((a, b) => a - b)[1]);
+  const alpha = new Uint8Array(W * H).fill(255);
+  const close = (p: number) => Math.abs(d[p * 4] - bg[0]) + Math.abs(d[p * 4 + 1] - bg[1]) + Math.abs(d[p * 4 + 2] - bg[2]) < 36;
+  const stack: number[] = [];
+  for (let x = 0; x < W; x++) stack.push(x, (H - 1) * W + x);
+  for (let y = 0; y < H; y++) stack.push(y * W, y * W + W - 1);
+  while (stack.length) {
+    const p = stack.pop()!;
+    if (!alpha[p] || !close(p)) continue;
+    alpha[p] = 0;
+    const x = p % W, y = (p / W) | 0;
+    if (x > 0) stack.push(p - 1); if (x < W - 1) stack.push(p + 1);
+    if (y > 0) stack.push(p - W); if (y < H - 1) stack.push(p + W);
+  }
+  return blurMask(alpha, W, H, 1);
+}
+
+// ───────────────────────── AI (Gemini) pipeline ─────────────────────────
+
+/** Fallback when a redraw isn't possible: cut the item out of the original photo by its box. */
+async function cutFromBox(src: Canvas, box: number[]): Promise<Canvas | null> {
+  const W = src.width, H = src.height;
+  const [y0, x0, y1, x1] = box.map((v) => v / 1000);
+  const bw = (x1 - x0) * W, bh = (y1 - y0) * H;
+  const region: Box = {
+    xmin: Math.max(0, Math.floor(x0 * W - bw * 0.06)), ymin: Math.max(0, Math.floor(y0 * H - bh * 0.06)),
+    xmax: Math.min(W, Math.ceil(x1 * W + bw * 0.06)), ymax: Math.min(H, Math.ceil(y1 * H + bh * 0.06)),
+  };
+  const rw = region.xmax - region.xmin, rh = region.ymax - region.ymin;
+  if (rw < 8 || rh < 8) return null;
+  const r = await vision.removeBg(await toBlob(crop(src, region), "image/jpeg", 0.92));
+  const alpha = resizeMask(r.alpha, r.width, r.height, rw, rh);
+  const { labels, comps } = components(alpha, rw, rh);
+  if (comps.length) {
+    const biggest = comps.reduce((a, b) => (b.area > a.area ? b : a));
+    keepComponents(alpha, rw, rh, labels, new Set([biggest.id]));
+  }
+  return cutWithMask(src, region, alpha);
+}
+
+const capFirst = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/**
+ * Gemini finds and describes each item, then Nano Banana redraws each one as a flat,
+ * wrinkle-free product photo. Throws if the photo can't be analysed (caller falls back).
+ */
+export async function processPhotoAI(file: Blob, mode: Mode, photoIndex: number, step: Step, token: string): Promise<Candidate[]> {
+  step("Opening photo…");
+  const src = await loadPhoto(file);
+  const photo = await toBlob(src, "image/jpeg", 0.9);
+
+  step("Looking at your photo…");
+  const items: AiItem[] = await aiAnalyze(photo, mode, token);
+  if (!items.length) throw new AiError("No clothes found in this photo.");
+
+  let done = 0;
+  const total = items.length;
+  step(total > 1 ? `Making studio photos of ${total} items…` : "Making a studio photo…");
+
+  const makeOne = async (item: AiItem): Promise<Candidate> => {
+    const category = (["top", "bottom", "dress", "outerwear", "shoes", "bag", "accessory"].includes(item.category) ? item.category : "other") as CategoryId;
+    const base = {
+      key: crypto.randomUUID(),
+      name: capFirst(item.name),
+      category,
+      color: item.color.toLowerCase(),
+      seasons: (item.seasons ?? []).filter((x) => ["spring", "summer", "autumn", "winter"].includes(x)),
+      include: item.fully_visible !== false,
+      photoIndex,
+    };
+    const redo = async () => {
+      const cutout = await cutoutFromStudio(await aiRedraw(photo, item, token));
+      return { cutout, url: URL.createObjectURL(cutout) };
+    };
+    let cand: Candidate;
+    try {
+      const { cutout, url } = await redo();
+      const hex = await hexOf(cutout);
+      cand = { ...base, cutout, url, colorHex: hex, redo };
+    } catch (err) {
+      // Budget used up or the redraw failed: cut it from the original photo instead.
+      const cut = await cutFromBox(src, item.box_2d).catch(() => null);
+      const { canvas, color } = finishItem(cut ?? src, { straighten: Boolean(cut) });
+      const cutout = await encodeCutout(canvas);
+      cand = {
+        ...base, cutout, url: URL.createObjectURL(cutout), colorHex: color.hex,
+        redo: (err as AiError)?.code === "budget" ? undefined : redo,
+        note: (err as Error)?.message ? `Studio photo not made: ${(err as Error).message}` : undefined,
+      };
+    }
+    done++;
+    if (total > 1 && done < total) step(`Making studio photos… ${done} of ${total} done`);
+    return cand;
+  };
+
+  // Up to 3 redraws at a time.
+  const out: Candidate[] = new Array(items.length);
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(3, items.length) }, async () => {
+    while (next < items.length) {
+      const i = next++;
+      out[i] = await makeOne(items[i]);
+    }
+  }));
+  return out;
+}
+
+async function hexOf(cutout: Blob) {
+  const bmp = await createImageBitmap(cutout);
+  const [c, ctx] = makeCanvas(Math.min(200, bmp.width), Math.min(200, bmp.height));
+  ctx.drawImage(bmp, 0, 0, c.width, c.height);
+  return dominantColor(ctx.getImageData(0, 0, c.width, c.height).data).hex;
 }

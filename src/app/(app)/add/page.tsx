@@ -7,8 +7,9 @@ import { useAuth } from "@/lib/auth";
 import { BUCKET, CATEGORIES, SEASONS } from "@/lib/constants";
 import { supabase } from "@/lib/supabase";
 import { onModelProgress } from "@/lib/vision/client";
+import { aiStatus, AiError, type AiStatus } from "@/lib/ai";
 import {
-  detectorMode, getDetectorPref, loadPhoto, plainCandidate, processPhoto, recoverFromCrash, resetDetector,
+  processPhotoAI, detectorMode, getDetectorPref, loadPhoto, plainCandidate, processPhoto, recoverFromCrash, resetDetector,
   setDetectorPref, toBlob, type Candidate, type DetectorPref, type Mode,
 } from "@/lib/vision/process";
 
@@ -38,6 +39,15 @@ export default function AddPage() {
   }, []);
   const choosePref = (p: DetectorPref) => { setDetectorPref(p); setPref(p); setActive(detectorMode()); };
 
+  // AI studio photos (Gemini), billed to the site owner, with a monthly limit.
+  const [ai, setAi] = useState<AiStatus>({ enabled: false });
+  const [useAi, setUseAi] = useState(true);
+  const [aiNote, setAiNote] = useState("");
+  const [redoing, setRedoing] = useState<string | null>(null);
+  useEffect(() => { aiStatus().then(setAi); }, []);
+  const aiOn = ai.enabled && useAi;
+  const aed = (usd: number) => Math.max(0, usd * 3.6725).toFixed(0);
+
   useEffect(() => onModelProgress((p) => setDownload((d) => ({ ...d, [p.model]: p.progress }))), []);
   useEffect(() => () => cands.forEach((c) => URL.revokeObjectURL(c.url)), []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -51,7 +61,17 @@ export default function AddPage() {
       const index = offset + i;
       const prefix = files.length > 1 ? `Photo ${i + 1} of ${files.length}: ` : "";
       try {
-        const found = await processPhoto(files[i], mode, index, (s) => setStep(prefix + s));
+        let found: Candidate[] = [];
+        if (aiOn && session) {
+          try {
+            found = await processPhotoAI(files[i], mode, index, (s) => setStep(prefix + s), session.access_token);
+          } catch (e) {
+            const msg = e instanceof AiError ? e.message : "The AI couldn't read this photo.";
+            setAiNote(`${msg} Used the free on-device method instead.`);
+            if (e instanceof AiError && e.code === "budget") setAi((a) => ({ ...a, enabled: false }));
+          }
+        }
+        if (!found.length) found = await processPhoto(files[i], mode, index, (s) => setStep(prefix + s));
         if (!found.length) throw new Error("No clothes found in this photo.");
         setCands((c) => [...c, ...found]);
       } catch (e: any) {
@@ -61,7 +81,23 @@ export default function AddPage() {
     }
     setStep("");
     setActive(detectorMode());
+    aiStatus().then(setAi);
     setPhase("review");
+  }
+
+  async function redo(c: Candidate) {
+    if (!c.redo) return;
+    setRedoing(c.key);
+    try {
+      const { cutout, url } = await c.redo();
+      URL.revokeObjectURL(c.url);
+      update(c.key, { cutout, url, note: undefined });
+    } catch (e) {
+      update(c.key, { note: `Redraw failed: ${(e as Error).message}` });
+    } finally {
+      setRedoing(null);
+      aiStatus().then(setAi);
+    }
   }
 
   async function addPlain(f: Failed) {
@@ -118,7 +154,7 @@ export default function AddPage() {
 
   function reset() {
     cands.forEach((c) => URL.revokeObjectURL(c.url));
-    setCands([]); setFailed([]); setPhotos([]); setPhase("pick");
+    setCands([]); setFailed([]); setPhotos([]); setAiNote(""); setPhase("pick");
   }
 
   const onFiles = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -163,7 +199,22 @@ export default function AddPage() {
           <button className="btn btn-primary !px-6 !py-3" onClick={() => cameraRef.current?.click()}>Take a photo</button>
           <button className="btn btn-ghost !px-6 !py-3" onClick={() => filesRef.current?.click()}>Choose photos</button>
         </div>
-        {mode === "laid" && (
+        {ai.enabled && (
+          <div className="mt-8 max-w-xl rounded-2xl bg-paper p-4">
+            <label className="flex items-start gap-3">
+              <input type="checkbox" className="mt-1" checked={useAi} onChange={(e) => setUseAi(e.target.checked)} />
+              <span>
+                <span className="block font-medium">Studio photos with AI</span>
+                <span className="text-sm text-mute">
+                  Each piece is redrawn flat, straight and wrinkle-free on a clean background, keeping its exact colours and prints.
+                  About 0.15 AED per piece, paid by the site owner.
+                  {ai.limit !== undefined && ai.spent !== undefined && <> {aed(ai.limit - ai.spent)} AED left this month.</>}
+                </span>
+              </span>
+            </label>
+          </div>
+        )}
+        {mode === "laid" && !aiOn && (
           <fieldset className="mt-8 max-w-xl rounded-2xl bg-paper p-4">
             <legend className="sr-only">Item detection</legend>
             <p className="mb-2 font-medium">Finding separate pieces</p>
@@ -225,6 +276,7 @@ export default function AddPage() {
         </div>
       ))}
 
+      {aiNote && <p className="mb-4 rounded-xl bg-manila/60 px-4 py-3 text-sm">{aiNote}</p>}
       <p className="mb-5 text-mute">Check the names and categories. Untick anything that isn't right.</p>
       <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
         {cands.map((c) => (
@@ -232,11 +284,24 @@ export default function AddPage() {
             <div className="stage relative aspect-square rounded-xl">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={c.url} alt={c.name} className="garment h-full w-full object-contain p-3" />
+              {redoing === c.key && (
+                <div className="absolute inset-0 grid place-items-center rounded-xl bg-paper/70"><span className="h-8 w-8 animate-spin rounded-full border-4 border-line border-t-cobalt" /></div>
+              )}
               <label className="absolute right-2 top-2 flex items-center gap-1.5 rounded-full bg-paper/90 px-2.5 py-1 text-sm shadow-sm">
                 <input type="checkbox" checked={c.include} onChange={(e) => update(c.key, { include: e.target.checked })} />
                 Add
               </label>
             </div>
+            {(c.note || c.redo) && (
+              <div className="mt-2 flex items-start justify-between gap-2">
+                <p className="text-xs text-mute">{c.note}</p>
+                {c.redo && ai.enabled && (
+                  <button type="button" className="shrink-0 text-sm font-medium text-cobalt hover:underline disabled:opacity-50" disabled={redoing !== null} onClick={() => redo(c)}>
+                    Redraw
+                  </button>
+                )}
+              </div>
+            )}
             <div className="mt-3 space-y-2">
               <input className="field" value={c.name} onChange={(e) => update(c.key, { name: e.target.value })} aria-label="Name" />
               <div className="flex gap-2">

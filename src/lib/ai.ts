@@ -1,0 +1,53 @@
+"use client";
+
+export type AiItem = {
+  name: string;
+  category: string;
+  color: string;
+  description: string;
+  box_2d: number[];
+  fully_visible: boolean;
+  seasons?: string[];
+};
+
+export type AiStatus = { enabled: boolean; spent?: number; limit?: number };
+
+export class AiError extends Error {
+  constructor(message: string, public code?: string) { super(message); }
+}
+
+export async function aiStatus(): Promise<AiStatus> {
+  try {
+    const r = await fetch("/api/ai", { cache: "no-store" });
+    return await r.json();
+  } catch {
+    return { enabled: false };
+  }
+}
+
+async function post(path: string, token: string, form: FormData) {
+  const r = await fetch(path, { method: "POST", headers: { authorization: `Bearer ${token}` }, body: form });
+  if (!r.ok) {
+    const j = await r.json().catch(() => ({}));
+    throw new AiError(j.error ?? `AI request failed (${r.status})`, j.code);
+  }
+  return r;
+}
+
+export async function aiAnalyze(photo: Blob, mode: string, token: string): Promise<AiItem[]> {
+  const form = new FormData();
+  form.append("image", photo, "photo.jpg");
+  form.append("mode", mode);
+  const r = await post("/api/ai/analyze", token, form);
+  return (await r.json()).items ?? [];
+}
+
+export async function aiRedraw(photo: Blob, item: Pick<AiItem, "description" | "color"> & { box_2d?: number[] | null }, token: string): Promise<Blob> {
+  const form = new FormData();
+  form.append("image", photo, "photo.jpg");
+  form.append("description", item.description);
+  form.append("color", item.color ?? "");
+  form.append("box", JSON.stringify(item.box_2d ?? null));
+  const r = await post("/api/ai/redraw", token, form);
+  return r.blob();
+}
