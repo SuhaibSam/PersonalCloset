@@ -391,9 +391,9 @@ export default function AddPage() {
                 <select className="field" value={c.category} onChange={(e) => update(c.key, { category: e.target.value as Candidate["category"] })} aria-label="Category">
                   {CATEGORIES.map((k) => <option key={k.id} value={k.id}>{k.label}</option>)}
                 </select>
-                <span className="flex shrink-0 items-center gap-1.5 rounded-[10px] border border-line px-2.5 text-sm">
-                  <span className="h-3 w-3 rounded-full ring-1 ring-black/10" style={{ background: c.colorHex }} />
-                  {c.color}
+                <span className="flex max-w-[45%] shrink-0 items-center gap-1.5 rounded-[10px] border border-line px-2.5 text-sm">
+                  <span className="h-3 w-3 shrink-0 rounded-full ring-1 ring-black/10" style={{ background: c.colorHex }} />
+                  <span className="truncate">{c.color}</span>
                 </span>
               </div>
               <div className="flex flex-wrap gap-1.5">

@@ -504,8 +504,9 @@ export async function cutoutFromStudio(img: Blob, { straighten = false } = {}): 
   const src = await loadPhoto(img, 1200);
   // AI studio photos have a flat, uniform background: a colour key cuts them out
   // instantly. Only if that doesn't look right do we run the (slow) on-device model.
-  let alpha = keyOutBackground(src);
-  if (!keyLooksRight(alpha, src)) {
+  const key = keyOutBackground(src);
+  let alpha = key.alpha;
+  if (!key.ok) {
     try {
       alpha = await removeBgFull(src);
     } catch {
@@ -524,38 +525,59 @@ export async function cutoutFromStudio(img: Blob, { straighten = false } = {}): 
   return encodeCutout(canvas);
 }
 
-/** A colour key worked if the corners agree on one colour and a sensible part of the image is left. */
-function keyLooksRight(alpha: Uint8Array, src: Canvas) {
-  const W = src.width, H = src.height;
-  const d = src.getContext("2d", { willReadFrequently: true })!.getImageData(0, 0, W, H).data;
-  const corners = [0, W - 1, (H - 1) * W, H * W - 1].map((p) => [d[p * 4], d[p * 4 + 1], d[p * 4 + 2]]);
-  const spread = Math.max(...[0, 1, 2].map((c) => Math.max(...corners.map((k) => k[c])) - Math.min(...corners.map((k) => k[c]))));
-  let fg = 0;
-  for (let i = 0; i < alpha.length; i++) if (alpha[i] > 127) fg++;
-  const frac = fg / alpha.length;
-  return spread < 24 && frac > 0.02 && frac < 0.92;
-}
+type KeyResult = { alpha: Uint8Array; ok: boolean };
 
-/** Remove a plain background by flood-filling from the edges with the corner colour. */
-function keyOutBackground(src: Canvas): Uint8Array {
+/**
+ * Remove a plain studio background: measure the background colour and how much it
+ * varies along the photo's edges, flood-fill from the edges within that tolerance,
+ * and say whether the result can be trusted. It can't if the garment's own colours
+ * come close to the background (e.g. cream on light grey): then shaded parts of the
+ * garment could be eaten away, so the caller uses the on-device model instead.
+ */
+function keyOutBackground(src: Canvas): KeyResult {
   const W = src.width, H = src.height;
   const d = src.getContext("2d", { willReadFrequently: true })!.getImageData(0, 0, W, H).data;
-  const corners = [0, W - 1, (H - 1) * W, H * W - 1].map((p) => [d[p * 4], d[p * 4 + 1], d[p * 4 + 2]]);
-  const bg = [0, 1, 2].map((c) => corners.map((k) => k[c]).sort((a, b) => a - b)[1]);
+
+  // Background colour and noise from the border pixels.
+  const border: number[] = [];
+  const stepX = Math.max(1, Math.floor(W / 200)), stepY = Math.max(1, Math.floor(H / 200));
+  for (let x = 0; x < W; x += stepX) border.push(x, (H - 1) * W + x);
+  for (let y = 0; y < H; y += stepY) border.push(y * W, y * W + W - 1);
+  const med = (arr: number[]) => arr.slice().sort((a, b) => a - b)[arr.length >> 1];
+  const bg = [0, 1, 2].map((c) => med(border.map((p) => d[p * 4 + c])));
+  const dist = (p: number) => Math.abs(d[p * 4] - bg[0]) + Math.abs(d[p * 4 + 1] - bg[1]) + Math.abs(d[p * 4 + 2] - bg[2]);
+  const bd = border.map(dist).sort((a, b) => a - b);
+  const noise = bd[Math.floor(bd.length * 0.9)];
+  const tol = Math.min(30, Math.max(10, noise * 1.5 + 6));
+  const borderUniform = bd[Math.floor(bd.length * 0.97)] <= tol; // edges really are one plain colour
+
   const alpha = new Uint8Array(W * H).fill(255);
-  const close = (p: number) => Math.abs(d[p * 4] - bg[0]) + Math.abs(d[p * 4 + 1] - bg[1]) + Math.abs(d[p * 4 + 2] - bg[2]) < 36;
   const stack: number[] = [];
   for (let x = 0; x < W; x++) stack.push(x, (H - 1) * W + x);
   for (let y = 0; y < H; y++) stack.push(y * W, y * W + W - 1);
   while (stack.length) {
     const p = stack.pop()!;
-    if (!alpha[p] || !close(p)) continue;
+    if (!alpha[p] || dist(p) > tol) continue;
     alpha[p] = 0;
     const x = p % W, y = (p / W) | 0;
     if (x > 0) stack.push(p - 1); if (x < W - 1) stack.push(p + 1);
     if (y > 0) stack.push(p - W); if (y < H - 1) stack.push(p + W);
   }
-  return blurMask(alpha, W, H, 1);
+
+  // How close do the garment's darkest/shadiest parts come to the background?
+  const fgDist: number[] = [];
+  let fg = 0;
+  const stride = Math.max(1, Math.floor((W * H) / 40000));
+  for (let p = 0; p < W * H; p++) {
+    if (!alpha[p]) continue;
+    fg++;
+    if (p % stride === 0) fgDist.push(dist(p));
+  }
+  fgDist.sort((a, b) => a - b);
+  const frac = fg / (W * H);
+  const closest = fgDist.length ? fgDist[Math.floor(fgDist.length * 0.05)] : 0;
+  const ok = borderUniform && frac > 0.02 && frac < 0.92 && closest > tol * 2.5;
+  return { alpha: blurMask(alpha, W, H, 1), ok };
 }
 
 // ───────────────────────── AI (Gemini) pipeline ─────────────────────────

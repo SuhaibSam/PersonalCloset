@@ -18,7 +18,7 @@ ${SMALL.has(category)
       ? "Arrange it as a clean jewellery catalogue shot: watches with the strap laid open or closed in a neat curve and the dial facing the camera, bracelets and bangles as neat circles, rings upright, necklaces and chains laid in a smooth curve, clasp closed. Show the item large in the frame."
       : "Show it as a clean catalogue product shot from the front (shoes as a neat pair at a slight angle), upright, perfectly in shape and centred, with a small margin around it."
     : "Lay it out perfectly flat and symmetrical, front side facing the camera, smooth and wrinkle-free as if freshly ironed, sleeves and legs straight and neat, centred with a small margin around it."}
-Plain solid ${light ? "light grey (#d9d9d9)" : "pure white (#ffffff)"} background, soft even studio lighting, no shadow and no reflection, the background completely flat and uniform right up to the edges.
+Plain solid ${light ? "dark charcoal grey (#5a5a5a)" : "pure white (#ffffff)"} background, soft even studio lighting, no shadow and no reflection, the background completely flat and uniform right up to the edges.
 Keep the item exactly the same: identical colours, fabric texture, proportions, prints, printed text and lettering, logos, labels, seams, buttons and trims. Do not add, remove or invent any details.`;
 }
 
@@ -30,7 +30,9 @@ export async function POST(req: Request) {
     const description = String(form.get("description") ?? "the main clothing item").slice(0, 1500);
     const box = JSON.parse(String(form.get("box") ?? "null"));
     const category = String(form.get("category") ?? "");
-    const light = /\b(white|cream|ivory|off-white|light grey|light gray)\b/i.test(String(form.get("color") ?? ""));
+    // Light items go on dark grey, everything else on white, so the item always stands out from its background.
+    const light = /\b(white|cream|ivory|off-white|ecru|beige|sand|stone|oatmeal|nude|champagne|light|pale|pastel|silver|lemon|baby)\b/i
+      .test(String(form.get("color") ?? ""));
 
     const res = await generate({
       model: IMAGE_MODEL,
