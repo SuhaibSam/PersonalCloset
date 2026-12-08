@@ -313,3 +313,40 @@ alter table public.items add column if not exists care text;
 alter table public.items add column if not exists ai_description text;
 create index if not exists items_brand_idx on public.items (owner_id, brand);
 notify pgrst, 'reload schema';
+
+-- ───────────────────────── Sign in with Google ─────────────────────────
+-- Google sign-ups don't choose a username, so we suggest one from their email
+-- and ask them to confirm it once in the app.
+alter table public.profiles add column if not exists username_confirmed boolean not null default true;
+
+create or replace function public.handle_new_user()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare
+  meta jsonb := coalesce(new.raw_user_meta_data, '{}'::jsonb);
+  chosen text := nullif(lower(meta ->> 'username'), '');
+  base text;
+  candidate text;
+  n int := 0;
+begin
+  base := coalesce(chosen, regexp_replace(lower(split_part(coalesce(new.email, ''), '@', 1)), '[^a-z0-9_]', '', 'g'));
+  if base is null or length(base) < 3 then
+    base := 'user_' || substr(replace(new.id::text, '-', ''), 1, 8);
+  end if;
+  base := left(base, 20);
+  candidate := base;
+  while exists (select 1 from public.profiles where username = candidate) loop
+    n := n + 1;
+    candidate := base || n::text;
+  end loop;
+
+  insert into public.profiles (id, username, display_name, username_confirmed)
+  values (
+    new.id,
+    candidate,
+    coalesce(nullif(meta ->> 'display_name', ''), meta ->> 'full_name', meta ->> 'name', ''),
+    chosen is not null and candidate = chosen
+  );
+  return new;
+end;
+$$;
+notify pgrst, 'reload schema';

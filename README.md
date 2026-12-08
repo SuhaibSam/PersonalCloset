@@ -85,7 +85,21 @@ With this on, every piece is found by Gemini and redrawn by **Nano Banana 2.1** 
 
 When the monthly limit is reached, the app quietly switches to the free on-device method until the 1st of next month.
 
-### 6. Invite people
+### 6. (Optional) Sign in with Google
+
+1. Go to <https://console.cloud.google.com> and pick (or create) a project.
+2. **APIs & Services → OAuth consent screen** (Google Auth Platform → Branding): app name "Hangtag", your email as support and developer contact. Under **Audience**, choose **External** and press **Publish app** so anyone with a Google account can sign in (otherwise only test users you add can).
+3. **Clients → Create client** (or Credentials → Create credentials → OAuth client ID): type **Web application**.
+   - **Authorized JavaScript origins:** your site, e.g. `https://personal-closet.vercel.app`
+   - **Authorized redirect URIs:** `https://YOUR-PROJECT.supabase.co/auth/v1/callback` (Supabase shows this exact URL on its Google provider page)
+   - Create, then copy the **Client ID** and **Client secret**.
+4. In Supabase → **Authentication → Sign In / Providers → Google**: switch it on, paste the Client ID and secret, **Save**.
+5. Check Supabase → **Authentication → URL Configuration**: Site URL is your Vercel link and Redirect URLs include `https://your-site.vercel.app/**` (step 4 above).
+6. Run the latest `supabase/schema.sql` once more (it adds username suggestions for Google sign-ups).
+
+People who sign in with Google are asked once to pick a username (pre-filled from their Gmail address). Anyone can change their username later under **Me**.
+
+### 7. Invite people
 
 Share your link. Everyone signs up, then finds each other under **Friends** by username. To link as a couple, add each other as friends first, then tap **Link as partner**.
 

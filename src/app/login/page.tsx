@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { SetupNotice } from "@/components/SetupNotice";
+import { GoogleButton, OrDivider } from "@/components/GoogleButton";
 import { ErrorNote, Wordmark } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { isConfigured, supabase } from "@/lib/supabase";
@@ -38,7 +39,10 @@ function LoginForm() {
   }
 
   return (
-    <form onSubmit={submit} className="mt-8 space-y-4">
+    <>
+    <div className="mt-8"><GoogleButton next={next} onError={setError} /></div>
+    <OrDivider />
+    <form onSubmit={submit} className="space-y-4">
       <label className="block">
         <span className="mb-1 block text-sm font-medium">Email</span>
         <input className="field" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
@@ -55,6 +59,7 @@ function LoginForm() {
         <Link href="/signup" className="font-medium text-cobalt underline-offset-4 hover:underline">Create an account</Link>
       </div>
     </form>
+    </>
   );
 }
 

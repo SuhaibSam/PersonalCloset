@@ -3,6 +3,7 @@ export type Profile = {
   username: string;
   display_name: string;
   share_with_friends: boolean;
+  username_confirmed: boolean;
   created_at: string;
 };
 

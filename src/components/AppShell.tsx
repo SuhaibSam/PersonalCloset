@@ -6,6 +6,7 @@ import { useEffect } from "react";
 import { aiStatus } from "@/lib/ai";
 import { useAuth } from "@/lib/auth";
 import { isConfigured } from "@/lib/supabase";
+import { ChooseUsername } from "./ChooseUsername";
 import { SetupNotice } from "./SetupNotice";
 import { Spinner, Wordmark } from "./ui";
 
@@ -26,7 +27,7 @@ function Icon({ d }: { d: string }) {
 }
 
 export function AppShell({ children }: { children: React.ReactNode }) {
-  const { ready, session, badges } = useAuth();
+  const { ready, session, badges, profile } = useAuth();
   const router = useRouter();
   const path = usePathname();
 
@@ -40,6 +41,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   if (!ready || !session) {
     return <div className="grid min-h-dvh place-items-center"><Spinner label="Opening your closet…" /></div>;
   }
+
+  if (profile && profile.username_confirmed === false) return <ChooseUsername />;
 
   const active = (href: string) => path === href || path.startsWith(href + "/");
 

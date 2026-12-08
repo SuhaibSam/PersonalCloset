@@ -11,6 +11,7 @@ export default function SettingsPage() {
   const { profile, session, refresh } = useAuth();
   const router = useRouter();
   const [name, setName] = useState("");
+  const [username, setUsername] = useState("");
   const [share, setShare] = useState(true);
   const [password, setPassword] = useState("");
   const [msg, setMsg] = useState("");
@@ -20,6 +21,7 @@ export default function SettingsPage() {
   useEffect(() => {
     if (!profile) return;
     setName(profile.display_name);
+    setUsername(profile.username);
     setShare(profile.share_with_friends);
     const db = supabase();
     Promise.all([
@@ -33,8 +35,10 @@ export default function SettingsPage() {
   async function saveProfile(e: React.FormEvent) {
     e.preventDefault();
     setError(""); setMsg("");
-    const { error } = await supabase().from("profiles").update({ display_name: name.trim(), share_with_friends: share }).eq("id", profile!.id);
-    if (error) return setError(error.message);
+    const u = username.trim().toLowerCase();
+    if (!/^[a-z0-9_]{3,24}$/.test(u)) return setError("Usernames use 3–24 lowercase letters, numbers or underscores.");
+    const { error } = await supabase().from("profiles").update({ display_name: name.trim(), username: u, share_with_friends: share }).eq("id", profile!.id);
+    if (error) return setError(error.code === "23505" ? `@${u} is taken. Try another one.` : error.message);
     await refresh();
     setMsg("Profile saved.");
   }
@@ -70,6 +74,13 @@ export default function SettingsPage() {
         <label className="block">
           <span className="mb-1 block text-sm font-medium">Display name</span>
           <input className="field" value={name} onChange={(e) => setName(e.target.value)} />
+        </label>
+        <label className="block">
+          <span className="mb-1 block text-sm font-medium">Username</span>
+          <div className="flex items-center gap-1">
+            <span className="text-mute">@</span>
+            <input className="field" value={username} maxLength={24} onChange={(e) => setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ""))} />
+          </div>
         </label>
         <label className="flex items-start gap-3">
           <input type="checkbox" className="mt-1" checked={share} onChange={(e) => setShare(e.target.checked)} />
