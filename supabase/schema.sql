@@ -244,6 +244,21 @@ drop policy if exists "outfits delete" on public.outfits;
 create policy "outfits delete" on public.outfits for delete to authenticated
   using (auth.uid() in (owner_id, created_by));
 
+-- ───────────────────────── API access (grants) ─────────────────────────
+-- New Supabase projects no longer expose tables/functions to the app
+-- automatically, so grant exactly what the app needs. Row level security
+-- above still decides which rows each person can see.
+
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on
+  public.profiles, public.items, public.friendships, public.partnerships, public.outfits
+  to authenticated;
+grant execute on function public.are_friends(uuid, uuid)       to authenticated;
+grant execute on function public.are_partners(uuid, uuid)      to authenticated;
+grant execute on function public.can_view_closet(uuid, uuid)   to authenticated;
+grant execute on function public.username_available(text)      to anon, authenticated;
+grant execute on function public.mark_worn(uuid[])             to authenticated;
+
 -- ───────────────────────── Photo storage ─────────────────────────
 -- Private bucket. Files live under "<user id>/...". Friends/partner can read
 -- photos of people whose closet they are allowed to see.
@@ -269,3 +284,6 @@ create policy "wardrobe update own" on storage.objects for update to authenticat
 drop policy if exists "wardrobe delete own" on storage.objects;
 create policy "wardrobe delete own" on storage.objects for delete to authenticated
   using (bucket_id = 'wardrobe' and (storage.foldername(name))[1] = auth.uid()::text);
+
+-- Make the API pick up the new tables and functions right away.
+notify pgrst, 'reload schema';

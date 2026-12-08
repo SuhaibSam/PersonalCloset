@@ -28,7 +28,11 @@ export default function SignupPage() {
     setBusy(true);
     const db = supabase();
     const { data: free, error: rpcErr } = await db.rpc("username_available", { name: u });
-    if (rpcErr) { setBusy(false); return setError("Couldn't reach the database. Has schema.sql been run in Supabase?"); }
+    if (rpcErr) {
+      setBusy(false);
+      console.error(rpcErr);
+      return setError(`Couldn't check the username: ${rpcErr.message}${rpcErr.code ? ` (code ${rpcErr.code})` : ""}. Run the latest supabase/schema.sql in Supabase's SQL Editor, then try again.`);
+    }
     if (!free) { setBusy(false); return setError(`@${u} is taken. Try another username.`); }
     const { data, error } = await db.auth.signUp({
       email,
@@ -36,7 +40,11 @@ export default function SignupPage() {
       options: { data: { username: u, display_name: name.trim() }, emailRedirectTo: `${location.origin}/closet` },
     });
     setBusy(false);
-    if (error) return setError(error.message);
+    if (error) {
+      return setError(/database error/i.test(error.message)
+        ? "Supabase couldn't create your profile. Run the latest supabase/schema.sql in the SQL Editor, then try again."
+        : error.message);
+    }
     if (data.session) router.replace("/closet");
     else setCheckEmail(true);
   }
