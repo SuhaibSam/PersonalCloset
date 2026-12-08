@@ -4,6 +4,7 @@ export type Profile = {
   display_name: string;
   share_with_friends: boolean;
   username_confirmed: boolean;
+  avatar?: Record<string, unknown> | null; // avatar add-on
   created_at: string;
 };
 
@@ -58,6 +59,7 @@ export type Outfit = {
   status: "saved" | "suggested" | "accepted" | "declined";
   reply: string;
   layout: LayoutEntry[];
+  avatar?: Record<string, unknown> | null; // avatar add-on
   created_at: string;
   updated_at: string;
 };

@@ -21,7 +21,11 @@ function arrangement(category: string, description: string, back: boolean) {
   if (SMALL.has(category)) {
     return `Show it as a clean catalogue product shot (shoes as a neat pair at a slight angle), ${back ? "seen from the back" : "seen from the front"}, upright, perfectly in shape and centred, with a small margin around it.`;
   }
-  return `Lay it out perfectly flat and symmetrical, ${side}, smooth and wrinkle-free as if freshly ironed, sleeves and legs straight and neat, centred with a small margin around it.`;
+  // Avatar add-on: lay garments in the avatar's pose so they fit the figure when dressed.
+  const pose = process.env.NEXT_PUBLIC_AVATAR !== "off"
+    ? "sleeves hanging down and angled slightly outward, about 12 degrees away from the body like the relaxed arms of a shop mannequin; trouser legs straight and parallel"
+    : "sleeves and legs straight and neat";
+  return `Lay it out perfectly flat and symmetrical, ${side}, smooth and wrinkle-free as if freshly ironed, ${pose}, centred with a small margin around it.`;
 }
 
 function prompt(description: string, box: number[] | null, backdrop: string, category: string, back: boolean) {

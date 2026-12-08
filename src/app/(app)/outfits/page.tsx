@@ -8,6 +8,7 @@ import { useAuth } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
 import { displayPath, personName, type Item, type Outfit, type Profile } from "@/lib/types";
 import { useSignedUrls } from "@/lib/useSignedUrls";
+import { AVATAR_ENABLED, AvatarView, type AvatarSettings, type OutfitAvatarOptions } from "@/features/avatar"; // avatar add-on
 
 export default function OutfitsPage() {
   const { session, partner, refresh } = useAuth();
@@ -129,7 +130,15 @@ function OutfitCard({ o, uid, items, urls, people, onRespond, onWore, onRemove }
 
   return (
     <article className={`rounded-2xl bg-paper p-3 ${o.status === "suggested" && !forPartner ? "ring-2 ring-rose" : ""}`}>
-      <OutfitBoard layout={o.layout.filter((l) => items[l.item_id])} items={items} urls={urls} pathOf={displayPath} />
+      {AVATAR_ENABLED && wearer?.avatar ? (
+        /* avatar add-on */
+        <div className="stage rounded-2xl p-1">
+          <AvatarView compact items={o.layout.map((l) => items[l.item_id]).filter(Boolean)} urls={urls} pathOf={displayPath}
+            settings={wearer.avatar as AvatarSettings} options={(o.avatar ?? {}) as OutfitAvatarOptions} />
+        </div>
+      ) : (
+        <OutfitBoard layout={o.layout.filter((l) => items[l.item_id])} items={items} urls={urls} pathOf={displayPath} />
+      )}
       <div className="px-1 pt-3">
         <div className="flex items-start justify-between gap-2">
           <h3 className="font-display text-lg font-bold leading-tight">{o.title}</h3>

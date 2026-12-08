@@ -105,6 +105,20 @@ Share your link. Everyone signs up, then finds each other under **Friends** by u
 
 ---
 
+## Avatar (dress-up figure)
+
+In the outfit builder, **On me** shows the outfit on your avatar (or **On <partner>** on theirs); **Board** is the free-arrange view.
+Each person sets up their avatar under **Me**: male or female figure, skin tone, hair and build.
+
+How pieces are placed:
+- Tops sit on the shoulders, trousers and skirts at the waist, shoes on the feet, caps and hats on the head, sunglasses on the eyes.
+- Earrings go on the ears, necklaces at the neck (up to 3 layered), a watch on the left wrist, bracelets stack on the wrists, rings on the fingers, bags in the hand or on the shoulder depending on the type.
+- Hijabs and neck scarves are drawn as worn, in the item's own fabric. A hijab hides earrings and necklaces (they still show as close-ups).
+- Layering: tee under shirt, jacket over the top, abaya or dress over trousers, scarf with a hijab. **Tuck the top in** is a per-outfit switch (shows the belt).
+- Small pieces (rings, earrings, watches, necklaces) also get a close-up bubble beside the figure.
+
+It's an add-on: set `NEXT_PUBLIC_AVATAR=off` in Vercel to switch it off, or see `src/features/avatar/REMOVE.md` to remove it.
+
 ## Using it
 
 - **Add clothes → Take a photo / Choose photos.** The first time, the browser downloads the AI models (about 300 MB with **Best** detection, or about 200 MB with **Lighter** — choose on the Add page; best on Wi-Fi); after that they're cached on the device and it's much faster. Processing happens on your phone/computer — photos are only uploaded when you press **Add to closet**.

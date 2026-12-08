@@ -355,3 +355,10 @@ notify pgrst, 'reload schema';
 alter table public.items add column if not exists back_path text;          -- cut-out of the back
 alter table public.items add column if not exists back_original_path text; -- original photo of the back
 notify pgrst, 'reload schema';
+
+-- ───────────────────────── Avatar add-on (optional) ─────────────────────────
+-- To remove the add-on later:  alter table public.profiles drop column avatar;
+--                              alter table public.outfits drop column avatar;
+alter table public.profiles add column if not exists avatar jsonb; -- {gender, skin, hair, build}
+alter table public.outfits add column if not exists avatar jsonb;  -- {tucked}
+notify pgrst, 'reload schema';

@@ -9,6 +9,7 @@ import { useAuth } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
 import { displayPath, personName, type Item, type LayoutEntry, type Outfit, type Profile } from "@/lib/types";
 import { useSignedUrls } from "@/lib/useSignedUrls";
+import { AVATAR_ENABLED, AvatarView, type AvatarSettings, type OutfitAvatarOptions } from "@/features/avatar"; // avatar add-on
 
 function Editor() {
   const params = useSearchParams();
@@ -26,6 +27,9 @@ function Editor() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  // avatar add-on: show the outfit on the wearer's avatar, or the free-arrange board
+  const [view, setView] = useState<"avatar" | "board">(AVATAR_ENABLED ? "avatar" : "board");
+  const [avatarOpts, setAvatarOpts] = useState<OutfitAvatarOptions>({});
 
   useEffect(() => {
     (async () => {
@@ -37,6 +41,7 @@ function Editor() {
           forId = o.owner_id;
           setLayout(o.layout ?? []);
           setMeta({ title: o.title, occasion: o.occasion, planned_for: o.planned_for ?? "", note: o.note });
+          if (o.avatar) setAvatarOpts(o.avatar as OutfitAvatarOptions);
         }
       }
       const { data: p } = await db.from("profiles").select("*").eq("id", forId).maybeSingle<Profile>();
@@ -82,6 +87,7 @@ function Editor() {
       title: meta.title.trim() || (forPartner ? `An outfit from ${personName(profile)}` : "Untitled outfit"),
       planned_for: meta.planned_for || null,
       layout,
+      ...(AVATAR_ENABLED ? { avatar: avatarOpts } : {}),
       status: forPartner ? "suggested" : "saved",
       reply: "",
     };
@@ -97,13 +103,34 @@ function Editor() {
     <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
       <div>
         <h1 className="mb-4 text-3xl font-bold">{forPartner ? `An outfit for ${first}` : "New outfit"}</h1>
-        <OutfitBoard
-          layout={layout} items={all} urls={urls} pathOf={displayPath}
-          editable selected={selected} onSelect={setSelected} onChange={setLayout}
-          className="mx-auto max-w-md border border-line"
-        />
+        {AVATAR_ENABLED && (
+          <div className="mx-auto mb-3 flex max-w-md gap-2">
+            <button type="button" className="chip" aria-pressed={view === "avatar"} onClick={() => setView("avatar")}>On {forPartner ? first : "me"}</button>
+            <button type="button" className="chip" aria-pressed={view === "board"} onClick={() => setView("board")}>Board</button>
+          </div>
+        )}
+        {AVATAR_ENABLED && view === "avatar" ? (
+          wearer.avatar ? (
+            <div className="stage mx-auto max-w-md rounded-2xl border border-line p-2">
+              <AvatarView items={layout.map((l) => all[l.item_id]).filter(Boolean)} urls={urls} pathOf={displayPath}
+                settings={wearer.avatar as AvatarSettings} options={avatarOpts} onOptions={setAvatarOpts} />
+            </div>
+          ) : (
+            <div className="mx-auto max-w-md rounded-2xl border border-dashed border-line bg-paper/60 p-6 text-center text-sm">
+              {forPartner
+                ? <p>{first} hasn&apos;t set up an avatar yet. Use the <b>Board</b> for now.</p>
+                : <p>Set up your avatar under <a href="/settings" className="font-medium text-cobalt underline">Me</a> to see outfits on you.</p>}
+            </div>
+          )
+        ) : (
+          <OutfitBoard
+            layout={layout} items={all} urls={urls} pathOf={displayPath}
+            editable selected={selected} onSelect={setSelected} onChange={setLayout}
+            className="mx-auto max-w-md border border-line"
+          />
+        )}
         <div className="mx-auto mt-3 flex min-h-11 max-w-md flex-wrap items-center gap-3">
-          {sel ? (
+          {sel && view === "board" ? (
             <>
               <label className="flex flex-1 items-center gap-2 text-sm">
                 Size
@@ -113,7 +140,7 @@ function Editor() {
               <button className="btn btn-ghost !py-1.5 text-sm" onClick={() => toggle(all[sel.item_id])}>Take off</button>
             </>
           ) : (
-            <p className="text-sm text-mute">{layout.length ? "Drag pieces to arrange them. Tap one to resize it." : "Tap clothes on the right to put them on the board."}</p>
+            <p className="text-sm text-mute">{layout.length ? (view === "avatar" ? "Tap a piece in the list again to take it off." : "Drag pieces to arrange them. Tap one to resize it.") : "Tap clothes in the list to add them."}</p>
           )}
         </div>
 

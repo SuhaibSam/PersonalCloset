@@ -1,0 +1,56 @@
+"use client";
+
+// Reads an item's cut-out (transparent PNG/WebP) to find where the item actually is
+// in the picture, and how wide it is at a given height (e.g. a shirt's hem, a waistband).
+
+export type Measure = {
+  w: number; // image size (px)
+  h: number;
+  box: { x0: number; y0: number; x1: number; y1: number }; // item bounds (px)
+  /** Left/right edge (px) of the solid run through the item's centre at a fraction of its height. */
+  runAt: (fy: number) => { l: number; r: number };
+};
+
+const cache = new Map<string, Promise<Measure | null>>();
+
+export function measure(key: string, url: string): Promise<Measure | null> {
+  if (!cache.has(key)) cache.set(key, load(url).catch(() => null));
+  return cache.get(key)!;
+}
+
+async function load(url: string): Promise<Measure | null> {
+  const blob = await (await fetch(url)).blob();
+  const bmp = await createImageBitmap(blob);
+  const scale = Math.min(1, 256 / Math.max(bmp.width, bmp.height));
+  const W = Math.max(1, Math.round(bmp.width * scale)), H = Math.max(1, Math.round(bmp.height * scale));
+  const c = new OffscreenCanvas(W, H);
+  const ctx = c.getContext("2d")!;
+  ctx.drawImage(bmp, 0, 0, W, H);
+  const d = ctx.getImageData(0, 0, W, H).data;
+  const solid = (x: number, y: number) => d[(y * W + x) * 4 + 3] > 96;
+
+  let x0 = W, y0 = H, x1 = -1, y1 = -1;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (solid(x, y)) {
+    if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+  }
+  if (x1 < 0) return null;
+  const k = 1 / scale;
+  const cxm = Math.round((x0 + x1) / 2);
+
+  const runAt = (fy: number) => {
+    const y = Math.min(y1, Math.max(y0, Math.round(y0 + (y1 - y0) * fy)));
+    let sx = cxm;
+    if (!solid(sx, y)) {
+      // centre is a gap (e.g. between trouser legs): use the full width of this row
+      let l = x1, r = x0;
+      for (let x = x0; x <= x1; x++) if (solid(x, y)) { if (x < l) l = x; if (x > r) r = x; }
+      return r < l ? { l: x0 * k, r: x1 * k } : { l: l * k, r: (r + 1) * k };
+    }
+    let l = sx, r = sx;
+    while (l > x0 && solid(l - 1, y)) l--;
+    while (r < x1 && solid(r + 1, y)) r++;
+    return { l: l * k, r: (r + 1) * k };
+  };
+
+  return { w: bmp.width, h: bmp.height, box: { x0: x0 * k, y0: y0 * k, x1: (x1 + 1) * k, y1: (y1 + 1) * k }, runAt };
+}
