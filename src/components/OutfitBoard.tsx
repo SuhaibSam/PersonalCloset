@@ -11,6 +11,7 @@ export const SLOTS: Record<string, Omit<LayoutEntry, "item_id" | "z">> = {
   bottom: { x: 50, y: 63, w: 40 },
   shoes: { x: 50, y: 89, w: 30 },
   bag: { x: 81, y: 57, w: 28 },
+  jewelry: { x: 19, y: 50, w: 16 },
   other: { x: 50, y: 50, w: 32 },
 };
 

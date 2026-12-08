@@ -4,7 +4,8 @@ export const CATEGORIES = [
   { id: "dress", label: "Dresses" },
   { id: "outerwear", label: "Outerwear" },
   { id: "shoes", label: "Shoes" },
-  { id: "bag", label: "Bags" },
+  { id: "bag", label: "Bags & wallets" },
+  { id: "jewelry", label: "Jewellery & watches" },
   { id: "accessory", label: "Accessories" },
   { id: "other", label: "Other" },
 ] as const;
@@ -45,7 +46,13 @@ export const DETECTION_LABELS: Record<string, CategoryId> = {
   scarf: "accessory",
   belt: "accessory",
   sunglasses: "accessory",
-  watch: "accessory",
+  watch: "jewelry",
+  wallet: "bag",
+  bracelet: "jewelry",
+  bangle: "jewelry",
+  ring: "jewelry",
+  necklace: "jewelry",
+  earrings: "jewelry",
   tie: "accessory",
 };
 
@@ -69,7 +76,7 @@ export const FASHION_LABELS: Record<string, { name: string; category: CategoryId
   "headband, head covering, hair accessory": { name: "headband", category: "accessory" },
   tie: { name: "tie", category: "accessory" },
   glove: { name: "gloves", category: "accessory" },
-  watch: { name: "watch", category: "accessory" },
+  watch: { name: "watch", category: "jewelry" },
   belt: { name: "belt", category: "accessory" },
   "leg warmer": { name: "leg warmers", category: "accessory" },
   "tights, stockings": { name: "tights", category: "accessory" },

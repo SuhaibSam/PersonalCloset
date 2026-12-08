@@ -51,8 +51,9 @@ export async function aiAnalyze(photo: Blob, mode: string, token: string): Promi
   return (await r.json()).items ?? [];
 }
 
-export async function aiRedraw(photo: Blob, item: Pick<AiItem, "description" | "color"> & { box_2d?: number[] | null }, token: string): Promise<Blob> {
+export async function aiRedraw(photo: Blob, item: Pick<AiItem, "description" | "color"> & { box_2d?: number[] | null; category?: string }, token: string): Promise<Blob> {
   const form = new FormData();
+  form.append("category", item.category ?? "");
   form.append("image", photo, "photo.jpg");
   form.append("description", item.description);
   form.append("color", item.color ?? "");

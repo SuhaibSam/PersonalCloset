@@ -509,8 +509,8 @@ export async function cutoutFromStudio(img: Blob, { straighten = false } = {}): 
   const { labels, comps } = components(alpha, src.width, src.height);
   if (comps.length) {
     const biggest = comps.reduce((a, b) => (b.area > a.area ? b : a));
-    // keep the main piece plus any sizeable second part (e.g. the other shoe)
-    const keep = new Set(comps.filter((c) => c.area >= biggest.area * 0.2).map((c) => c.id));
+    // keep the main piece plus other real parts (the other shoe or earring, pieces of a thin chain), not specks
+    const keep = new Set(comps.filter((c) => c.area >= Math.max(biggest.area * 0.03, 40)).map((c) => c.id));
     keepComponents(alpha, src.width, src.height, labels, keep);
   }
   const cut = cutWithMask(src, { xmin: 0, ymin: 0, xmax: src.width, ymax: src.height }, alpha) ?? src;
@@ -583,7 +583,7 @@ export async function processPhotoAI(file: Blob, mode: Mode, photoIndex: number,
   step(total > 1 ? `Making studio photos of ${total} items…` : "Making a studio photo…");
 
   const makeOne = async (item: AiItem): Promise<Candidate> => {
-    const category = (["top", "bottom", "dress", "outerwear", "shoes", "bag", "accessory"].includes(item.category) ? item.category : "other") as CategoryId;
+    const category = (["top", "bottom", "dress", "outerwear", "shoes", "bag", "jewelry", "accessory"].includes(item.category) ? item.category : "other") as CategoryId;
     const base = {
       key: crypto.randomUUID(),
       name: capFirst(item.name),

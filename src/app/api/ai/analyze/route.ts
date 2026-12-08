@@ -4,27 +4,27 @@ import { friendlyGeminiError, gemini, guard, json, readImage, recordUsage, VISIO
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
-const CATEGORIES = ["top", "bottom", "dress", "outerwear", "shoes", "bag", "accessory", "other"];
+const CATEGORIES = ["top", "bottom", "dress", "outerwear", "shoes", "bag", "jewelry", "accessory", "other"];
 const FORMALITY = ["casual", "smart casual", "formal", "sport", "lounge"];
 
 const PROMPT = `You are cataloguing clothes for a personal wardrobe app. Be precise and never guess.
-List every distinct clothing item, pair of shoes, bag or accessory in this photo that someone would add to their wardrobe.
-Ignore hangers, furniture, walls, floors, people's bodies, packaging and anything that is not clothing.
-A pair of shoes, socks or gloves is ONE item. Never list parts of a garment (sleeves, pockets, collars) as separate items.
+List every distinct item in this photo that someone would add to their wardrobe: clothes, shoes, bags, wallets and cardholders, watches, jewellery (rings, bracelets, bangles, necklaces, chains, earrings, cufflinks), belts, hats and caps, sunglasses, scarves, ties and other accessories. Small items count too, even a single ring.
+Ignore hangers, furniture, walls, floors, people's bodies, phones, keys, packaging and boxes.
+A pair of shoes, socks, gloves or earrings is ONE item. Several identical bangles worn or laid together as a set can be ONE item; different pieces are separate items. Never list parts of a garment (sleeves, pockets, collars) as separate items.
 
 For each item give:
 - name: short and specific, e.g. "Navy crew-neck sweatshirt", "Black slim jeans", "White leather sneakers". Do not put the brand in the name.
-- category: one of ${CATEGORIES.join(", ")}
+- category: one of ${CATEGORIES.join(", ")} (bag = bags, wallets and cardholders; jewelry = jewellery and watches)
 - color: the main colour in one or two plain words
 - brand: ONLY if you can actually read it on a label, tag or printed logo in this photo, or the logo is unmistakable (e.g. the Nike swoosh, adidas three stripes). Otherwise null. Never infer a brand from style alone.
 - brand_evidence: where you saw the brand ("neck label", "printed logo", "tag", ...) or null
 - size: only if a size label is readable (e.g. "XL", "2XL", "32/34", "EU 42"), else null
-- material: only if readable on a label or obvious (e.g. "denim", "leather", "knit"), else null
+- material: only if readable on a label or obvious (e.g. "denim", "leather", "knit", "gold-tone metal", "silver-tone metal", "stainless steel"), else null
 - pattern: e.g. "solid", "striped", "checked", "graphic print", "floral", "colour block"
 - formality: one of ${FORMALITY.join(", ")}
 - seasons: any of spring, summer, autumn, winter that suit it
 - tags: 2-5 short useful tags, e.g. "crew neck", "oversized", "long sleeve", "slogan print"
-- description: a precise visual description so an artist could redraw it exactly from this photo: garment type, cut, fabric, every colour and where it is, exact printed text and logos (quote the text), trims, buttons, zips, pockets, hood, cuffs
+- description: a precise visual description so an artist could redraw it exactly from this photo: garment type, cut, fabric, every colour and where it is, exact printed text and logos (quote the text), trims, buttons, zips, pockets, hood, cuffs; for watches and jewellery: shape, metal colour, stones, dial colour and markers, strap or chain type, engravings
 - box_2d: [ymin, xmin, ymax, xmax] of the item, normalised 0-1000
 - fully_visible: false if the item is mostly hidden behind another item or cut off by the photo edge`;
 

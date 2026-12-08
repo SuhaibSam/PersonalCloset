@@ -117,7 +117,7 @@ export default function ItemPage() {
       const description = item!.ai_description
         || [item!.name, item!.color && `main colour ${item!.color}`, categoryLabel(item!.category).toLowerCase(), item!.material, item!.pattern, item!.notes]
           .filter(Boolean).join(", ");
-      const img = await aiRedraw(photo, { description, color: item!.color ?? "", box_2d: null }, session!.access_token);
+      const img = await aiRedraw(photo, { description, color: item!.color ?? "", box_2d: null, category: item!.category }, session!.access_token);
       setStudio({ busy: true, step: "Cutting out the new photo…" });
       const cut = await cutoutFromStudio(img);
       setStudio({ busy: false, step: "", preview: URL.createObjectURL(cut), blob: cut });
