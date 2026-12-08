@@ -42,9 +42,11 @@ function arrangement(category: string, description: string, back: boolean, weare
   }
   if (GHOST) {
     const part = category === "bottom"
-      ? "trousers, shorts or skirt filled out from the waist down as if worn, waistband open and round at the top, legs hanging straight and slightly apart"
-      : "garment filled out as if worn, shoulders rounded, sleeves hanging naturally down and slightly away from the body, the inside back of the neck visible through the hollow collar";
-    return `Show it as an invisible-mannequin (ghost mannequin) e-commerce photo, ${view}: the ${part}. The ${wearer} mannequin is completely invisible: no body, no skin, no mannequin parts, no hanger. Smooth and wrinkle-free as if freshly steamed, symmetrical, centred with a small margin around it.`;
+      ? "the trousers, shorts or skirt are filled out by invisible hips and legs: the waistband is open and round so the inside back of the waistband is visible, each leg is a rounded 3D tube with natural volume and soft shading, creases straight, legs hanging straight and slightly apart"
+      : /\b(shirt|blouse|oxford|button|collar)/i.test(description)
+        ? "the shirt is filled out by an invisible body: collar standing up and closed around an invisible neck with the collar points down, buttoned up, the inside back of the collar visible through the neckline, chest and shoulders rounded with natural volume and soft shading, sleeves filled out as rounded 3D tubes hanging down slightly away from the body, cuffs closed"
+        : "the garment is filled out by an invisible body: shoulders and chest rounded with natural volume and soft shading, the inside back of the neckline visible, sleeves filled out as rounded 3D tubes hanging down slightly away from the body";
+    return `Show it as a 3D invisible-mannequin (ghost mannequin) e-commerce photo, ${view} — NOT a flat lay, not lying on a surface, not folded: ${part}. The ${wearer} mannequin is completely invisible: no body, no skin, no mannequin parts, no hanger. Smooth and wrinkle-free as if freshly steamed, symmetrical, centred with a small margin around it.`;
   }
   const side = back ? "back side facing the camera (show the back exactly as in the photo)" : "front side facing the camera";
   return `Lay it out perfectly flat and symmetrical, ${side}, smooth and wrinkle-free as if freshly ironed, sleeves and legs straight and neat, centred with a small margin around it.`;

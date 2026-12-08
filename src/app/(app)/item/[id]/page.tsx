@@ -209,7 +209,7 @@ export default function ItemPage() {
           <div className="mt-5 rounded-2xl bg-paper p-4">
             <h2 className="font-bold">Studio look</h2>
             <p className="mt-1 text-sm text-mute">
-              AI redraws this piece as a smooth, wrinkle-free flat-lay (about 0.15 AED). Your current photo is always kept, so you can switch back.
+              AI redraws this piece as a clean studio product photo (about 0.15 AED). Your current photo is always kept, so you can switch back.
             </p>
             {studio.busy ? (
               <div className="mt-3"><Spinner label={studio.step} /></div>

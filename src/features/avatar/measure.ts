@@ -9,6 +9,10 @@ export type Measure = {
   box: { x0: number; y0: number; x1: number; y1: number }; // item bounds (px)
   /** Left/right edge (px) of the solid run through the item's centre at a fraction of its height. */
   runAt: (fy: number) => { l: number; r: number };
+  /** First height (px, from the top of the image) where the item is at least `w` px wide edge to edge. */
+  firstRowWider: (w: number) => number | null;
+  /** Edge-to-edge width (px) of the row at height `y` px. */
+  rowWidthAt: (y: number) => number;
 };
 
 const cache = new Map<string, Promise<Measure | null>>();
@@ -52,5 +56,19 @@ async function load(url: string): Promise<Measure | null> {
     return { l: l * k, r: (r + 1) * k };
   };
 
-  return { w: bmp.width, h: bmp.height, box: { x0: x0 * k, y0: y0 * k, x1: (x1 + 1) * k, y1: (y1 + 1) * k }, runAt };
+  // full edge-to-edge width of each row
+  const rowW = new Float32Array(H);
+  for (let y = y0; y <= y1; y++) {
+    let l = -1, r = -1;
+    for (let x = x0; x <= x1; x++) if (solid(x, y)) { if (l < 0) l = x; r = x; }
+    rowW[y] = l < 0 ? 0 : (r - l + 1) * k;
+  }
+  const firstRowWider = (w: number) => {
+    for (let y = y0; y <= y1; y++) if (rowW[y] >= w) return y * k;
+    return null;
+  };
+
+  const rowWidthAt = (yPx: number) => rowW[Math.min(y1, Math.max(y0, Math.round(yPx * scale)))];
+
+  return { w: bmp.width, h: bmp.height, box: { x0: x0 * k, y0: y0 * k, x1: (x1 + 1) * k, y1: (y1 + 1) * k }, runAt, firstRowWider, rowWidthAt };
 }

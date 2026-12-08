@@ -4,7 +4,7 @@
 // shirt's shoulders, a waistband and a hem can be lined up directly.
 
 import type { Item } from "@/lib/types";
-import { COLLAR, CX, S, WAIST, type OutfitAvatarOptions } from "./config";
+import { COLLAR, CX, HEM, LEG, S, SHOULDER, WAIST, WAISTBAND, type OutfitAvatarOptions } from "./config";
 import type { Measure } from "./measure";
 
 export type Slot =
@@ -89,6 +89,24 @@ function shoulderRun(mm: Measure) {
 }
 const mid = (r: { l: number; r: number }) => (r.l + r.r) / 2;
 
+/**
+ * Size and position a top from its HEM (the body's width at the bottom, which works for
+ * shirts, hoodies, raglan sleeves and high collars alike), and line its shoulder line up
+ * with the mannequin's shoulders, wherever the hood or collar happens to be.
+ */
+function fitTop(mm: Measure, widthFactor: number, shoulderOffset = 0): { rect: Rect; hemW: number } {
+  const hem = mm.runAt(0.94);
+  const hemW = Math.max(1, hem.r - hem.l);
+  // shoulder line: first row (from the top) that's nearly as wide as the hem (skips hoods and collars)
+  const shoulderPx = mm.firstRowWider(hemW * 0.92) ?? mm.box.y0;
+  const shoulderW = Math.max(1, mm.rowWidthAt(shoulderPx + (mm.box.y1 - mm.box.y0) * 0.03));
+  // Two independent size estimates (shoulders and hem), averaged, so a baggy hem or
+  // dropped shoulders can't throw the size off.
+  const s = Math.sqrt(((S * widthFactor) / shoulderW) * ((S * HEM * widthFactor) / hemW));
+  const rect = { x: CX - mid(hem) * s, y: SHOULDER + shoulderOffset - shoulderPx * s, w: mm.w * s, h: mm.h * s };
+  return { rect, hemW };
+}
+
 export function buildLook(items: Item[], measures: Map<string, Measure>, opts: OutfitAvatarOptions): Look {
   const notes: string[] = [];
   const draws: Draw[] = [];
@@ -119,8 +137,7 @@ export function buildLook(items: Item[], measures: Map<string, Measure>, opts: O
 
   const addTop = (it: Item | undefined, slot: "top" | "inner") => {
     const mm = m(it); if (!it || !mm) return;
-    const run = shoulderRun(mm);
-    const rect = place(mm, S * (slot === "inner" ? 0.95 : 1), run.r - run.l, { x: mid(run), y: mm.box.y0 }, { x: CX, y: COLLAR + (slot === "inner" ? 4 : 0) });
+    const { rect } = fitTop(mm, slot === "inner" ? 0.95 : 1, slot === "inner" ? 4 : 0);
     let clipRect = tucked ? tuckClip : undefined;
     if (slot === "inner" && mainTop) {
       // an under-layer only shows at the collar and hem, never its sleeves
@@ -135,8 +152,7 @@ export function buildLook(items: Item[], measures: Map<string, Measure>, opts: O
 
   const outer = last("outer"), om = m(outer);
   if (outer && om) {
-    const run = shoulderRun(om);
-    const rect = place(om, S * 1.07, run.r - run.l, { x: mid(run), y: om.box.y0 }, { x: CX, y: COLLAR - 6 });
+    const { rect } = fitTop(om, 1.08, -4);
     draws.push({ item: outer, slot: "outer", z: 45, rect });
     hems.push(itemBox(om, rect).y1);
   }
@@ -145,7 +161,15 @@ export function buildLook(items: Item[], measures: Map<string, Measure>, opts: O
     const it = s === "tights" ? last("tights") : bottoms, mm = m(it);
     if (!it || !mm) continue;
     const run = mm.runAt(0.02);
-    const rect = place(mm, S * (s === "tights" ? 0.66 : 0.72), run.r - run.l, { x: mid(run), y: mm.box.y0 }, { x: CX, y: WAIST - 4 });
+    let target = S * WAISTBAND * (s === "tights" ? 0.92 : 1);
+    // Long trousers: also use their length (waistband to hem ≈ waist to floor) and average,
+    // so a flat-style photo (where the waistband looks wider) still comes out the right size.
+    if (s === "tights" || /\b(trousers?|pants|jeans?|chinos?|joggers?|leggings|slacks|sweatpants|cargos?)\b/i.test(it.name)) {
+      const sw = target / Math.max(1, run.r - run.l);
+      const sl = (S * LEG) / Math.max(1, mm.box.y1 - mm.box.y0);
+      target = Math.sqrt(sw * sl) * (run.r - run.l);
+    }
+    const rect = place(mm, target, run.r - run.l, { x: mid(run), y: mm.box.y0 }, { x: CX, y: WAIST - 4 });
     draws.push({ item: it, slot: s, z: s === "tights" ? 18 : 25, rect });
     hems.push(itemBox(mm, rect).y1);
   }

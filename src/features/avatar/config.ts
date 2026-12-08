@@ -14,5 +14,10 @@ export type OutfitAvatarOptions = { tucked?: boolean };
 export const CX = 300;
 export const S = 200; // shoulder width
 export const COLLAR = 180; // y of the back of the collar
+export const SHOULDER = COLLAR + S * 0.08; // shoulder line
 export const WAIST = COLLAR + S * 0.98; // natural waist, measured on real proportions
+// Front-view widths on a worn garment, relative to the shoulder width (real measurements):
+export const HEM = 0.88; // a top's hem (≈ hip width plus a little ease)
+export const WAISTBAND = 0.76; // trousers' waistband
+export const LEG = 2.25; // full-length trousers, waistband to hem
 export const WIDTH = 600;
