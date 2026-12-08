@@ -79,7 +79,7 @@ Share your link. Everyone signs up, then finds each other under **Friends** by u
 
 ## Using it
 
-- **Add clothes → Take a photo / Choose photos.** The first time, the browser downloads the AI models (~200 MB, best on Wi-Fi); after that they're cached on the device and it's much faster. Processing happens on your phone/computer — photos are only uploaded when you press **Add to closet**.
+- **Add clothes → Take a photo / Choose photos.** The first time, the browser downloads the AI models (about 750 MB with **Best** detection, or about 300 MB with **Lighter** — choose on the Add page; best on Wi-Fi); after that they're cached on the device and it's much faster. Processing happens on your phone/computer — photos are only uploaded when you press **Add to closet**.
 - **Best photos:** plain surface that contrasts with the clothes, a little space between pieces, shot from straight above, good light. For worn outfits, a full-body mirror photo works well.
 - **Wrong detection?** Untick it on the review screen, rename it, or change its category. If a photo fails, you can add it as it is.
 

@@ -49,7 +49,8 @@ export const onModelProgress = (fn: (p: ModelProgress) => void) => {
 };
 
 export const vision = {
-  detect: (blob: Blob, labels: string[], threshold = 0.1) => call<Detection[]>("detect", { blob, labels, threshold }),
+  detect: (blob: Blob, labels: string[], threshold: number, dtype: "fp32" | "q8") =>
+    call<Detection[]>("detect", { blob, labels, threshold, dtype }),
   removeBg: (blob: Blob) => call<AlphaResult>("removeBg", { blob }),
   segment: (blob: Blob) => call<SegMask[]>("segment", { blob }),
   classify: (blob: Blob, labels: string[]) => call<{ label: string; score: number }[]>("classify", { blob, labels }),

@@ -7,7 +7,10 @@ import { useAuth } from "@/lib/auth";
 import { BUCKET, CATEGORIES, SEASONS } from "@/lib/constants";
 import { supabase } from "@/lib/supabase";
 import { onModelProgress } from "@/lib/vision/client";
-import { loadPhoto, plainCandidate, processPhoto, toBlob, type Candidate, type Mode } from "@/lib/vision/process";
+import {
+  detectorMode, getDetectorPref, loadPhoto, plainCandidate, processPhoto, recoverFromCrash, resetDetector,
+  setDetectorPref, toBlob, type Candidate, type DetectorPref, type Mode,
+} from "@/lib/vision/process";
 
 type Failed = { index: number; name: string; error: string };
 
@@ -25,6 +28,15 @@ export default function AddPage() {
   const [error, setError] = useState("");
   const cameraRef = useRef<HTMLInputElement>(null);
   const filesRef = useRef<HTMLInputElement>(null);
+
+  const [pref, setPref] = useState<DetectorPref>("full");
+  const [active, setActive] = useState<DetectorPref | null>("full");
+  useEffect(() => {
+    recoverFromCrash();
+    setPref(getDetectorPref());
+    setActive(detectorMode());
+  }, []);
+  const choosePref = (p: DetectorPref) => { setDetectorPref(p); setPref(p); setActive(detectorMode()); };
 
   useEffect(() => onModelProgress((p) => setDownload((d) => ({ ...d, [p.model]: p.progress }))), []);
   useEffect(() => () => cands.forEach((c) => URL.revokeObjectURL(c.url)), []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -48,6 +60,7 @@ export default function AddPage() {
       }
     }
     setStep("");
+    setActive(detectorMode());
     setPhase("review");
   }
 
@@ -150,9 +163,29 @@ export default function AddPage() {
           <button className="btn btn-primary !px-6 !py-3" onClick={() => cameraRef.current?.click()}>Take a photo</button>
           <button className="btn btn-ghost !px-6 !py-3" onClick={() => filesRef.current?.click()}>Choose photos</button>
         </div>
-        <div className="mt-8 max-w-prose space-y-2 text-sm text-mute">
+        {mode === "laid" && (
+          <fieldset className="mt-8 max-w-xl rounded-2xl bg-paper p-4">
+            <legend className="sr-only">Item detection</legend>
+            <p className="mb-2 font-medium">Finding separate pieces</p>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" className="chip" aria-pressed={pref === "full"} onClick={() => choosePref("full")}>Best (about 600 MB once)</button>
+              <button type="button" className="chip" aria-pressed={pref === "light"} onClick={() => choosePref("light")}>Lighter (about 150 MB once)</button>
+            </div>
+            {active !== pref && (
+              <div className="mt-3 flex flex-wrap items-center gap-3 text-sm text-mute">
+                <span>
+                  {pref === "full" ? "Best" : "Lighter"} detection didn't work on this device, so Hangtag is{" "}
+                  {active === "light" ? "using Lighter detection" : "splitting photos by separate shapes instead"}.
+                </span>
+                <button type="button" className="font-medium text-cobalt underline-offset-4 hover:underline" onClick={() => { resetDetector(); setActive(detectorMode()); }}>Try again</button>
+              </div>
+            )}
+            <p className="mt-2 text-xs text-mute">Downloaded once over Wi-Fi, then saved on this device. Best is the most accurate but needs a phone with plenty of memory.</p>
+          </fieldset>
+        )}
+        <div className="mt-6 max-w-prose space-y-2 text-sm text-mute">
           <p><b className="text-ink">For best results:</b> use a plain surface with some contrast to the clothes, leave a little space between pieces, and shoot from straight above in good light.</p>
-          <p>Everything runs on your device. The first time, your browser downloads the AI models (about 200 MB, best on Wi-Fi); after that they're saved.</p>
+          <p>Everything runs on your device. Photos are only uploaded when you add them to your closet.</p>
         </div>
       </>
     );

@@ -23,8 +23,8 @@ function lib() {
 }
 
 // Weight variants to try, in order. Some compressed (q8) models use operations
-// a given device's runtime can't execute; then we fall back to full precision,
-// except for the detector, whose full-size weights (~600 MB) are too big to fetch.
+// a given device's runtime can't execute; then we fall back to full precision.
+// The detector's variant is chosen by the app (see detectorMode in process.ts).
 const LADDER: Record<string, string[]> = {
   [MODELS.detector]: ["q8"],
   [MODELS.background]: ["q8", "fp32"],
@@ -57,9 +57,9 @@ function getPipe(task: string, model: string, dtype: string) {
 }
 
 /** Run `fn` with the model, stepping down the weight ladder if a variant fails to load or run. */
-async function withModel<T>(task: string, model: string, fn: (pipe: any) => Promise<T>): Promise<T> {
+async function withModel<T>(task: string, model: string, fn: (pipe: any) => Promise<T>, ladder?: string[]): Promise<T> {
   let last: unknown;
-  for (const dtype of LADDER[model] ?? ["q8"]) {
+  for (const dtype of ladder ?? LADDER[model] ?? ["q8"]) {
     const key = `${task}:${model}:${dtype}`;
     try {
       return await fn(await getPipe(task, model, dtype));
@@ -91,10 +91,10 @@ function alphaOf(img: TF.RawImage): Uint8Array {
 async function handle(req: Req): Promise<{ result: any; transfer?: Transferable[] }> {
   switch (req.type) {
     case "detect": {
-      const { blob, labels, threshold } = req.payload as { blob: Blob; labels: string[]; threshold: number };
+      const { blob, labels, threshold, dtype } = req.payload as { blob: Blob; labels: string[]; threshold: number; dtype: string };
       const img = await toImage(blob);
       const out = await withModel("zero-shot-object-detection", MODELS.detector, (det) =>
-        det(img, labels, { threshold, percentage: false }),
+        det(img, labels, { threshold, percentage: false }), [dtype],
       );
       return { result: out };
     }

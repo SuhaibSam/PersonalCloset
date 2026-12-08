@@ -171,12 +171,39 @@ async function toCandidate(cut: Canvas, label: string, category: CategoryId, pho
 
 // ───────────────────────── pipelines ─────────────────────────
 
-const BROKEN_KEY = "hangtag.detector-unavailable.v1";
-function detectorBroken() {
-  try { return localStorage.getItem(BROKEN_KEY) === "1"; } catch { return false; }
+// ── Detector settings (remembered per device) ──
+// "full" = full-size detector (~600 MB once, most accurate), "light" = compressed (~150 MB).
+const PREF_KEY = "hangtag.detector.pref";
+const BROKEN_KEY = (d: string) => `hangtag.detector.broken.${d}`;
+const LOADING_KEY = "hangtag.detector.loading";
+
+const ls = {
+  get: (k: string) => { try { return localStorage.getItem(k); } catch { return null; } },
+  set: (k: string, v: string) => { try { localStorage.setItem(k, v); } catch {} },
+  del: (k: string) => { try { localStorage.removeItem(k); } catch {} },
+};
+
+export type DetectorPref = "full" | "light";
+export const getDetectorPref = (): DetectorPref => (ls.get(PREF_KEY) === "light" ? "light" : "full");
+export const setDetectorPref = (p: DetectorPref) => ls.set(PREF_KEY, p);
+const dtypeFor = (p: DetectorPref) => (p === "full" ? "fp32" : "q8") as "fp32" | "q8";
+
+/** Called on page load: if the page died while loading the detector last time, don't try that variant again. */
+export function recoverFromCrash() {
+  const d = ls.get(LOADING_KEY);
+  if (d) { ls.set(BROKEN_KEY(d), "1"); ls.del(LOADING_KEY); }
 }
-function markDetectorBroken() {
-  try { localStorage.setItem(BROKEN_KEY, "1"); } catch {}
+
+/** Which detector this device will use: "full", "light", or null (shape splitting only). */
+export function detectorMode(): DetectorPref | null {
+  const pref = getDetectorPref();
+  if (!ls.get(BROKEN_KEY(dtypeFor(pref)))) return pref;
+  if (pref === "full" && !ls.get(BROKEN_KEY("q8"))) return "light";
+  return null;
+}
+
+export function resetDetector() {
+  ls.del(BROKEN_KEY("fp32")); ls.del(BROKEN_KEY("q8")); ls.del(LOADING_KEY);
 }
 
 /** Name a cut-out garment (zero-shot CLIP). Returns "" if unsure or unavailable. */
@@ -208,16 +235,21 @@ async function removeBgFull(src: Canvas): Promise<Uint8Array> {
 async function laidOut(src: Canvas, photoIndex: number, step: Step): Promise<Candidate[]> {
   const W = src.width, H = src.height;
   let dets: { label: string; score: number; box: Box }[] = [];
-  if (!detectorBroken()) {
+  const mode = detectorMode();
+  if (mode) {
+    const dtype = dtypeFor(mode);
     step("Looking for clothes in the photo…");
+    ls.set(LOADING_KEY, dtype); // if the page crashes (out of memory) we'll know next time
     try {
       const queries = Object.keys(DETECTION_LABELS).map((l) => PREFIX + l);
-      const raw = await vision.detect(await toBlob(src, "image/jpeg", 0.92), queries, 0.08);
+      const raw = await vision.detect(await toBlob(src, "image/jpeg", 0.92), queries, 0.08, dtype);
       dets = filterDetections(raw.map((d) => ({ ...d, label: d.label.replace(PREFIX, "") })), W, H);
     } catch (err) {
-      // This device can't run the detector: remember that and use shapes + naming instead.
-      console.warn("Detector unavailable, using shape splitting", err);
-      markDetectorBroken();
+      // This device can't run this detector variant: remember that and use shapes + naming instead.
+      console.warn(`Detector (${dtype}) unavailable, using shape splitting`, err);
+      ls.set(BROKEN_KEY(dtype), "1");
+    } finally {
+      ls.del(LOADING_KEY);
     }
   }
 
