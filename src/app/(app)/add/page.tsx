@@ -168,8 +168,8 @@ export default function AddPage() {
             <legend className="sr-only">Item detection</legend>
             <p className="mb-2 font-medium">Finding separate pieces</p>
             <div className="flex flex-wrap gap-2">
-              <button type="button" className="chip" aria-pressed={pref === "full"} onClick={() => choosePref("full")}>Best (300–600 MB once)</button>
-              <button type="button" className="chip" aria-pressed={pref === "light"} onClick={() => choosePref("light")}>Lighter (about 150 MB once)</button>
+              <button type="button" className="chip" aria-pressed={pref === "full"} onClick={() => choosePref("full")}>Best (about 120 MB once)</button>
+              <button type="button" className="chip" aria-pressed={pref === "light"} onClick={() => choosePref("light")}>Lighter (about 30 MB once)</button>
             </div>
             {active !== pref && (
               <div className="mt-3 flex flex-wrap items-center gap-3 text-sm text-mute">
@@ -180,7 +180,7 @@ export default function AddPage() {
                 <button type="button" className="font-medium text-cobalt underline-offset-4 hover:underline" onClick={() => { resetDetector(); setActive(detectorMode()); }}>Try again</button>
               </div>
             )}
-            <p className="mt-2 text-xs text-mute">Downloaded once over Wi-Fi, then saved on this device. Best is the most accurate but needs a phone with plenty of memory.</p>
+            <p className="mt-2 text-xs text-mute">Downloaded once over Wi-Fi, then saved on this device. Best is the most accurate.</p>
           </fieldset>
         )}
         <div className="mt-6 max-w-prose space-y-2 text-sm text-mute">

@@ -1,6 +1,6 @@
 "use client";
 
-import { DETECTION_LABELS, SEGMENT_LABELS, type CategoryId } from "../constants";
+import { DETECTION_LABELS, FASHION_LABELS, SEGMENT_LABELS, type CategoryId } from "../constants";
 import { vision } from "./client";
 import {
   autoLevels, blurMask, components, dominantColor, filterDetections, keepComponents,
@@ -25,7 +25,6 @@ export type Candidate = {
 type Canvas = HTMLCanvasElement;
 const MAX_SIDE = 1600;
 const OUT_SIDE = 900;
-const PREFIX = "a photo of a ";
 
 // ───────────────────────── canvas helpers ─────────────────────────
 
@@ -174,8 +173,8 @@ async function toCandidate(cut: Canvas, label: string, category: CategoryId, pho
 // ── Detector settings (remembered per device) ──
 // "full" = full-size detector (~600 MB once, most accurate), "light" = compressed (~150 MB).
 const PREF_KEY = "hangtag.detector.pref";
-const BROKEN_KEY = (d: string) => `hangtag.detector.broken.${d}`;
-const LOADING_KEY = "hangtag.detector.loading";
+const BROKEN_KEY = (d: string) => `hangtag.detector2.broken.${d}`;
+const LOADING_KEY = "hangtag.detector2.loading";
 
 const ls = {
   get: (k: string) => { try { return localStorage.getItem(k); } catch { return null; } },
@@ -186,10 +185,8 @@ const ls = {
 export type DetectorPref = "full" | "light";
 export const getDetectorPref = (): DetectorPref => (ls.get(PREF_KEY) === "light" ? "light" : "full");
 export const setDetectorPref = (p: DetectorPref) => ls.set(PREF_KEY, p);
-const hasGpu = () => typeof navigator !== "undefined" && "gpu" in navigator;
-/** Detector variants to try, best first: graphics chip half-size, CPU full-size, CPU compressed. */
-const variantsFor = (p: DetectorPref) =>
-  p === "full" ? [...(hasGpu() ? ["gpu:fp16"] : []), "fp32"] : ["q8"];
+/** Detector weights: full precision (~120 MB) or compressed (~30 MB). */
+const variantsFor = (p: DetectorPref) => (p === "full" ? ["fp32"] : ["q8"]);
 const usableVariant = (p: DetectorPref) => variantsFor(p).find((v) => !ls.get(BROKEN_KEY(v)));
 
 /** Called on page load: if the page died while loading the detector last time, don't try that variant again. */
@@ -207,7 +204,7 @@ export function detectorMode(): DetectorPref | null {
 }
 
 export function resetDetector() {
-  for (const v of ["gpu:fp16", "fp32", "q8"]) ls.del(BROKEN_KEY(v));
+  for (const v of ["fp32", "q8"]) ls.del(BROKEN_KEY(v));
   ls.del(LOADING_KEY);
 }
 
@@ -236,6 +233,36 @@ async function removeBgFull(src: Canvas): Promise<Uint8Array> {
   return resizeMask(r.alpha, r.width, r.height, src.width, src.height);
 }
 
+/** Shoes, socks and gloves are detected one by one: join a pair that sits side by side into one item. */
+function mergePairs<T extends { label: string; score: number; box: Box }>(dets: T[]): T[] {
+  const PAIRED = new Set(["shoes", "socks", "gloves"]);
+  const out: T[] = [];
+  const used = new Set<number>();
+  dets.forEach((a, i) => {
+    if (used.has(i)) return;
+    if (PAIRED.has(a.label)) {
+      const aw = a.box.xmax - a.box.xmin, ah = a.box.ymax - a.box.ymin;
+      const j = dets.findIndex((b, k) => {
+        if (k <= i || used.has(k) || b.label !== a.label) return false;
+        const gapX = Math.max(0, Math.max(a.box.xmin, b.box.xmin) - Math.min(a.box.xmax, b.box.xmax));
+        const gapY = Math.max(0, Math.max(a.box.ymin, b.box.ymin) - Math.min(a.box.ymax, b.box.ymax));
+        return gapX < Math.max(aw, ah) && gapY < Math.max(aw, ah) * 0.5;
+      });
+      if (j >= 0) {
+        used.add(j);
+        const b = dets[j];
+        out.push({ ...a, score: Math.max(a.score, b.score), box: {
+          xmin: Math.min(a.box.xmin, b.box.xmin), ymin: Math.min(a.box.ymin, b.box.ymin),
+          xmax: Math.max(a.box.xmax, b.box.xmax), ymax: Math.max(a.box.ymax, b.box.ymax),
+        } });
+        return;
+      }
+    }
+    out.push(a);
+  });
+  return out;
+}
+
 /** One or more items laid out flat / on a hanger / on a bed. */
 async function laidOut(src: Canvas, photoIndex: number, step: Step): Promise<Candidate[]> {
   const W = src.width, H = src.height;
@@ -246,9 +273,11 @@ async function laidOut(src: Canvas, photoIndex: number, step: Step): Promise<Can
     step("Looking for clothes in the photo…");
     ls.set(LOADING_KEY, variant); // if the page crashes (out of memory) we'll know next time
     try {
-      const queries = Object.keys(DETECTION_LABELS).map((l) => PREFIX + l);
-      const raw = await vision.detect(await toBlob(src, "image/jpeg", 0.92), queries, 0.08, variant);
-      dets = filterDetections(raw.map((d) => ({ ...d, label: d.label.replace(PREFIX, "") })), W, H);
+      const raw = await vision.detect(await toBlob(src, "image/jpeg", 0.92), 0.45, variant);
+      const garments = raw
+        .filter((d) => FASHION_LABELS[d.label])
+        .map((d) => ({ ...d, label: FASHION_LABELS[d.label].name }));
+      dets = filterDetections(mergePairs(garments), W, H);
     } catch (err) {
       // This device can't run this detector variant: remember that and use shapes + naming instead.
       console.warn(`Detector (${variant}) unavailable, using shape splitting`, err);
@@ -297,7 +326,8 @@ async function laidOut(src: Canvas, photoIndex: number, step: Step): Promise<Can
     }
     keepComponents(alpha, rw, rh, labels, keep);
     const cut = cutWithMask(src, region, alpha);
-    if (cut) out.push(await toCandidate(cut, d.label, DETECTION_LABELS[d.label] ?? "other", photoIndex));
+    const category = Object.values(FASHION_LABELS).find((f) => f.name === d.label)?.category ?? "other";
+    if (cut) out.push(await toCandidate(cut, d.label, category, photoIndex));
   }
   return out.length ? out : splitByShape(src, photoIndex, step);
 }

@@ -47,6 +47,37 @@ export const DETECTION_LABELS: Record<string, CategoryId> = {
   tie: "accessory",
 };
 
+/** Fashionpedia detector classes → our name + category (garment parts like "sleeve" are ignored). */
+export const FASHION_LABELS: Record<string, { name: string; category: CategoryId }> = {
+  "shirt, blouse": { name: "shirt", category: "top" },
+  "top, t-shirt, sweatshirt": { name: "top", category: "top" },
+  sweater: { name: "sweater", category: "top" },
+  cardigan: { name: "cardigan", category: "top" },
+  jacket: { name: "jacket", category: "outerwear" },
+  vest: { name: "vest", category: "top" },
+  pants: { name: "pants", category: "bottom" },
+  shorts: { name: "shorts", category: "bottom" },
+  skirt: { name: "skirt", category: "bottom" },
+  coat: { name: "coat", category: "outerwear" },
+  dress: { name: "dress", category: "dress" },
+  jumpsuit: { name: "jumpsuit", category: "dress" },
+  cape: { name: "cape", category: "outerwear" },
+  glasses: { name: "glasses", category: "accessory" },
+  hat: { name: "hat", category: "accessory" },
+  "headband, head covering, hair accessory": { name: "headband", category: "accessory" },
+  tie: { name: "tie", category: "accessory" },
+  glove: { name: "gloves", category: "accessory" },
+  watch: { name: "watch", category: "accessory" },
+  belt: { name: "belt", category: "accessory" },
+  "leg warmer": { name: "leg warmers", category: "accessory" },
+  "tights, stockings": { name: "tights", category: "accessory" },
+  sock: { name: "socks", category: "accessory" },
+  shoe: { name: "shoes", category: "shoes" },
+  "bag, wallet": { name: "bag", category: "bag" },
+  scarf: { name: "scarf", category: "accessory" },
+  umbrella: { name: "umbrella", category: "accessory" },
+};
+
 /** Labels from the "worn" clothes segmentation model → our category + name. */
 export const SEGMENT_LABELS: Record<string, { category: CategoryId; name: string }> = {
   Hat: { category: "accessory", name: "hat" },
@@ -64,7 +95,7 @@ export const SEGMENT_LABELS: Record<string, { category: CategoryId; name: string
 
 /** In-browser AI models (downloaded once, then cached by the browser). */
 export const MODELS = {
-  detector: "Xenova/owlvit-base-patch32",
+  detector: "onnx-community/yolos-fashionpedia-ONNX",
   background: "onnx-community/ISNet-ONNX",
   clothes: "Xenova/segformer_b2_clothes",
   classifier: "Xenova/clip-vit-base-patch32",

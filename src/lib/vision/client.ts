@@ -5,10 +5,20 @@ export type AlphaResult = { width: number; height: number; alpha: Uint8Array };
 export type SegMask = { label: string | null; width: number; height: number; mask: Uint8Array };
 export type ModelProgress = { model: string; progress: number; ready?: boolean };
 
+class HelperCrash extends Error {}
+
 let worker: Worker | null = null;
 let seq = 0;
 const pending = new Map<number, { resolve: (v: any) => void; reject: (e: Error) => void }>();
 const listeners = new Set<(p: ModelProgress) => void>();
+
+/** Throw the helper away (and with it any stuck AI runtime state). The next request starts a fresh one. */
+function restart() {
+  worker?.terminate();
+  worker = null;
+  pending.forEach((p) => p.reject(new HelperCrash("The AI helper was restarted.")));
+  pending.clear();
+}
 
 function getWorker() {
   if (!worker) {
@@ -24,7 +34,7 @@ function getWorker() {
       pending.delete(msg.id);
       msg.ok ? p.resolve(msg.result) : p.reject(new Error(msg.error));
     };
-    worker.onerror = (e) => {
+    worker.onerror = () => {
       const err = new HelperCrash("The AI helper ran out of memory. Reload the page and try again.");
       pending.forEach((p) => p.reject(err));
       pending.clear();
@@ -35,8 +45,6 @@ function getWorker() {
   return worker;
 }
 
-class HelperCrash extends Error {}
-
 function send<T>(type: string, payload: any): Promise<T> {
   const id = ++seq;
   return new Promise<T>((resolve, reject) => {
@@ -45,15 +53,31 @@ function send<T>(type: string, payload: any): Promise<T> {
   });
 }
 
-/** Run a request; if the helper crashed (usually out of memory), start a fresh one and try once more. */
-async function call<T>(type: string, payload: any, retry = true): Promise<T> {
-  try {
-    return await send<T>(type, payload);
-  } catch (err) {
-    if (!(err instanceof HelperCrash) || !retry) throw err;
-    await new Promise((r) => setTimeout(r, 1200)); // let the browser free the crashed helper's memory
-    return send<T>(type, payload);
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const badKey = (type: string, v: string) => `hangtag.bad.v2.${type}.${v}`;
+const isBad = (type: string, v: string) => { try { return localStorage.getItem(badKey(type, v)) === "1"; } catch { return false; } };
+const markBad = (type: string, v: string) => { try { localStorage.setItem(badKey(type, v), "1"); } catch {} };
+
+/**
+ * Run a request, trying weight variants in order. After any failure the helper is
+ * restarted; variants that fail with a model error are remembered as unusable on this device.
+ */
+async function run<T>(type: string, payload: any, variants: string[]): Promise<T> {
+  const usable = variants.filter((v) => !isBad(type, v));
+  const order = usable.length ? usable : variants.slice(-1);
+  let last: unknown;
+  for (const variant of order) {
+    try {
+      return await send<T>(type, { ...payload, variant });
+    } catch (err) {
+      last = err;
+      console.warn(`${type} (${variant}) failed`, err);
+      restart();
+      if (err instanceof HelperCrash) await sleep(1200); // let the browser free the crashed helper's memory
+      else markBad(type, variant);
+    }
   }
+  throw last;
 }
 
 export const onModelProgress = (fn: (p: ModelProgress) => void) => {
@@ -62,10 +86,8 @@ export const onModelProgress = (fn: (p: ModelProgress) => void) => {
 };
 
 export const vision = {
-  // No retry for the detector: if it crashes, the app switches method instead.
-  detect: (blob: Blob, labels: string[], threshold: number, variant: string) =>
-    call<Detection[]>("detect", { blob, labels, threshold, variant }, false),
-  removeBg: (blob: Blob) => call<AlphaResult>("removeBg", { blob }),
-  segment: (blob: Blob) => call<SegMask[]>("segment", { blob }),
-  classify: (blob: Blob, labels: string[]) => call<{ label: string; score: number }[]>("classify", { blob, labels }),
+  detect: (blob: Blob, threshold: number, variant: string) => run<Detection[]>("detect", { blob, threshold }, [variant]),
+  removeBg: (blob: Blob) => run<AlphaResult>("removeBg", { blob }, ["q8", "fp32"]),
+  segment: (blob: Blob) => run<SegMask[]>("segment", { blob }, ["q8", "fp32"]),
+  classify: (blob: Blob, labels: string[]) => run<{ label: string; score: number }[]>("classify", { blob, labels }, ["q8"]),
 };

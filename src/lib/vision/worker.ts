@@ -1,6 +1,10 @@
 /// <reference lib="webworker" />
 // Runs the AI models off the main thread so the page stays responsive.
 // transformers.js is loaded from a CDN at runtime (keeps the app bundle small).
+//
+// Each request names the weight variant to use ("q8" = compressed, "fp32" = full).
+// If a model fails, the app throws this helper away and starts a fresh one:
+// after an error the AI runtime can stay stuck repeating it.
 
 import type * as TF from "@huggingface/transformers";
 import { MODELS, TRANSFORMERS_CDN } from "../constants";
@@ -22,16 +26,6 @@ function lib() {
   return libPromise;
 }
 
-// Weight variants to try, in order. Some compressed (q8) models use operations
-// a given device's runtime can't execute; then we fall back to full precision.
-// The detector's variant is chosen by the app (see detectorMode in process.ts).
-const LADDER: Record<string, string[]> = {
-  [MODELS.detector]: ["q8"],
-  [MODELS.background]: ["q8", "fp32"],
-  [MODELS.clothes]: ["q8", "fp32"],
-  [MODELS.classifier]: ["q8"],
-};
-
 const pipes = new Map<string, Promise<any>>();
 
 function progress(model: string) {
@@ -44,36 +38,42 @@ function progress(model: string) {
   };
 }
 
-// A variant is "dtype" (runs on the CPU via WebAssembly) or "gpu:dtype" (runs on the graphics chip via WebGPU).
-function getPipe(task: string, model: string, variant: string) {
-  const key = `${task}:${model}:${variant}`;
-  const [device, dtype] = variant.startsWith("gpu:") ? ["webgpu", variant.slice(4)] : ["wasm", variant];
+function cached(key: string, make: () => Promise<any>) {
   if (!pipes.has(key)) {
-    const p = lib().then((tf) =>
-      tf.pipeline(task as any, model, { device, dtype, progress_callback: progress(model) } as any),
-    );
+    const p = make();
     pipes.set(key, p);
     p.catch(() => pipes.delete(key));
   }
   return pipes.get(key)!;
 }
 
-/** Run `fn` with the model, stepping down the weight ladder if a variant fails to load or run. */
-async function withModel<T>(task: string, model: string, fn: (pipe: any) => Promise<T>, ladder?: string[]): Promise<T> {
-  let last: unknown;
-  for (const dtype of ladder ?? LADDER[model] ?? ["q8"]) {
-    const key = `${task}:${model}:${dtype}`;
-    try {
-      return await fn(await getPipe(task, model, dtype));
-    } catch (err) {
-      console.warn(`${model} (${dtype}) failed`, err);
-      last = err;
-      const p = pipes.get(key);
-      pipes.delete(key);
-      p?.then((pp) => pp?.dispose?.()).catch(() => {});
-    }
-  }
-  throw last;
+function getPipe(task: string, model: string, dtype: string) {
+  return cached(`${task}:${model}:${dtype}`, () =>
+    lib().then((tf) => tf.pipeline(task as any, model, { device: "wasm", dtype, progress_callback: progress(model) } as any)),
+  );
+}
+
+/** Clothing detector (YOLOS fine-tuned on Fashionpedia). Its repo has no preprocessor file, so we build one. */
+function getDetector(dtype: string) {
+  return cached(`detector:${dtype}`, async () => {
+    const tf = await lib();
+    const model = await tf.AutoModelForObjectDetection.from_pretrained(MODELS.detector, {
+      device: "wasm", dtype, progress_callback: progress(MODELS.detector),
+    } as any);
+    const image_processor = new (tf as any).YolosImageProcessor({
+      do_resize: true,
+      size: { shortest_edge: 512, longest_edge: 864 },
+      resample: 2,
+      do_rescale: true,
+      rescale_factor: 1 / 255,
+      do_normalize: true,
+      image_mean: [0.485, 0.456, 0.406],
+      image_std: [0.229, 0.224, 0.225],
+      do_pad: false,
+    });
+    const processor = new (tf as any).Processor({}, { image_processor }, null);
+    return new (tf as any).ObjectDetectionPipeline({ task: "object-detection", model, processor });
+  });
 }
 
 async function toImage(blob: Blob) {
@@ -91,34 +91,31 @@ function alphaOf(img: TF.RawImage): Uint8Array {
 }
 
 async function handle(req: Req): Promise<{ result: any; transfer?: Transferable[] }> {
+  const { variant = "q8" } = req.payload;
   switch (req.type) {
     case "detect": {
-      const { blob, labels, threshold, variant } = req.payload as { blob: Blob; labels: string[]; threshold: number; variant: string };
-      const img = await toImage(blob);
-      const out = await withModel("zero-shot-object-detection", MODELS.detector, (det) =>
-        det(img, labels, { threshold, percentage: false }), [variant],
-      );
+      const { blob, threshold } = req.payload as { blob: Blob; threshold: number };
+      const det = await getDetector(variant);
+      const out = await det(await toImage(blob), { threshold, percentage: false });
       return { result: out };
     }
     case "classify": {
       const { blob, labels } = req.payload as { blob: Blob; labels: string[] };
-      const img = await toImage(blob);
-      const out = await withModel("zero-shot-image-classification", MODELS.classifier, (clf) =>
-        clf(img, labels, { hypothesis_template: "a photo of a {}" }),
-      );
+      const clf = await getPipe("zero-shot-image-classification", MODELS.classifier, variant);
+      const out = await clf(await toImage(blob), labels, { hypothesis_template: "a photo of a {}" });
       return { result: out };
     }
     case "removeBg": {
       const { blob } = req.payload as { blob: Blob };
-      const img = await toImage(blob);
-      const out: TF.RawImage = await withModel("background-removal", MODELS.background, (seg) => seg(img));
+      const seg = await getPipe("background-removal", MODELS.background, variant);
+      const out: TF.RawImage = await seg(await toImage(blob));
       const alpha = alphaOf(out);
       return { result: { width: out.width, height: out.height, alpha }, transfer: [alpha.buffer] };
     }
     case "segment": {
       const { blob } = req.payload as { blob: Blob };
-      const img = await toImage(blob);
-      const out: TF.ImageSegmentationOutput = await withModel("image-segmentation", MODELS.clothes, (seg) => seg(img));
+      const seg = await getPipe("image-segmentation", MODELS.clothes, variant);
+      const out: TF.ImageSegmentationOutput = await seg(await toImage(blob));
       const masks = out.map((s) => ({ label: s.label, width: s.mask.width, height: s.mask.height, mask: alphaOf(s.mask) }));
       return { result: masks, transfer: masks.map((m) => m.mask.buffer) };
     }

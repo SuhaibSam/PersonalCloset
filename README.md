@@ -12,7 +12,7 @@ Take photos of your clothes and Hangtag finds each piece, removes the background
 |---|---|
 | Accounts | Email + password sign-up (Supabase Auth). Everyone picks a unique `@username`. |
 | Add clothes from photos | Pick **"laid out or hanging"** (one or many items on a bed, floor or hanger) or **"an outfit someone is wearing"**. |
-| Multiple items per photo | An object detector (OWL-ViT) finds each garment. For worn outfits, a clothes-segmentation model splits top, bottoms, shoes, bag, hat, etc. |
+| Multiple items per photo | A clothing detector (YOLOS trained on Fashionpedia) finds each garment. For worn outfits, a clothes-segmentation model splits top, bottoms, shoes, bag, hat, etc. |
 | Background removal | ISNet cuts each item out cleanly (transparent background). |
 | Straighten & prettify | Each cut-out is rotated square, gently colour-corrected, centred, and shown on a soft studio backdrop. |
 | Auto-tagging | Category from the detector, colour name from the pixels, season hints (e.g. coats → autumn/winter). You review everything before saving. |
@@ -79,7 +79,7 @@ Share your link. Everyone signs up, then finds each other under **Friends** by u
 
 ## Using it
 
-- **Add clothes → Take a photo / Choose photos.** The first time, the browser downloads the AI models (about 750 MB with **Best** detection, or about 300 MB with **Lighter** — choose on the Add page; best on Wi-Fi); after that they're cached on the device and it's much faster. Processing happens on your phone/computer — photos are only uploaded when you press **Add to closet**.
+- **Add clothes → Take a photo / Choose photos.** The first time, the browser downloads the AI models (about 300 MB with **Best** detection, or about 200 MB with **Lighter** — choose on the Add page; best on Wi-Fi); after that they're cached on the device and it's much faster. Processing happens on your phone/computer — photos are only uploaded when you press **Add to closet**.
 - **Best photos:** plain surface that contrasts with the clothes, a little space between pieces, shot from straight above, good light. For worn outfits, a full-body mirror photo works well.
 - **Wrong detection?** Untick it on the review screen, rename it, or change its category. If a photo fails, you can add it as it is.
 
@@ -100,7 +100,7 @@ npm run dev                  # open http://localhost:3000
 - **Next.js 16** (App Router, React 19, TypeScript) + **Tailwind CSS 4**
 - **Supabase**: Postgres with row-level security (privacy rules are enforced by the database, not just the UI), Auth, private Storage with signed URLs
 - **transformers.js 4** in a Web Worker, loaded from the jsDelivr CDN at runtime:
-  - `Xenova/owlvit-base-patch32` — zero-shot clothing detection
+  - `onnx-community/yolos-fashionpedia-ONNX` — clothing detector trained on the Fashionpedia dataset
   - `onnx-community/ISNet-ONNX` — background removal
   - `Xenova/segformer_b2_clothes` — splitting worn outfits into pieces
   - `Xenova/clip-vit-base-patch32` — names each piece when the detector can't run on a device (the app then splits the photo by separate shapes, so leave a little space between items)
@@ -125,4 +125,4 @@ supabase/schema.sql    database, privacy rules, storage
 
 ### Notes on licences
 
-The app code is yours. The AI model weights are downloaded by each user's browser from Hugging Face under their own licences (OWL-ViT and SegFormer: Apache/MIT-style; ISNet: AGPL-3.0, which is fine for a personal/friends app whose source is on GitHub). If you ever turn this into a commercial product, review those licences or swap models in `src/lib/constants.ts`.
+The app code is yours. The AI model weights are downloaded by each user's browser from Hugging Face under their own licences (YOLOS, CLIP and SegFormer: Apache/MIT-style; ISNet: AGPL-3.0, which is fine for a personal/friends app whose source is on GitHub). If you ever turn this into a commercial product, review those licences or swap models in `src/lib/constants.ts`.
