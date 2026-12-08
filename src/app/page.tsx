@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
+import { LoadingScreen } from "@/components/LoadingScreen";
 import { SetupNotice } from "@/components/SetupNotice";
 import { Wordmark } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
@@ -24,6 +25,8 @@ export default function Home() {
   }, [ready, session, router]);
 
   if (!isConfigured) return <SetupNotice />;
+  // Logged-in people (and the installed app) see the hanger while we head to the closet.
+  if (!ready || session) return <LoadingScreen />;
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-6xl flex-col px-5">

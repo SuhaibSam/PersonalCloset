@@ -8,8 +8,9 @@ import { useAuth } from "@/lib/auth";
 import { isConfigured } from "@/lib/supabase";
 import { bodyOf } from "@/lib/types";
 import { ChooseUsername } from "./ChooseUsername";
+import { LoadingScreen, useIntroDone } from "./LoadingScreen";
 import { SetupNotice } from "./SetupNotice";
-import { Spinner, Wordmark } from "./ui";
+import { Wordmark } from "./ui";
 
 const NAV = [
   { href: "/closet", label: "Closet", icon: "M4 6h16M7 6v12M17 6v12M5 18h14" },
@@ -31,6 +32,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const { ready, session, badges, profile } = useAuth();
   const router = useRouter();
   const path = usePathname();
+  const introDone = useIntroDone(); // let the opening animation finish on launch
 
   useEffect(() => { if (session) aiStatus(); }, [session]);
   useEffect(() => { setDefaultBody(bodyOf(profile?.avatar)); }, [profile]);
@@ -40,8 +42,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }, [ready, session, router, path]);
 
   if (!isConfigured) return <SetupNotice />;
-  if (!ready || !session) {
-    return <div className="grid min-h-dvh place-items-center"><Spinner label="Opening your closet…" /></div>;
+  if (!ready || !session || !introDone) {
+    return <LoadingScreen />;
   }
 
   if (profile && profile.username_confirmed === false) return <ChooseUsername />;
