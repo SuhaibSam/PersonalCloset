@@ -103,6 +103,7 @@ npm run dev                  # open http://localhost:3000
   - `Xenova/owlvit-base-patch32` — zero-shot clothing detection
   - `onnx-community/ISNet-ONNX` — background removal
   - `Xenova/segformer_b2_clothes` — splitting worn outfits into pieces
+  - `Xenova/clip-vit-base-patch32` — names each piece when the detector can't run on a device (the app then splits the photo by separate shapes, so leave a little space between items)
 - Straightening (minimum-area rotation of the garment outline), colour naming (k-means + Lab colour distance) and tidy-up are plain TypeScript in `src/lib/vision/`.
 - **Studio look**: `src/app/api/studio/route.ts` calls `black-forest-labs/FLUX.1-Kontext-dev` through Hugging Face Inference Providers. Change the model with `HF_STUDIO_MODEL`.
 

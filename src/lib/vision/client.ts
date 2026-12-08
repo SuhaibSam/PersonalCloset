@@ -49,8 +49,8 @@ export const onModelProgress = (fn: (p: ModelProgress) => void) => {
 };
 
 export const vision = {
-  warmup: (models: ("detector" | "background" | "clothes")[]) => call<boolean>("warmup", { models }),
   detect: (blob: Blob, labels: string[], threshold = 0.1) => call<Detection[]>("detect", { blob, labels, threshold }),
   removeBg: (blob: Blob) => call<AlphaResult>("removeBg", { blob }),
   segment: (blob: Blob) => call<SegMask[]>("segment", { blob }),
+  classify: (blob: Blob, labels: string[]) => call<{ label: string; score: number }[]>("classify", { blob, labels }),
 };

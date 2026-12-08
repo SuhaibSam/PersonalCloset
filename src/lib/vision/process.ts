@@ -171,6 +171,31 @@ async function toCandidate(cut: Canvas, label: string, category: CategoryId, pho
 
 // ───────────────────────── pipelines ─────────────────────────
 
+const BROKEN_KEY = "hangtag.detector-unavailable.v1";
+function detectorBroken() {
+  try { return localStorage.getItem(BROKEN_KEY) === "1"; } catch { return false; }
+}
+function markDetectorBroken() {
+  try { localStorage.setItem(BROKEN_KEY, "1"); } catch {}
+}
+
+/** Name a cut-out garment (zero-shot CLIP). Returns "" if unsure or unavailable. */
+async function nameCut(cut: Canvas): Promise<string> {
+  try {
+    const side = 336;
+    const [c, ctx] = makeCanvas(side, side);
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, side, side);
+    const s = Math.min((side * 0.9) / cut.width, (side * 0.9) / cut.height);
+    ctx.drawImage(cut, (side - cut.width * s) / 2, (side - cut.height * s) / 2, cut.width * s, cut.height * s);
+    const res = await vision.classify(await toBlob(c, "image/jpeg", 0.9), Object.keys(DETECTION_LABELS));
+    return res[0] && res[0].score >= 0.12 ? res[0].label : "";
+  } catch (err) {
+    console.warn("Naming failed", err);
+    return "";
+  }
+}
+
 type Step = (msg: string) => void;
 
 async function removeBgFull(src: Canvas): Promise<Uint8Array> {
@@ -182,13 +207,19 @@ async function removeBgFull(src: Canvas): Promise<Uint8Array> {
 /** One or more items laid out flat / on a hanger / on a bed. */
 async function laidOut(src: Canvas, photoIndex: number, step: Step): Promise<Candidate[]> {
   const W = src.width, H = src.height;
-  step("Looking for clothes in the photo…");
-  const queries = Object.keys(DETECTION_LABELS).map((l) => PREFIX + l);
-  const raw = await vision.detect(await toBlob(src, "image/jpeg", 0.92), queries, 0.08);
-  const dets = filterDetections(
-    raw.map((d) => ({ ...d, label: d.label.replace(PREFIX, "") })),
-    W, H,
-  );
+  let dets: { label: string; score: number; box: Box }[] = [];
+  if (!detectorBroken()) {
+    step("Looking for clothes in the photo…");
+    try {
+      const queries = Object.keys(DETECTION_LABELS).map((l) => PREFIX + l);
+      const raw = await vision.detect(await toBlob(src, "image/jpeg", 0.92), queries, 0.08);
+      dets = filterDetections(raw.map((d) => ({ ...d, label: d.label.replace(PREFIX, "") })), W, H);
+    } catch (err) {
+      // This device can't run the detector: remember that and use shapes + naming instead.
+      console.warn("Detector unavailable, using shape splitting", err);
+      markDetectorBroken();
+    }
+  }
 
   if (!dets.length) return splitByShape(src, photoIndex, step);
 
@@ -244,11 +275,14 @@ async function splitByShape(src: Canvas, photoIndex: number, step: Step): Promis
   const full: Box = { xmin: 0, ymin: 0, xmax: W, ymax: H };
   if (!big.length) return [await toCandidate(src, "", "other", photoIndex, { straighten: false })];
   const out: Candidate[] = [];
-  for (const c of big) {
+  for (let i = 0; i < big.length; i++) {
     const a = alpha.slice();
-    keepComponents(a, W, H, labels, new Set([c.id]));
+    keepComponents(a, W, H, labels, new Set([big[i].id]));
     const cut = cutWithMask(src, full, a);
-    if (cut) out.push(await toCandidate(cut, "", "other", photoIndex));
+    if (!cut) continue;
+    step(big.length > 1 ? `Naming item ${i + 1} of ${big.length}…` : "Working out what it is…");
+    const label = await nameCut(cut);
+    out.push(await toCandidate(cut, label, DETECTION_LABELS[label] ?? "other", photoIndex));
   }
   return out;
 }

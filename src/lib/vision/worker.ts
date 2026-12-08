@@ -6,7 +6,7 @@ import type * as TF from "@huggingface/transformers";
 import { MODELS, TRANSFORMERS_CDN } from "../constants";
 
 type Lib = typeof TF;
-type Req = { id: number; type: "detect" | "removeBg" | "segment" | "warmup"; payload: any };
+type Req = { id: number; type: "detect" | "removeBg" | "segment" | "classify"; payload: any };
 
 const importUrl = new Function("u", "return import(u)") as (u: string) => Promise<Lib>;
 
@@ -17,46 +17,61 @@ function lib() {
       tf.env.allowLocalModels = false;
       return tf;
     });
+    libPromise.catch(() => { libPromise = null; });
   }
   return libPromise;
 }
+
+// Weight variants to try, in order. Some compressed (q8) models use operations
+// a given device's runtime can't execute; then we fall back to full precision,
+// except for the detector, whose full-size weights (~600 MB) are too big to fetch.
+const LADDER: Record<string, string[]> = {
+  [MODELS.detector]: ["q8"],
+  [MODELS.background]: ["q8", "fp32"],
+  [MODELS.clothes]: ["q8", "fp32"],
+  [MODELS.classifier]: ["q8"],
+};
 
 const pipes = new Map<string, Promise<any>>();
 
 function progress(model: string) {
   return (info: any) => {
     if (info?.status === "progress_total") {
-      (self as any).postMessage({ type: "progress", model, progress: info.progress, loaded: info.loaded, total: info.total });
+      (self as any).postMessage({ type: "progress", model, progress: info.progress });
     } else if (info?.status === "ready") {
       (self as any).postMessage({ type: "progress", model, progress: 100, ready: true });
     }
   };
 }
 
-async function getPipe(task: string, model: string) {
-  const key = `${task}:${model}`;
+function getPipe(task: string, model: string, dtype: string) {
+  const key = `${task}:${model}:${dtype}`;
   if (!pipes.has(key)) {
-    const p = (async () => {
-      const tf = await lib();
-      try {
-        return await tf.pipeline(task as any, model, {
-          device: "wasm",
-          dtype: "q8",
-          progress_callback: progress(model),
-        } as any);
-      } catch (err) {
-        console.warn(`q8 weights failed for ${model}, falling back to fp32`, err);
-        return await tf.pipeline(task as any, model, {
-          device: "wasm",
-          dtype: "fp32",
-          progress_callback: progress(model),
-        } as any);
-      }
-    })();
+    const p = lib().then((tf) =>
+      tf.pipeline(task as any, model, { device: "wasm", dtype, progress_callback: progress(model) } as any),
+    );
     pipes.set(key, p);
     p.catch(() => pipes.delete(key));
   }
   return pipes.get(key)!;
+}
+
+/** Run `fn` with the model, stepping down the weight ladder if a variant fails to load or run. */
+async function withModel<T>(task: string, model: string, fn: (pipe: any) => Promise<T>): Promise<T> {
+  let last: unknown;
+  for (const dtype of LADDER[model] ?? ["q8"]) {
+    const key = `${task}:${model}:${dtype}`;
+    try {
+      return await fn(await getPipe(task, model, dtype));
+    } catch (err) {
+      console.warn(`${model} (${dtype}) failed`, err);
+      last = err;
+      const p = pipes.get(key);
+      pipes.delete(key);
+      p?.then((pp) => pp?.dispose?.()).catch(() => {});
+    }
+  }
+  throw last;
 }
 
 async function toImage(blob: Blob) {
@@ -73,43 +88,36 @@ function alphaOf(img: TF.RawImage): Uint8Array {
   return out;
 }
 
-async function handle(req: Req) {
+async function handle(req: Req): Promise<{ result: any; transfer?: Transferable[] }> {
   switch (req.type) {
-    case "warmup": {
-      const which: string[] = req.payload?.models ?? [];
-      for (const m of which) {
-        if (m === "detector") await getPipe("zero-shot-object-detection", MODELS.detector);
-        if (m === "background") await getPipe("background-removal", MODELS.background);
-        if (m === "clothes") await getPipe("image-segmentation", MODELS.clothes);
-      }
-      return { result: true };
-    }
     case "detect": {
       const { blob, labels, threshold } = req.payload as { blob: Blob; labels: string[]; threshold: number };
-      const det = await getPipe("zero-shot-object-detection", MODELS.detector);
       const img = await toImage(blob);
-      const out = await det(img, labels, { threshold, percentage: false });
+      const out = await withModel("zero-shot-object-detection", MODELS.detector, (det) =>
+        det(img, labels, { threshold, percentage: false }),
+      );
+      return { result: out };
+    }
+    case "classify": {
+      const { blob, labels } = req.payload as { blob: Blob; labels: string[] };
+      const img = await toImage(blob);
+      const out = await withModel("zero-shot-image-classification", MODELS.classifier, (clf) =>
+        clf(img, labels, { hypothesis_template: "a photo of a {}" }),
+      );
       return { result: out };
     }
     case "removeBg": {
       const { blob } = req.payload as { blob: Blob };
-      const seg = await getPipe("background-removal", MODELS.background);
       const img = await toImage(blob);
-      const out: TF.RawImage = await seg(img);
+      const out: TF.RawImage = await withModel("background-removal", MODELS.background, (seg) => seg(img));
       const alpha = alphaOf(out);
       return { result: { width: out.width, height: out.height, alpha }, transfer: [alpha.buffer] };
     }
     case "segment": {
       const { blob } = req.payload as { blob: Blob };
-      const seg = await getPipe("image-segmentation", MODELS.clothes);
       const img = await toImage(blob);
-      const out: TF.ImageSegmentationOutput = await seg(img);
-      const masks = out.map((s) => ({
-        label: s.label,
-        width: s.mask.width,
-        height: s.mask.height,
-        mask: alphaOf(s.mask),
-      }));
+      const out: TF.ImageSegmentationOutput = await withModel("image-segmentation", MODELS.clothes, (seg) => seg(img));
+      const masks = out.map((s) => ({ label: s.label, width: s.mask.width, height: s.mask.height, mask: alphaOf(s.mask) }));
       return { result: masks, transfer: masks.map((m) => m.mask.buffer) };
     }
   }
@@ -119,7 +127,7 @@ self.onmessage = async (e: MessageEvent<Req>) => {
   const req = e.data;
   try {
     const res = await handle(req);
-    (self as any).postMessage({ id: req.id, ok: true, result: res?.result }, res && "transfer" in res ? res.transfer : []);
+    (self as any).postMessage({ id: req.id, ok: true, result: res.result }, res.transfer ?? []);
   } catch (err: any) {
     (self as any).postMessage({ id: req.id, ok: false, error: err?.message ?? String(err) });
   }

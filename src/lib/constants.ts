@@ -67,6 +67,7 @@ export const MODELS = {
   detector: "Xenova/owlvit-base-patch32",
   background: "onnx-community/ISNet-ONNX",
   clothes: "Xenova/segformer_b2_clothes",
+  classifier: "Xenova/clip-vit-base-patch32",
 };
 
 export const TRANSFORMERS_CDN =
