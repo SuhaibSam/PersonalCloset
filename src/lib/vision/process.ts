@@ -3,7 +3,7 @@
 import { DETECTION_LABELS, FASHION_LABELS, SEGMENT_LABELS, type CategoryId } from "../constants";
 import { vision } from "./client";
 import {
-  autoLevels, blurMask, components, dominantColor, filterDetections, keepComponents,
+  autoLevels, blurMask, boxArea, components, dominantColor, filterDetections, keepComponents,
   resizeMask, straightenAngle, type Box,
 } from "./geometry";
 
@@ -287,71 +287,143 @@ async function laidOut(src: Canvas, photoIndex: number, step: Step): Promise<Can
     }
   }
 
-  if (!dets.length) return splitByShape(src, photoIndex, step);
 
-  const out: Candidate[] = [];
-  for (let i = 0; i < dets.length; i++) {
-    const d = dets[i];
-    step(`Cleaning up item ${i + 1} of ${dets.length}…`);
-    const bw = d.box.xmax - d.box.xmin, bh = d.box.ymax - d.box.ymin;
-    const pad = Math.round(Math.max(bw, bh) * 0.08);
-    const region: Box = {
-      xmin: Math.max(0, Math.floor(d.box.xmin - pad)),
-      ymin: Math.max(0, Math.floor(d.box.ymin - pad)),
-      xmax: Math.min(W, Math.ceil(d.box.xmax + pad)),
-      ymax: Math.min(H, Math.ceil(d.box.ymax + pad)),
-    };
-    const rw = region.xmax - region.xmin, rh = region.ymax - region.ymin;
-    const rc = crop(src, region);
-    const r = await vision.removeBg(await toBlob(rc, "image/jpeg", 0.92));
-    const alpha = resizeMask(r.alpha, r.width, r.height, rw, rh);
-
-    // Keep the shape(s) that belong to this detection box.
-    const { labels, comps } = components(alpha, rw, rh);
-    const inner = { xmin: d.box.xmin - region.xmin, ymin: d.box.ymin - region.ymin, xmax: d.box.xmax - region.xmin, ymax: d.box.ymax - region.ymin };
-    const inside = new Map<number, number>();
-    for (let y = Math.max(0, Math.floor(inner.ymin)); y < Math.min(rh, Math.ceil(inner.ymax)); y++)
-      for (let x = Math.max(0, Math.floor(inner.xmin)); x < Math.min(rw, Math.ceil(inner.xmax)); x++) {
-        const l = labels[y * rw + x];
-        if (l) inside.set(l, (inside.get(l) ?? 0) + 1);
-      }
-    let main = 0, mainIn = 0;
-    inside.forEach((n, l) => { if (n > mainIn) { mainIn = n; main = l; } });
-    if (!main || mainIn < rw * rh * 0.03) continue;
-    const mainArea = comps.find((c) => c.id === main)!.area;
-    const keep = new Set<number>([main]);
-    for (const c of comps) {
-      const n = inside.get(c.id) ?? 0;
-      if (c.id !== main && c.area > mainArea * 0.15 && n / c.area > 0.6) keep.add(c.id); // e.g. the 2nd shoe
-    }
-    keepComponents(alpha, rw, rh, labels, keep);
-    const cut = cutWithMask(src, region, alpha);
-    const category = Object.values(FASHION_LABELS).find((f) => f.name === d.label)?.category ?? "other";
-    if (cut) out.push(await toCandidate(cut, d.label, category, photoIndex));
-  }
-  return out.length ? out : splitByShape(src, photoIndex, step);
-}
-
-/** Fallback: remove the background, then treat each separate shape as an item. */
-async function splitByShape(src: Canvas, photoIndex: number, step: Step): Promise<Candidate[]> {
-  const W = src.width, H = src.height;
+  // The detector's boxes only tell us WHERE each item is. The outline comes from
+  // background removal on the whole photo, so parts outside a box (sleeves, straps)
+  // are never cut off.
   step("Removing the background…");
   const alpha = await removeBgFull(src);
   const { labels, comps } = components(alpha, W, H);
-  const big = comps.filter((c) => c.area >= W * H * 0.015).sort((a, b) => b.area - a.area).slice(0, 8);
-  const full: Box = { xmin: 0, ymin: 0, xmax: W, ymax: H };
-  if (!big.length) return [await toCandidate(src, "", "other", photoIndex, { straighten: false })];
+  const minArea = W * H * 0.004;
+  const big = comps.filter((c) => c.area >= minArea);
+  const byId = new Map(big.map((c) => [c.id, c]));
+
+  // How much of each shape falls inside each detection box.
+  const overlap = dets.map((d) => {
+    const m = new Map<number, number>();
+    for (let y = Math.max(0, Math.floor(d.box.ymin)); y < Math.min(H, Math.ceil(d.box.ymax)); y++)
+      for (let x = Math.max(0, Math.floor(d.box.xmin)); x < Math.min(W, Math.ceil(d.box.xmax)); x++) {
+        const l = labels[y * W + x];
+        if (l && byId.has(l)) m.set(l, (m.get(l) ?? 0) + 1);
+      }
+    return m;
+  });
+
+  // A detection claims a shape if a good part of the shape lies in its box, or it's the box's main shape.
+  const claims = new Map<number, number[]>(); // shape id → detection indexes
+  dets.forEach((_, k) => {
+    let main = 0, mainN = 0;
+    overlap[k].forEach((n, id) => {
+      if (n > mainN) { mainN = n; main = id; }
+      if (n >= byId.get(id)!.area * 0.25) claims.set(id, [...(claims.get(id) ?? []), k]);
+    });
+    if (main && !(claims.get(main) ?? []).includes(k)) claims.set(main, [...(claims.get(main) ?? []), k]);
+  });
+
+  // Assign every pixel of a claimed shape to one detection. A shape shared by
+  // several detections (touching items) is split by box, then by nearest box.
+  const owner = new Int8Array(W * H).fill(-1);
+  const dist = (b: Box, x: number, y: number) =>
+    Math.hypot(Math.max(b.xmin - x, 0, x - b.xmax), Math.max(b.ymin - y, 0, y - b.ymax));
+  for (const [id, ks] of claims) {
+    const c = byId.get(id)!;
+    for (let y = c.box.ymin; y < c.box.ymax; y++)
+      for (let x = c.box.xmin; x < c.box.xmax; x++) {
+        const i = y * W + x;
+        if (labels[i] !== id) continue;
+        if (ks.length === 1) { owner[i] = ks[0]; continue; }
+        let best = ks[0], bestD = Infinity, bestA = Infinity;
+        for (const k of ks) {
+          const b = dets[k].box, d = dist(b, x, y), a = boxArea(b);
+          if (d < bestD || (d === bestD && a < bestA)) { best = k; bestD = d; bestA = a; }
+        }
+        owner[i] = best;
+      }
+  }
+
+  const items: { mask: Uint8Array; label: string; category: CategoryId }[] = [];
+  dets.forEach((d, k) => {
+    const bin = new Uint8Array(W * H);
+    let n = 0;
+    for (let i = 0; i < bin.length; i++) if (owner[i] === k) { bin[i] = 255; n++; }
+    if (n < minArea) return;
+    const category = Object.values(FASHION_LABELS).find((f) => f.name === d.label)?.category ?? "other";
+    items.push({ mask: bin, label: d.label, category });
+  });
+  // Big shapes no detection claimed (a missed item): add them too and name them.
+  for (const c of big) {
+    if (claims.has(c.id) || c.area < W * H * 0.02) continue;
+    const bin = new Uint8Array(W * H);
+    for (let i = 0; i < bin.length; i++) if (labels[i] === c.id) bin[i] = 255;
+    items.push({ mask: bin, label: "", category: "other" });
+  }
+
+  if (!items.length) return [await toCandidate(src, "", "other", photoIndex, { straighten: false })];
+
+  // Which item owns each pixel (0 = none), so one item's edge can't pick up a neighbour.
+  const itemOf = new Uint8Array(W * H);
+  items.forEach((it, n) => { for (let i = 0; i < it.mask.length; i++) if (it.mask[i]) itemOf[i] = n + 1; });
+
   const out: Candidate[] = [];
-  for (let i = 0; i < big.length; i++) {
-    const a = alpha.slice();
-    keepComponents(a, W, H, labels, new Set([big[i].id]));
-    const cut = cutWithMask(src, full, a);
+  for (let i = 0; i < items.length; i++) {
+    const it = items[i];
+    step(items.length > 1 ? `Cleaning up item ${i + 1} of ${items.length}…` : "Cleaning up the edges…");
+    const cut = await refineCut(src, alpha, it.mask, itemOf, i + 1);
     if (!cut) continue;
-    step(big.length > 1 ? `Naming item ${i + 1} of ${big.length}…` : "Working out what it is…");
-    const label = await nameCut(cut);
-    out.push(await toCandidate(cut, label, DETECTION_LABELS[label] ?? "other", photoIndex));
+    let { label, category } = it;
+    if (!label) {
+      label = await nameCut(cut);
+      category = DETECTION_LABELS[label] ?? "other";
+    }
+    out.push(await toCandidate(cut, label, category, photoIndex));
   }
   return out;
+}
+
+/**
+ * Sharpen one item's outline: run background removal again on a close crop around
+ * the WHOLE item (higher detail than the full photo), and keep only pixels near the
+ * item's own shape so neighbouring pieces don't leak in.
+ */
+async function refineCut(src: Canvas, fullAlpha: Uint8Array, owned: Uint8Array, itemOf: Uint8Array, me: number): Promise<Canvas | null> {
+  const W = src.width, H = src.height;
+  const bb = alphaBox(owned, W, H, 0);
+  if (!bb) return null;
+  const pad = Math.round(Math.max(bb.xmax - bb.xmin, bb.ymax - bb.ymin) * 0.06) + 4;
+  const region: Box = {
+    xmin: Math.max(0, bb.xmin - pad), ymin: Math.max(0, bb.ymin - pad),
+    xmax: Math.min(W, bb.xmax + pad), ymax: Math.min(H, bb.ymax + pad),
+  };
+  const rw = region.xmax - region.xmin, rh = region.ymax - region.ymin;
+
+  // The item's own area, slightly grown, in crop coordinates.
+  const ownCrop = new Uint8Array(rw * rh);
+  for (let y = 0; y < rh; y++)
+    for (let x = 0; x < rw; x++) ownCrop[y * rw + x] = owned[(y + region.ymin) * W + (x + region.xmin)];
+  const near = blurMask(ownCrop, rw, rh, Math.max(3, Math.round(Math.max(rw, rh) * 0.012)));
+
+  let alpha: Uint8Array;
+  const wholePhoto = rw * rh > W * H * 0.8;
+  if (wholePhoto) {
+    alpha = new Uint8Array(rw * rh);
+    for (let y = 0; y < rh; y++)
+      for (let x = 0; x < rw; x++) alpha[y * rw + x] = fullAlpha[(y + region.ymin) * W + (x + region.xmin)];
+  } else {
+    try {
+      const r = await vision.removeBg(await toBlob(crop(src, region), "image/jpeg", 0.92));
+      alpha = resizeMask(r.alpha, r.width, r.height, rw, rh);
+    } catch {
+      alpha = new Uint8Array(rw * rh);
+      for (let y = 0; y < rh; y++)
+        for (let x = 0; x < rw; x++) alpha[y * rw + x] = fullAlpha[(y + region.ymin) * W + (x + region.xmin)];
+    }
+  }
+  for (let y = 0; y < rh; y++)
+    for (let x = 0; x < rw; x++) {
+      const i = y * rw + x, o = itemOf[(y + region.ymin) * W + (x + region.xmin)];
+      if (!near[i] || (o && o !== me)) alpha[i] = 0;
+    }
+  return cutWithMask(src, region, alpha);
 }
 
 /** Clothes being worn by a person: segment each garment. */
