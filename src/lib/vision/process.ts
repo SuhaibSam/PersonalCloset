@@ -28,6 +28,9 @@ export type Candidate = {
   note?: string;
   /** Studio photo still being made. */
   pending?: boolean;
+  /** Optional photo of the back. */
+  back?: BackSide;
+  backdrop?: string;
   brand?: string;
   brandEvidence?: string;
   size?: string;
@@ -655,7 +658,7 @@ function placeholderFor(item: AiItem, key: string, photoIndex: number): Candidat
     cutout: EMPTY, url: "", include: item.fully_visible !== false, photoIndex, pending: true,
     brand: item.brand ?? undefined, brandEvidence: item.brand_evidence ?? undefined, size: item.size ?? undefined,
     material: item.material ?? undefined, pattern: item.pattern ?? undefined, formality: item.formality ?? undefined,
-    tags: (item.tags ?? []).slice(0, 6), aiDescription: item.description,
+    tags: (item.tags ?? []).slice(0, 6), aiDescription: item.description, backdrop: item.backdrop,
   };
 }
 
@@ -664,4 +667,33 @@ async function hexOf(cutout: Blob) {
   const [c, ctx] = makeCanvas(Math.min(200, bmp.width), Math.min(200, bmp.height));
   ctx.drawImage(bmp, 0, 0, c.width, c.height);
   return dominantColor(ctx.getImageData(0, 0, c.width, c.height).data).hex;
+}
+
+// ───────────────────────── back side ─────────────────────────
+
+export type BackSide = { cutout: Blob; url: string; original: Blob };
+
+/**
+ * Make the cut-out of an item's back from a photo of the back. With AI: redrawn like the
+ * front (same style and backdrop). Without: cut out on the device.
+ */
+export async function makeBackCutout(
+  file: Blob,
+  item: { description: string; color: string; category: string; backdrop?: string },
+  token?: string,
+): Promise<BackSide> {
+  const src = await loadPhoto(file);
+  const original = await toBlob(src, "image/jpeg", 0.88);
+  let cutout: Blob;
+  if (token) {
+    const img = await aiRedraw(original, { ...item, box_2d: null, side: "back" }, token);
+    cutout = await cutoutFromStudio(img);
+  } else {
+    const found = await processPhoto(file, "laid", 0, () => {});
+    if (!found.length) throw new Error("Couldn't find the item in that photo.");
+    // results come most-confident / largest first
+    cutout = found[0].cutout;
+    found.forEach((c) => URL.revokeObjectURL(c.url));
+  }
+  return { cutout, url: URL.createObjectURL(cutout), original };
 }

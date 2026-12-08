@@ -8,13 +8,13 @@ const CATEGORIES = ["top", "bottom", "dress", "outerwear", "shoes", "bag", "jewe
 const FORMALITY = ["casual", "smart casual", "formal", "sport", "lounge"];
 
 const PROMPT = `You are cataloguing clothes for a personal wardrobe app. Be precise and never guess.
-List every distinct item in this photo that someone would add to their wardrobe: clothes, shoes, bags, wallets and cardholders, watches, jewellery (rings, bracelets, bangles, necklaces, chains, earrings, cufflinks), belts, hats and caps, sunglasses, scarves, ties and other accessories. Small items count too, even a single ring.
+List every distinct item in this photo that someone would add to their wardrobe: clothes, shoes, bags, wallets and cardholders, watches, jewellery (rings, bracelets, bangles, necklaces, chains, earrings, cufflinks), belts, hats and caps, sunglasses, scarves, hijabs and headscarves (folded, laid out or being worn), shawls and pashminas, abayas, ties and other accessories. Small items count too, even a single ring.
 Ignore hangers, furniture, walls, floors, people's bodies, phones, keys, packaging and boxes.
 A pair of shoes, socks, gloves or earrings is ONE item. Several identical bangles worn or laid together as a set can be ONE item; different pieces are separate items. Never list parts of a garment (sleeves, pockets, collars) as separate items.
 
 For each item give:
-- name: short and specific, e.g. "Navy crew-neck sweatshirt", "Black slim jeans", "White leather sneakers". Do not put the brand in the name.
-- category: one of ${CATEGORIES.join(", ")} (bag = bags, wallets and cardholders; jewelry = jewellery and watches)
+- name: short and specific, e.g. "Navy crew-neck sweatshirt", "Black slim jeans", "White leather sneakers", "Dusty pink chiffon hijab". Use the word the wearer would use (hijab, shayla, abaya, kandura). Do not put the brand in the name.
+- category: one of ${CATEGORIES.join(", ")} (bag = bags, wallets and cardholders; jewelry = jewellery and watches; hijabs, scarves and shawls = accessory; abayas = dress)
 - color: the main colour in one or two plain words
 - brand: ONLY if you can actually read it on a label, tag or printed logo in this photo, or the logo is unmistakable (e.g. the Nike swoosh, adidas three stripes). Otherwise null. Never infer a brand from style alone.
 - brand_evidence: where you saw the brand ("neck label", "printed logo", "tag", ...) or null
@@ -24,7 +24,7 @@ For each item give:
 - formality: one of ${FORMALITY.join(", ")}
 - seasons: any of spring, summer, autumn, winter that suit it
 - tags: 2-5 short useful tags, e.g. "crew neck", "oversized", "long sleeve", "slogan print"
-- description: a precise visual description so an artist could redraw it exactly from this photo: garment type, cut, fabric, every colour and where it is, exact printed text and logos (quote the text), trims, buttons, zips, pockets, hood, cuffs; for watches and jewellery: shape, metal colour, stones, dial colour and markers, strap or chain type, engravings
+- description: a precise visual description so an artist could redraw it exactly from this photo: garment type, cut, fabric, every colour and where it is, exact printed text and logos (quote the text), trims, buttons, zips, pockets, hood, cuffs; for watches and jewellery: shape, metal colour, stones, dial colour and markers, strap or chain type, engravings; for hijabs and scarves: fabric (chiffon, jersey, silk, modal, crinkle…), sheen, pattern, edge finish (hem, fringe, lace, embroidery) and approximate shape (rectangle, square)
 - box_2d: [ymin, xmin, ymax, xmax] of the item, normalised 0-1000
 - fully_visible: false if the item is mostly hidden behind another item or cut off by the photo edge
 - backdrop: the studio background colour that contrasts most strongly with EVERY colour on the item, including soles, collars, cuffs, stitching, prints and logos. One of: white, charcoal, green, blue, magenta. E.g. a white shirt or brown shoes with white soles → not white; a navy suit → white; a black and white sneaker → green or magenta.`;

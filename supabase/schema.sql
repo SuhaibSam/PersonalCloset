@@ -350,3 +350,8 @@ begin
 end;
 $$;
 notify pgrst, 'reload schema';
+
+-- ───────────────────────── Back side of an item ─────────────────────────
+alter table public.items add column if not exists back_path text;          -- cut-out of the back
+alter table public.items add column if not exists back_original_path text; -- original photo of the back
+notify pgrst, 'reload schema';

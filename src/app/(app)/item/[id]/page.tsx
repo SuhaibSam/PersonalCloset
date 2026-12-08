@@ -18,7 +18,9 @@ export default function ItemPage() {
   const [item, setItem] = useState<Item | null | undefined>(undefined);
   const [owner, setOwner] = useState<Profile | null>(null);
   const [draft, setDraft] = useState<Item | null>(null);
-  const [view, setView] = useState<"item" | "original">("item");
+  const [view, setView] = useState<"item" | "original" | "back">("item");
+  const backRef = useRef<HTMLInputElement>(null);
+  const [backBusy, setBackBusy] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState("");
@@ -40,7 +42,7 @@ export default function ItemPage() {
     aiStatus().then((a) => setStudioEnabled(a.enabled));
   }, [id]);
 
-  const urls = useSignedUrls([item ? displayPath(item) : null, item?.original_path, item?.image_path, item?.studio_path]);
+  const urls = useSignedUrls([item ? displayPath(item) : null, item?.original_path, item?.image_path, item?.studio_path, item?.back_path]);
 
   if (item === undefined) return <Spinner label="Loading…" />;
   if (!item || !draft) {
@@ -84,6 +86,41 @@ export default function ItemPage() {
     }
   }
 
+  async function addBack(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file || !session) return;
+    setBackBusy(true); setError("");
+    try {
+      const { makeBackCutout } = await import("@/lib/vision/process");
+      const back = await makeBackCutout(file, {
+        description: item!.ai_description || [item!.name, item!.color, item!.pattern, item!.material].filter(Boolean).join(", "),
+        color: item!.color ?? "", category: item!.category,
+      }, studioEnabled ? session.access_token : undefined);
+      const db = supabase().storage.from(BUCKET);
+      const ext = back.cutout.type === "image/webp" ? "webp" : "png";
+      const stamp = Date.now();
+      const back_path = `${item!.owner_id}/items/${item!.id}-back-${stamp}.${ext}`;
+      const up = await db.upload(back_path, back.cutout, { contentType: back.cutout.type });
+      if (up.error) throw up.error;
+      const back_original_path = `${item!.owner_id}/originals/${item!.id}-back-${stamp}.jpg`;
+      const up2 = await db.upload(back_original_path, back.original, { contentType: "image/jpeg" });
+      const old = [item!.back_path, item!.back_original_path].filter(Boolean) as string[];
+      const patch = { back_path, back_original_path: up2.error ? null : back_original_path };
+      const { error } = await supabase().from("items").update(patch).eq("id", item!.id);
+      if (error) throw error;
+      if (old.length) { await db.remove(old); old.forEach(forgetUrl); }
+      URL.revokeObjectURL(back.url);
+      setItem({ ...item!, ...patch });
+      setDraft({ ...draft!, ...patch });
+      setView("back");
+    } catch (err: any) {
+      setError(`Back not added: ${err?.message ?? err}`);
+    } finally {
+      setBackBusy(false);
+    }
+  }
+
   async function wore() {
     await supabase().rpc("mark_worn", { item_ids: [item!.id] });
     const next = { ...item!, wear_count: item!.wear_count + 1, last_worn: new Date().toISOString().slice(0, 10) };
@@ -93,7 +130,7 @@ export default function ItemPage() {
   async function remove() {
     if (!confirm(`Remove “${item!.name}” from your closet? This can't be undone.`)) return;
     const db = supabase();
-    const paths = [item!.image_path, item!.studio_path].filter(Boolean) as string[];
+    const paths = [item!.image_path, item!.studio_path, item!.back_path, item!.back_original_path].filter(Boolean) as string[];
     await db.storage.from(BUCKET).remove(paths);
     const { error } = await db.from("items").delete().eq("id", item!.id);
     if (error) return setError(error.message);
@@ -142,7 +179,9 @@ export default function ItemPage() {
     setStudio({ busy: false, step: "" });
   }
 
-  const mainUrl = view === "original" && item.original_path ? urls[item.original_path] : studio.preview ?? urls[displayPath(item)];
+  const mainUrl = view === "original" && item.original_path ? urls[item.original_path]
+    : view === "back" && item.back_path ? urls[item.back_path]
+    : studio.preview ?? urls[displayPath(item)];
 
   return (
     <div className="grid gap-8 md:grid-cols-[1.1fr_1fr]">
@@ -155,11 +194,14 @@ export default function ItemPage() {
           {studio.preview && <span className="absolute left-3 top-3 rounded-full bg-ink px-3 py-1 text-xs text-white">Studio preview</span>}
         </div>
         <div className="mt-3 flex flex-wrap gap-2">
+          {(item.original_path || item.back_path) && (
+            <button className="chip" aria-pressed={view === "item"} onClick={() => setView("item")}>Front</button>
+          )}
+          {item.back_path && (
+            <button className="chip" aria-pressed={view === "back"} onClick={() => setView("back")}>Back</button>
+          )}
           {item.original_path && (
-            <>
-              <button className="chip" aria-pressed={view === "item"} onClick={() => setView("item")}>Cut-out</button>
-              <button className="chip" aria-pressed={view === "original"} onClick={() => setView("original")}>Original photo</button>
-            </>
+            <button className="chip" aria-pressed={view === "original"} onClick={() => setView("original")}>Original photo</button>
           )}
           {mine && item.studio_path && !studio.preview && view === "item" && (
             <>
@@ -168,6 +210,16 @@ export default function ItemPage() {
             </>
           )}
         </div>
+
+        {mine && (
+          <div className="mt-3">
+            <input ref={backRef} type="file" accept="image/*" className="hidden" onChange={addBack} />
+            <button type="button" className="btn btn-ghost !py-1.5 text-sm" disabled={backBusy} onClick={() => backRef.current?.click()}>
+              {backBusy ? "Adding the back…" : item.back_path ? "Replace back side" : "Add back side"}
+            </button>
+            {!item.back_path && !backBusy && <span className="ml-3 text-xs text-mute">For prints or details on the back.</span>}
+          </div>
+        )}
 
         {mine && studioEnabled && (
           <div className="mt-5 rounded-2xl bg-paper p-4">

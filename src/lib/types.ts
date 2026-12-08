@@ -30,6 +30,8 @@ export type Item = {
   formality: string | null;
   care: string | null;
   ai_description: string | null;
+  back_path: string | null;
+  back_original_path: string | null;
   wear_count: number;
   last_worn: string | null;
   created_at: string;

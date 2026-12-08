@@ -9,7 +9,7 @@ import { supabase } from "@/lib/supabase";
 import { onModelProgress } from "@/lib/vision/client";
 import { aiReadLabel, aiStatus, cachedAiStatus, AiError, type AiStatus } from "@/lib/ai";
 import {
-  processPhotoAI, detectorMode, getDetectorPref, loadPhoto, plainCandidate, processPhoto, recoverFromCrash, resetDetector,
+  makeBackCutout, processPhotoAI, detectorMode, getDetectorPref, loadPhoto, plainCandidate, processPhoto, recoverFromCrash, resetDetector,
   setDetectorPref, toBlob, type Candidate, type DetectorPref, type Mode,
 } from "@/lib/vision/process";
 
@@ -133,6 +133,33 @@ export default function AddPage() {
     }
   }
 
+  // ── back side ──
+  const backRef = useRef<HTMLInputElement>(null);
+  const [backFor, setBackFor] = useState<string | null>(null);
+  const [backBusy, setBackBusy] = useState<string | null>(null);
+  const [showBack, setShowBack] = useState<Record<string, boolean>>({});
+  async function onBackPhoto(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    const c = cands.find((x) => x.key === backFor);
+    if (!file || !c) return;
+    setBackBusy(c.key);
+    try {
+      const back = await makeBackCutout(file, {
+        description: c.aiDescription || [c.name, c.color, c.pattern].filter(Boolean).join(", "),
+        color: c.color, category: c.category, backdrop: c.backdrop,
+      }, aiOn && session ? session.access_token : undefined);
+      if (c.back) URL.revokeObjectURL(c.back.url);
+      update(c.key, { back, note: undefined });
+      setShowBack((s) => ({ ...s, [c.key]: true }));
+    } catch (err) {
+      update(c.key, { note: `Back not added: ${(err as Error).message}` });
+    } finally {
+      setBackBusy(null);
+      aiStatus().then(setAi);
+    }
+  }
+
   async function redo(c: Candidate) {
     if (!c.redo) return;
     setRedoing(c.key);
@@ -185,13 +212,25 @@ export default function AddPage() {
         const path = `${uid}/items/${id}.${ext}`;
         const { error } = await db.storage.from(BUCKET).upload(path, c.cutout, { contentType: c.cutout.type });
         if (error) throw error;
+        let back_path: string | null = null, back_original_path: string | null = null;
+        if (c.back) {
+          const bext = c.back.cutout.type === "image/webp" ? "webp" : "png";
+          back_path = `${uid}/items/${id}-back.${bext}`;
+          const r1 = await db.storage.from(BUCKET).upload(back_path, c.back.cutout, { contentType: c.back.cutout.type });
+          if (r1.error) throw r1.error;
+          if (keepOriginal) {
+            back_original_path = `${uid}/originals/${id}-back.jpg`;
+            const r2 = await db.storage.from(BUCKET).upload(back_original_path, c.back.original, { contentType: "image/jpeg" });
+            if (r2.error) back_original_path = null;
+          }
+        }
         rows.push({
           id, owner_id: uid, name: c.name.trim() || "Untitled", category: c.category,
           color: c.color, color_hex: c.colorHex, seasons: c.seasons, image_path: path,
           original_path: originals[c.photoIndex] ?? null,
           brand: c.brand?.trim() || null, size: c.size?.trim() || null, material: c.material || null,
           pattern: c.pattern || null, formality: c.formality || null, care: c.care || null,
-          tags: c.tags ?? [], ai_description: c.aiDescription || null,
+          tags: c.tags ?? [], ai_description: c.aiDescription || null, back_path, back_original_path,
         });
       }
       const { error } = await db.from("items").insert(rows);
@@ -224,6 +263,7 @@ export default function AddPage() {
       <input ref={cameraRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={onFiles} />
       <input ref={filesRef} type="file" accept="image/*" multiple className="hidden" onChange={onFiles} />
       <input ref={labelRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={onLabelPhoto} />
+      <input ref={backRef} type="file" accept="image/*" className="hidden" onChange={onBackPhoto} />
     </>
   );
 
@@ -343,7 +383,23 @@ export default function AddPage() {
           <div key={c.key} className={`rounded-2xl bg-paper p-3 transition-opacity ${c.include ? "" : "opacity-45"}`}>
             <div className="stage relative aspect-square rounded-xl">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              {c.url && <img src={c.url} alt={c.name} className="garment h-full w-full object-contain p-3" />}
+              {c.url && (
+                <img src={showBack[c.key] && c.back ? c.back.url : c.url} alt={c.name} className="garment h-full w-full object-contain p-3" />
+              )}
+              {c.back && (
+                <div className="absolute bottom-2 left-2 flex gap-1 rounded-full bg-paper/90 p-1 shadow-sm">
+                  <button type="button" className="chip !px-2.5 !py-0.5 text-xs" aria-pressed={!showBack[c.key]} onClick={() => setShowBack((s) => ({ ...s, [c.key]: false }))}>Front</button>
+                  <button type="button" className="chip !px-2.5 !py-0.5 text-xs" aria-pressed={!!showBack[c.key]} onClick={() => setShowBack((s) => ({ ...s, [c.key]: true }))}>Back</button>
+                </div>
+              )}
+              {backBusy === c.key && (
+                <div className="absolute inset-0 grid place-items-center rounded-xl bg-paper/70">
+                  <div className="flex flex-col items-center gap-3 text-sm text-mute">
+                    <span className="h-8 w-8 animate-spin rounded-full border-4 border-line border-t-cobalt" />
+                    Adding the back…
+                  </div>
+                </div>
+              )}
               {c.pending && (
                 <div className="absolute inset-0 grid place-items-center rounded-xl">
                   <div className="flex flex-col items-center gap-3 text-sm text-mute">
@@ -360,9 +416,13 @@ export default function AddPage() {
                 Add
               </label>
             </div>
-            {(c.note || c.redo) && (
-              <div className="mt-2 flex items-start justify-between gap-2">
-                <p className="text-xs text-mute">{c.note}</p>
+            {!c.pending && (
+              <div className="mt-2 flex items-start justify-between gap-3">
+                <p className="min-w-0 flex-1 text-xs text-mute">{c.note}</p>
+                <button type="button" className="shrink-0 text-sm font-medium text-cobalt hover:underline disabled:opacity-50" disabled={backBusy !== null}
+                  onClick={() => { setBackFor(c.key); backRef.current?.click(); }}>
+                  {c.back ? "Replace back" : "Add back"}
+                </button>
                 {c.redo && ai.enabled && (
                   <button type="button" className="shrink-0 text-sm font-medium text-cobalt hover:underline disabled:opacity-50" disabled={redoing !== null} onClick={() => redo(c)}>
                     Redraw

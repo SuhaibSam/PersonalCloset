@@ -24,6 +24,7 @@ export function GarmentCard({ item, url, href, onClick, selected, compact }: Pro
         )}
         {item.favorite && <span className="absolute right-2 top-2 text-rose" aria-label="Favourite">♥</span>}
         {item.is_private && <span className="absolute left-2 top-2 rounded-full bg-ink/80 px-2 py-0.5 text-[11px] text-white">Only me</span>}
+        {item.back_path && !compact && <span className="absolute bottom-2 right-2 rounded-full bg-paper/90 px-2 py-0.5 text-[11px] text-mute shadow-sm">+ back</span>}
       </div>
       {!compact && (
         <div className="mt-2 flex">

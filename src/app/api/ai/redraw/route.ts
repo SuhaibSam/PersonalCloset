@@ -8,17 +8,32 @@ export const maxDuration = 120;
 
 const SMALL = new Set(["jewelry", "bag", "accessory", "shoes"]);
 
-function prompt(description: string, box: number[] | null, backdrop: string, category: string) {
+const SCARF = /\b(hijab|headscarf|head scarf|scarf|shawl|pashmina|shayla|khimar|niqab|stole|bandana|dupatta|turban)\b/i;
+
+function arrangement(category: string, description: string, back: boolean) {
+  const side = back ? "back side facing the camera (show the back exactly as in the photo)" : "front side facing the camera";
+  if (category === "accessory" && SCARF.test(description)) {
+    return "Present it like a hijab and scarf boutique catalogue photo: the fabric neatly folded into a soft, even rectangle, with one end draped open in a gentle loose fold so the full colour, pattern, texture and edge finish (hem, fringe, lace, embroidery) are clearly visible. Smooth, no creases, no person, no mannequin, no pins.";
+  }
+  if (category === "jewelry") {
+    return "Arrange it as a clean jewellery catalogue shot: watches with the strap laid open or closed in a neat curve and the dial facing the camera, bracelets and bangles as neat circles, rings upright, necklaces and chains laid in a smooth curve, clasp closed. Show the item large in the frame.";
+  }
+  if (SMALL.has(category)) {
+    return `Show it as a clean catalogue product shot (shoes as a neat pair at a slight angle), ${back ? "seen from the back" : "seen from the front"}, upright, perfectly in shape and centred, with a small margin around it.`;
+  }
+  return `Lay it out perfectly flat and symmetrical, ${side}, smooth and wrinkle-free as if freshly ironed, sleeves and legs straight and neat, centred with a small margin around it.`;
+}
+
+function prompt(description: string, box: number[] | null, backdrop: string, category: string, back: boolean) {
   const where = box && box.length === 4
     ? ` It is the item in the region from ${(box[1] / 10).toFixed(0)}% to ${(box[3] / 10).toFixed(0)}% across and ${(box[0] / 10).toFixed(0)}% to ${(box[2] / 10).toFixed(0)}% down the photo.`
     : "";
-  return `Create a professional e-commerce product photo of exactly ONE item from this photo: ${description}.${where}
+  const intro = back
+    ? `This photo shows the BACK of this item: ${description}. Create a professional e-commerce product photo of the item's BACK view, exactly as it appears in this photo (back prints, text, logos, yoke, seams and labels).`
+    : `Create a professional e-commerce product photo of exactly ONE item from this photo: ${description}.${where}`;
+  return `${intro}
 Show ONLY that item. Remove everything else: hangers, people, hands, other clothes behind or next to it, furniture and the background.
-${SMALL.has(category)
-    ? category === "jewelry"
-      ? "Arrange it as a clean jewellery catalogue shot: watches with the strap laid open or closed in a neat curve and the dial facing the camera, bracelets and bangles as neat circles, rings upright, necklaces and chains laid in a smooth curve, clasp closed. Show the item large in the frame."
-      : "Show it as a clean catalogue product shot from the front (shoes as a neat pair at a slight angle), upright, perfectly in shape and centred, with a small margin around it."
-    : "Lay it out perfectly flat and symmetrical, front side facing the camera, smooth and wrinkle-free as if freshly ironed, sleeves and legs straight and neat, centred with a small margin around it."}
+${arrangement(category, description, back)}
 Background: one plain solid ${BACKDROPS[backdrop]}, completely flat and uniform right up to the edges of the image.
 Soft even studio lighting. Absolutely no shadow (not even a contact shadow under the item), no reflection, no floor, no gradient, no vignette.
 Keep the item exactly the same: identical colours, fabric texture, proportions, prints, printed text and lettering, logos, labels, seams, buttons and trims. Do not add, remove or invent any details.`;
@@ -41,7 +56,7 @@ export async function POST(req: Request) {
 
     const res = await generate({
       model: IMAGE_MODEL,
-      contents: [{ role: "user", parts: [{ inlineData: { data: base64, mimeType } }, { text: prompt(description, box, backdrop, category) }] }],
+      contents: [{ role: "user", parts: [{ inlineData: { data: base64, mimeType } }, { text: prompt(description, box, backdrop, category, form.get("side") === "back") }] }],
       config: {
         responseModalities: ["IMAGE"],
         imageConfig: { aspectRatio: "1:1", imageSize: "1K" },

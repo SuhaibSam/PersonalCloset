@@ -51,7 +51,7 @@ export function ClosetBrowser({ items, linkToItem = true, onPick, selectedIds, d
 
   return (
     <div>
-      <div className="mb-4 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none]">
+      <div className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
         <button className="chip" aria-pressed={cat === "all"} onClick={() => setCat("all")}>All {items.length}</button>
         {CATEGORIES.filter((c) => counts[c.id]).map((c) => (
           <button key={c.id} className="chip" aria-pressed={cat === c.id} onClick={() => setCat(c.id)}>
