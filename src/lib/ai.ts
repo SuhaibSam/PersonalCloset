@@ -16,6 +16,8 @@ export type AiItem = {
   formality?: string | null;
   tags?: string[];
   backdrop?: string;
+  facing?: string | null;
+  fit?: string;
 };
 
 export type LabelInfo = { brand?: string | null; size?: string | null; material?: string | null; care?: string | null; made_in?: string | null };
@@ -66,11 +68,12 @@ export async function aiAnalyze(photo: Blob, mode: string, token: string): Promi
   return (await r.json()).items ?? [];
 }
 
-export async function aiRedraw(photo: Blob, item: Pick<AiItem, "description" | "color"> & { box_2d?: number[] | null; category?: string; backdrop?: string; side?: "front" | "back" }, token: string): Promise<Blob> {
+export async function aiRedraw(photo: Blob, item: Pick<AiItem, "description" | "color"> & { box_2d?: number[] | null; category?: string; backdrop?: string; side?: "front" | "back"; fit?: string }, token: string): Promise<Blob> {
   const form = new FormData();
   form.append("category", item.category ?? "");
   form.append("backdrop", item.backdrop ?? "");
   form.append("side", item.side ?? "front");
+  form.append("fit", item.fit ?? "");
   form.append("image", photo, "photo.jpg");
   form.append("description", item.description);
   form.append("color", item.color ?? "");

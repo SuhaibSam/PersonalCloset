@@ -4,7 +4,6 @@ export type Profile = {
   display_name: string;
   share_with_friends: boolean;
   username_confirmed: boolean;
-  avatar?: Record<string, unknown> | null; // avatar add-on
   created_at: string;
 };
 
@@ -33,6 +32,7 @@ export type Item = {
   ai_description: string | null;
   back_path: string | null;
   back_original_path: string | null;
+  facing?: string | null; // avatar add-on: shoes, which way the toes point
   wear_count: number;
   last_worn: string | null;
   created_at: string;

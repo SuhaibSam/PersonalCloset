@@ -10,25 +10,47 @@ const SMALL = new Set(["jewelry", "bag", "accessory", "shoes"]);
 
 const SCARF = /\b(hijab|headscarf|head scarf|scarf|shawl|pashmina|shayla|khimar|niqab|stole|bandana|dupatta|turban)\b/i;
 
-function arrangement(category: string, description: string, back: boolean) {
-  const side = back ? "back side facing the camera (show the back exactly as in the photo)" : "front side facing the camera";
+// Avatar add-on: with the outfit "look" on, clothes are shown on an invisible mannequin
+// (worn 3D shape, front view) so pieces line up when combined into an outfit.
+const GHOST = process.env.NEXT_PUBLIC_AVATAR !== "off";
+
+function arrangement(category: string, description: string, back: boolean, wearer: string) {
+  const view = back ? "seen from the back (show the back exactly as in the photo)" : "seen straight from the front";
   if (category === "accessory" && SCARF.test(description)) {
+    if (GHOST && /\b(hijab|headscarf|head scarf|shayla|khimar|turban)\b/i.test(description)) {
+      return `Show it as an invisible-mannequin (ghost mannequin) product photo: the hijab wrapped and draped around an invisible ${wearer} head exactly as it is normally worn, front view, falling softly over the shoulders and upper chest, with the face opening left empty (no face, no skin, no hair, no mannequin visible). Smooth, neat drape so the full colour, pattern, texture and edge finish (hem, fringe, lace, embroidery) are clearly visible. No pins.`;
+    }
     return "Present it like a hijab and scarf boutique catalogue photo: the fabric neatly folded into a soft, even rectangle, with one end draped open in a gentle loose fold so the full colour, pattern, texture and edge finish (hem, fringe, lace, embroidery) are clearly visible. Smooth, no creases, no person, no mannequin, no pins.";
   }
   if (category === "jewelry") {
     return "Arrange it as a clean jewellery catalogue shot: watches with the strap laid open or closed in a neat curve and the dial facing the camera, bracelets and bangles as neat circles, rings upright, necklaces and chains laid in a smooth curve, clasp closed. Show the item large in the frame.";
   }
-  if (SMALL.has(category)) {
-    return `Show it as a clean catalogue product shot (shoes as a neat pair at a slight angle), ${back ? "seen from the back" : "seen from the front"}, upright, perfectly in shape and centred, with a small margin around it.`;
+  if (category === "shoes") {
+    return "Show the pair as a clean catalogue product shot in the SAME viewing angle as in the photo (if the shoes are seen from the side, keep the side profile; if from three-quarters, keep three-quarters). If the photo shows them only from directly above or straight from the front, use the classic three-quarter side view instead. Place the two shoes neatly side by side, both pointing the same way, perfectly in shape, laces neat.";
   }
-  // Avatar add-on: lay garments in the avatar's pose so they fit the figure when dressed.
-  const pose = process.env.NEXT_PUBLIC_AVATAR !== "off"
-    ? "sleeves hanging down and angled slightly outward, about 12 degrees away from the body like the relaxed arms of a shop mannequin; trouser legs straight and parallel"
-    : "sleeves and legs straight and neat";
-  return `Lay it out perfectly flat and symmetrical, ${side}, smooth and wrinkle-free as if freshly ironed, ${pose}, centred with a small margin around it.`;
+  if (category === "bag") {
+    return "Show it as a clean catalogue product shot from a three-quarter front angle so its depth, shape and front details are visible, standing upright, perfectly in shape, handles or strap arranged neatly above it.";
+  }
+  if (category === "accessory") {
+    if (/\b(cap|hat|beanie|beret|fedora|visor|bucket hat)\b/i.test(description)) {
+      return "Show it as a clean catalogue product shot turned slightly to the side (three-quarter view) so the front and the brim or shape are both visible, perfectly in shape.";
+    }
+    return "Show it as a clean catalogue product shot, perfectly in shape and centred, with a small margin around it.";
+  }
+  if (SMALL.has(category)) {
+    return "Show it as a clean catalogue product shot, perfectly in shape and centred, with a small margin around it.";
+  }
+  if (GHOST) {
+    const part = category === "bottom"
+      ? "trousers, shorts or skirt filled out from the waist down as if worn, waistband open and round at the top, legs hanging straight and slightly apart"
+      : "garment filled out as if worn, shoulders rounded, sleeves hanging naturally down and slightly away from the body, the inside back of the neck visible through the hollow collar";
+    return `Show it as an invisible-mannequin (ghost mannequin) e-commerce photo, ${view}: the ${part}. The ${wearer} mannequin is completely invisible: no body, no skin, no mannequin parts, no hanger. Smooth and wrinkle-free as if freshly steamed, symmetrical, centred with a small margin around it.`;
+  }
+  const side = back ? "back side facing the camera (show the back exactly as in the photo)" : "front side facing the camera";
+  return `Lay it out perfectly flat and symmetrical, ${side}, smooth and wrinkle-free as if freshly ironed, sleeves and legs straight and neat, centred with a small margin around it.`;
 }
 
-function prompt(description: string, box: number[] | null, backdrop: string, category: string, back: boolean) {
+function prompt(description: string, box: number[] | null, backdrop: string, category: string, back: boolean, wearer: string) {
   const where = box && box.length === 4
     ? ` It is the item in the region from ${(box[1] / 10).toFixed(0)}% to ${(box[3] / 10).toFixed(0)}% across and ${(box[0] / 10).toFixed(0)}% to ${(box[2] / 10).toFixed(0)}% down the photo.`
     : "";
@@ -37,9 +59,9 @@ function prompt(description: string, box: number[] | null, backdrop: string, cat
     : `Create a professional e-commerce product photo of exactly ONE item from this photo: ${description}.${where}`;
   return `${intro}
 Show ONLY that item. Remove everything else: hangers, people, hands, other clothes behind or next to it, furniture and the background.
-${arrangement(category, description, back)}
+${arrangement(category, description, back, wearer)}
 Background: one plain solid ${BACKDROPS[backdrop]}, completely flat and uniform right up to the edges of the image.
-Soft even studio lighting. Absolutely no shadow (not even a contact shadow under the item), no reflection, no floor, no gradient, no vignette.
+Soft even studio lighting. Absolutely no shadow (not even a contact shadow under the item), no visible mannequin or stand, no reflection, no floor, no gradient, no vignette.
 Keep the item exactly the same: identical colours, fabric texture, proportions, prints, printed text and lettering, logos, labels, seams, buttons and trims. Do not add, remove or invent any details.`;
 }
 
@@ -60,7 +82,7 @@ export async function POST(req: Request) {
 
     const res = await generate({
       model: IMAGE_MODEL,
-      contents: [{ role: "user", parts: [{ inlineData: { data: base64, mimeType } }, { text: prompt(description, box, backdrop, category, form.get("side") === "back") }] }],
+      contents: [{ role: "user", parts: [{ inlineData: { data: base64, mimeType } }, { text: prompt(description, box, backdrop, category, form.get("side") === "back", form.get("fit") === "women" ? "women's" : form.get("fit") === "men" ? "men's" : "") }] }],
       config: {
         responseModalities: ["IMAGE"],
         imageConfig: { aspectRatio: "1:1", imageSize: "1K" },

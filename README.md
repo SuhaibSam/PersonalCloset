@@ -105,17 +105,17 @@ Share your link. Everyone signs up, then finds each other under **Friends** by u
 
 ---
 
-## Avatar (dress-up figure)
+## Outfit look (invisible mannequin)
 
-In the outfit builder, **On me** shows the outfit on your avatar (or **On <partner>** on theirs); **Board** is the free-arrange view.
-Each person sets up their avatar under **Me**: male or female figure, skin tone, hair and build.
+In the outfit builder, **Look** shows the outfit the way fashion sites show a "shop the look": clothes on an invisible mannequin, lined up shoulder to waist to hem, with shoes underneath. **Board** is the free-arrange view.
 
-How pieces are placed:
-- Tops sit on the shoulders, trousers and skirts at the waist, shoes on the feet, caps and hats on the head, sunglasses on the eyes.
-- Earrings go on the ears, necklaces at the neck (up to 3 layered), a watch on the left wrist, bracelets stack on the wrists, rings on the fingers, bags in the hand or on the shoulder depending on the type.
-- Hijabs and neck scarves are drawn as worn, in the item's own fabric. A hijab hides earrings and necklaces (they still show as close-ups).
-- Layering: tee under shirt, jacket over the top, abaya or dress over trousers, scarf with a hijab. **Tuck the top in** is a per-outfit switch (shows the belt).
-- Small pieces (rings, earrings, watches, necklaces) also get a close-up bubble beside the figure.
+- AI studio photos show clothes in their worn 3D shape (invisible mannequin, front view), so pieces line up when combined. Hijabs are shown draped as worn.
+- Shoes keep the angle you photographed (side stays side; a top-down photo becomes a three-quarter view). In outfits they're flipped so every pair points the same way.
+- Bags are shown at three-quarters, caps slightly turned, watches with the dial facing you.
+- Layering: tee under a shirt or jacket, jacket over the top, abaya or dress over trousers. **Tuck the top in** is a per-outfit switch (and shows the belt).
+- Necklaces sit at the collar, ties under it; hats and hijabs on the invisible head. Earrings, watches, bracelets, rings, glasses and bags appear as tiles beside the outfit.
+
+Items added before this change were photographed flat; press **Redraw** (about 0.15 AED each) to remake them in the new style.
 
 It's an add-on: set `NEXT_PUBLIC_AVATAR=off` in Vercel to switch it off, or see `src/features/avatar/REMOVE.md` to remove it.
 

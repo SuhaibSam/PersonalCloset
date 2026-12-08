@@ -357,8 +357,10 @@ alter table public.items add column if not exists back_original_path text; -- or
 notify pgrst, 'reload schema';
 
 -- ───────────────────────── Avatar add-on (optional) ─────────────────────────
--- To remove the add-on later:  alter table public.profiles drop column avatar;
---                              alter table public.outfits drop column avatar;
+-- To remove the add-on later:  alter table public.profiles drop column if exists avatar;
+--                              alter table public.outfits drop column if exists avatar;
+--                              alter table public.items drop column if exists facing;
 alter table public.profiles add column if not exists avatar jsonb; -- {gender, skin, hair, build}
 alter table public.outfits add column if not exists avatar jsonb;  -- {tucked}
+alter table public.items add column if not exists facing text;     -- shoes: which way the toes point (left/right/front)
 notify pgrst, 'reload schema';

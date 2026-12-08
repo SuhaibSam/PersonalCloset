@@ -27,6 +27,8 @@ For each item give:
 - description: a precise visual description so an artist could redraw it exactly from this photo: garment type, cut, fabric, every colour and where it is, exact printed text and logos (quote the text), trims, buttons, zips, pockets, hood, cuffs; for watches and jewellery: shape, metal colour, stones, dial colour and markers, strap or chain type, engravings; for hijabs and scarves: fabric (chiffon, jersey, silk, modal, crinkle…), sheen, pattern, edge finish (hem, fringe, lace, embroidery) and approximate shape (rectangle, square)
 - box_2d: [ymin, xmin, ymax, xmax] of the item, normalised 0-1000
 - fully_visible: false if the item is mostly hidden behind another item or cut off by the photo edge
+- facing: for shoes only: which way the toes point in this photo: left, right, front (toward the camera) or other. null for everything else.
+- fit: "men", "women" or "unisex" — who the item is cut for
 - backdrop: the studio background colour that contrasts most strongly with EVERY colour on the item, including soles, collars, cuffs, stitching, prints and logos. One of: white, charcoal, green, blue, magenta. E.g. a white shirt or brown shoes with white soles → not white; a navy suit → white; a black and white sneaker → green or magenta.`;
 
 const nullableString = { type: Type.STRING, nullable: true };
@@ -71,6 +73,8 @@ export async function POST(req: Request) {
                   box_2d: { type: Type.ARRAY, items: { type: Type.NUMBER } },
                   fully_visible: { type: Type.BOOLEAN },
                   backdrop: { type: Type.STRING, enum: ["white", "charcoal", "green", "blue", "magenta"] },
+                  facing: { type: Type.STRING, nullable: true, enum: ["left", "right", "front", "other"] },
+                  fit: { type: Type.STRING, enum: ["men", "women", "unisex"] },
                 },
                 required: ["name", "category", "color", "description", "box_2d", "fully_visible"],
               },

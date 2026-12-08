@@ -6,7 +6,6 @@ import { Avatar, ErrorNote, PageTitle } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
 import { personName } from "@/lib/types";
-import { AVATAR_ENABLED, AvatarSettingsCard } from "@/features/avatar"; // avatar add-on
 
 export default function SettingsPage() {
   const { profile, session, refresh } = useAuth();
@@ -92,8 +91,6 @@ export default function SettingsPage() {
         </label>
         <button className="btn btn-primary">Save profile</button>
       </form>
-
-      {AVATAR_ENABLED && <AvatarSettingsCard /> /* avatar add-on */}
 
       <form onSubmit={changePassword} className="mt-5 space-y-3 rounded-2xl bg-paper p-5">
         <label className="block">

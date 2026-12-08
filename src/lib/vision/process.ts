@@ -31,6 +31,8 @@ export type Candidate = {
   /** Optional photo of the back. */
   back?: BackSide;
   backdrop?: string;
+  facing?: string;
+  fit?: string;
   brand?: string;
   brandEvidence?: string;
   size?: string;
@@ -608,6 +610,9 @@ export async function processPhotoAI(file: Blob, mode: Mode, photoIndex: number,
       formality: item.formality ?? undefined,
       tags: (item.tags ?? []).slice(0, 6),
       aiDescription: item.description,
+      backdrop: item.backdrop,
+      facing: item.facing ?? undefined,
+      fit: item.fit,
     };
     const redo = async () => {
       const cutout = await cutoutFromStudio(await aiRedraw(photo, item, token));
@@ -659,6 +664,7 @@ function placeholderFor(item: AiItem, key: string, photoIndex: number): Candidat
     brand: item.brand ?? undefined, brandEvidence: item.brand_evidence ?? undefined, size: item.size ?? undefined,
     material: item.material ?? undefined, pattern: item.pattern ?? undefined, formality: item.formality ?? undefined,
     tags: (item.tags ?? []).slice(0, 6), aiDescription: item.description, backdrop: item.backdrop,
+    facing: item.facing ?? undefined, fit: item.fit,
   };
 }
 
@@ -679,7 +685,7 @@ export type BackSide = { cutout: Blob; url: string; original: Blob };
  */
 export async function makeBackCutout(
   file: Blob,
-  item: { description: string; color: string; category: string; backdrop?: string },
+  item: { description: string; color: string; category: string; backdrop?: string; fit?: string },
   token?: string,
 ): Promise<BackSide> {
   const src = await loadPhoto(file);

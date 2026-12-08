@@ -9,7 +9,7 @@ import { useAuth } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
 import { displayPath, personName, type Item, type LayoutEntry, type Outfit, type Profile } from "@/lib/types";
 import { useSignedUrls } from "@/lib/useSignedUrls";
-import { AVATAR_ENABLED, AvatarView, type AvatarSettings, type OutfitAvatarOptions } from "@/features/avatar"; // avatar add-on
+import { AVATAR_ENABLED, AvatarView, type OutfitAvatarOptions } from "@/features/avatar"; // avatar add-on
 
 function Editor() {
   const params = useSearchParams();
@@ -27,7 +27,7 @@ function Editor() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-  // avatar add-on: show the outfit on the wearer's avatar, or the free-arrange board
+  // avatar add-on: show the outfit as a "look" on an invisible mannequin, or the free-arrange board
   const [view, setView] = useState<"avatar" | "board">(AVATAR_ENABLED ? "avatar" : "board");
   const [avatarOpts, setAvatarOpts] = useState<OutfitAvatarOptions>({});
 
@@ -105,21 +105,19 @@ function Editor() {
         <h1 className="mb-4 text-3xl font-bold">{forPartner ? `An outfit for ${first}` : "New outfit"}</h1>
         {AVATAR_ENABLED && (
           <div className="mx-auto mb-3 flex max-w-md gap-2">
-            <button type="button" className="chip" aria-pressed={view === "avatar"} onClick={() => setView("avatar")}>On {forPartner ? first : "me"}</button>
+            <button type="button" className="chip" aria-pressed={view === "avatar"} onClick={() => setView("avatar")}>Look</button>
             <button type="button" className="chip" aria-pressed={view === "board"} onClick={() => setView("board")}>Board</button>
           </div>
         )}
         {AVATAR_ENABLED && view === "avatar" ? (
-          wearer.avatar ? (
-            <div className="stage mx-auto max-w-md rounded-2xl border border-line p-2">
+          layout.length ? (
+            <div className="stage mx-auto max-w-md rounded-2xl border border-line p-3">
               <AvatarView items={layout.map((l) => all[l.item_id]).filter(Boolean)} urls={urls} pathOf={displayPath}
-                settings={wearer.avatar as AvatarSettings} options={avatarOpts} onOptions={setAvatarOpts} />
+                options={avatarOpts} onOptions={setAvatarOpts} />
             </div>
           ) : (
-            <div className="mx-auto max-w-md rounded-2xl border border-dashed border-line bg-paper/60 p-6 text-center text-sm">
-              {forPartner
-                ? <p>{first} hasn&apos;t set up an avatar yet. Use the <b>Board</b> for now.</p>
-                : <p>Set up your avatar under <a href="/settings" className="font-medium text-cobalt underline">Me</a> to see outfits on you.</p>}
+            <div className="stage mx-auto grid aspect-[3/4] max-w-md place-items-center rounded-2xl border border-line p-6 text-center text-sm text-mute">
+              Pick clothes from the list to build the look.
             </div>
           )
         ) : (

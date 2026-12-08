@@ -147,7 +147,7 @@ export default function AddPage() {
     try {
       const back = await makeBackCutout(file, {
         description: c.aiDescription || [c.name, c.color, c.pattern].filter(Boolean).join(", "),
-        color: c.color, category: c.category, backdrop: c.backdrop,
+        color: c.color, category: c.category, backdrop: c.backdrop, fit: c.fit,
       }, aiOn && session ? session.access_token : undefined);
       if (c.back) URL.revokeObjectURL(c.back.url);
       update(c.key, { back, note: undefined });
@@ -231,6 +231,7 @@ export default function AddPage() {
           brand: c.brand?.trim() || null, size: c.size?.trim() || null, material: c.material || null,
           pattern: c.pattern || null, formality: c.formality || null, care: c.care || null,
           tags: c.tags ?? [], ai_description: c.aiDescription || null, back_path, back_original_path,
+          ...(c.facing ? { facing: c.facing } : {}),
         });
       }
       const { error } = await db.from("items").insert(rows);
