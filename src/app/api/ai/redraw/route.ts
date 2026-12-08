@@ -41,12 +41,23 @@ function arrangement(category: string, description: string, back: boolean, weare
     return "Show it as a clean catalogue product shot, perfectly in shape and centred, with a small margin around it.";
   }
   if (GHOST) {
+    const women = wearer === "women's", men = wearer === "men's";
+    const torso = women
+      ? "shaped by an invisible women's form: a soft, natural bust and a gently defined waist, the fabric following the figure naturally the way it does when worn (modest and true to the garment's cut)"
+      : men
+        ? "shaped by an invisible men's form: broad shoulders and a flat, rounded chest"
+        : "shaped by an invisible body: shoulders and chest rounded";
+    const shirt = /\b(shirt|blouse|oxford|button[- ]?(down|up)|collared)\b/i.test(description)
+      && !/\b(t-?shirt|tee|polo|sweatshirt|tank)\b/i.test(description);
+    const tee = /\b(t-?shirt|tee|tank|vest|polo|top|camisole)\b/i.test(description);
     const part = category === "bottom"
-      ? "the trousers, shorts or skirt are filled out by invisible hips and legs: the waistband is open and round so the inside back of the waistband is visible, each leg is a rounded 3D tube with natural volume and soft shading, creases straight, legs hanging straight and slightly apart"
-      : /\b(shirt|blouse|oxford|button|collar)/i.test(description)
-        ? "the shirt is filled out by an invisible body: collar standing up and closed around an invisible neck with the collar points down, buttoned up, the inside back of the collar visible through the neckline, chest and shoulders rounded with natural volume and soft shading, sleeves filled out as rounded 3D tubes hanging down slightly away from the body, cuffs closed"
-        : "the garment is filled out by an invisible body: shoulders and chest rounded with natural volume and soft shading, the inside back of the neckline visible, sleeves filled out as rounded 3D tubes hanging down slightly away from the body";
-    return `Show it as a 3D invisible-mannequin (ghost mannequin) e-commerce photo, ${view} — NOT a flat lay, not lying on a surface, not folded: ${part}. The ${wearer} mannequin is completely invisible: no body, no skin, no mannequin parts, no hanger. Smooth and wrinkle-free as if freshly steamed, symmetrical, centred with a small margin around it.`;
+      ? `the trousers, shorts or skirt are filled out by invisible ${women ? "women's " : men ? "men's " : ""}hips and legs: the waistband is open and round so the inside back of the waistband is visible, each leg is a rounded 3D tube with natural volume and soft shading, creases straight, legs hanging straight and slightly apart`
+      : shirt
+        ? `the shirt is ${torso}, with natural volume and soft shading: collar standing up and closed around an invisible neck with the collar points down, buttoned up, the inside back of the collar visible through the neckline, sleeves filled out as rounded 3D tubes hanging down slightly away from the body, cuffs closed`
+        : tee
+          ? `the top is ${torso}, with natural volume and soft shading: the neckline is open and round so the inside back of the neckline and its label area are visible, the short or long sleeves are filled out as rounded 3D openings angled slightly down and away from the body, the hem curving gently around the invisible body instead of lying straight and flat`
+          : `the garment is ${torso}, with natural volume and soft shading: the inside back of the neckline visible, sleeves filled out as rounded 3D tubes hanging down slightly away from the body`;
+    return `Show it as a 3D invisible-mannequin (ghost mannequin) e-commerce photo, ${view}. It must NOT be a flat lay: not lying on a surface, not folded, no flat outline. ${part[0].toUpperCase() + part.slice(1)}. The ${wearer} mannequin is completely invisible: no body, no skin, no mannequin parts, no hanger. Smooth and wrinkle-free as if freshly steamed, symmetrical, centred with a small margin around it.`;
   }
   const side = back ? "back side facing the camera (show the back exactly as in the photo)" : "front side facing the camera";
   return `Lay it out perfectly flat and symmetrical, ${side}, smooth and wrinkle-free as if freshly ironed, sleeves and legs straight and neat, centred with a small margin around it.`;

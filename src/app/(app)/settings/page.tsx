@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { Avatar, ErrorNote, PageTitle } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
-import { personName } from "@/lib/types";
+import { bodyOf, personName } from "@/lib/types";
 
 export default function SettingsPage() {
   const { profile, session, refresh } = useAuth();
@@ -16,6 +16,7 @@ export default function SettingsPage() {
   const [password, setPassword] = useState("");
   const [msg, setMsg] = useState("");
   const [error, setError] = useState("");
+  const [body, setBody] = useState("");
   const [stats, setStats] = useState<{ items: number; outfits: number } | null>(null);
 
   useEffect(() => {
@@ -23,6 +24,7 @@ export default function SettingsPage() {
     setName(profile.display_name);
     setUsername(profile.username);
     setShare(profile.share_with_friends);
+    setBody(bodyOf(profile.avatar));
     const db = supabase();
     Promise.all([
       db.from("items").select("id", { count: "exact", head: true }).eq("owner_id", profile.id),
@@ -37,7 +39,8 @@ export default function SettingsPage() {
     setError(""); setMsg("");
     const u = username.trim().toLowerCase();
     if (!/^[a-z0-9_]{3,24}$/.test(u)) return setError("Usernames use 3–24 lowercase letters, numbers or underscores.");
-    const { error } = await supabase().from("profiles").update({ display_name: name.trim(), username: u, share_with_friends: share }).eq("id", profile!.id);
+    const avatar = { ...(profile!.avatar ?? {}), body: body || undefined };
+    const { error } = await supabase().from("profiles").update({ display_name: name.trim(), username: u, share_with_friends: share, avatar }).eq("id", profile!.id);
     if (error) return setError(error.code === "23505" ? `@${u} is taken. Try another one.` : error.message);
     await refresh();
     setMsg("Profile saved.");
@@ -89,6 +92,15 @@ export default function SettingsPage() {
             <span className="text-sm text-mute">Friends can browse your clothes. Your partner can always see them. Items marked “Only me” stay hidden from everyone.</span>
           </span>
         </label>
+        <fieldset>
+          <legend className="mb-1 block text-sm font-medium">Studio photos</legend>
+          <p className="mb-2 text-sm text-mute">The shape AI uses for your clothes on the invisible mannequin, for pieces that aren&apos;t clearly cut for men or women.</p>
+          <div className="flex flex-wrap gap-2">
+            {([["women", "Women's shape"], ["men", "Men's shape"], ["", "Neutral"]] as const).map(([v, label]) => (
+              <button type="button" key={v || "n"} className="chip" aria-pressed={body === v} onClick={() => setBody(v)}>{label}</button>
+            ))}
+          </div>
+        </fieldset>
         <button className="btn btn-primary">Save profile</button>
       </form>
 

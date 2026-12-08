@@ -5,7 +5,16 @@ export type Profile = {
   share_with_friends: boolean;
   username_confirmed: boolean;
   created_at: string;
+  avatar?: { body?: "women" | "men"; gender?: string } & Record<string, unknown> | null; // body shape for studio photos
 };
+
+/** The body shape for studio photos (falls back to the old avatar setting, if one was saved). */
+export function bodyOf(avatar: Profile["avatar"] | undefined): "women" | "men" | "" {
+  if (avatar?.body === "women" || avatar?.body === "men") return avatar.body;
+  if (/^(f|female|woman|women)$/i.test(String(avatar?.gender ?? ""))) return "women";
+  if (/^(m|male|man|men)$/i.test(String(avatar?.gender ?? ""))) return "men";
+  return "";
+}
 
 export type Item = {
   id: string;

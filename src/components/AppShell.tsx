@@ -3,9 +3,10 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
-import { aiStatus } from "@/lib/ai";
+import { aiStatus, setDefaultBody } from "@/lib/ai";
 import { useAuth } from "@/lib/auth";
 import { isConfigured } from "@/lib/supabase";
+import { bodyOf } from "@/lib/types";
 import { ChooseUsername } from "./ChooseUsername";
 import { SetupNotice } from "./SetupNotice";
 import { Spinner, Wordmark } from "./ui";
@@ -32,6 +33,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
 
   useEffect(() => { if (session) aiStatus(); }, [session]);
+  useEffect(() => { setDefaultBody(bodyOf(profile?.avatar)); }, [profile]);
 
   useEffect(() => {
     if (ready && isConfigured && !session) router.replace(`/login?next=${encodeURIComponent(path)}`);

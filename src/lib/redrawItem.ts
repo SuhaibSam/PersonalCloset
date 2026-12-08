@@ -3,7 +3,7 @@
 import { aiRedraw, AiError } from "./ai";
 import { BUCKET, categoryLabel } from "./constants";
 import { forgetUrl, supabase } from "./supabase";
-import type { Item } from "./types";
+import { bodyOf, type Item, type Profile } from "./types";
 
 /** What we tell the AI the item is (its saved AI description, or details from the item). */
 export function describeItem(item: Item) {
@@ -23,7 +23,11 @@ export async function makeStudioCutout(item: Item, token: string): Promise<Blob>
     if (!data) throw new Error("Couldn't load the photo.");
     photo = await onWhite(data);
   }
-  const img = await aiRedraw(photo, { description: describeItem(item), color: item.color ?? "", box_2d: null, category: item.category }, token);
+  // Shape the studio photo on the owner's body (Me → Studio photos), so a partner's
+  // clothes use their shape, not yours.
+  const { data: owner } = await supabase().from("profiles").select("avatar").eq("id", item.owner_id).maybeSingle();
+  const body = bodyOf(owner?.avatar as Profile["avatar"]);
+  const img = await aiRedraw(photo, { description: describeItem(item), color: item.color ?? "", box_2d: null, category: item.category, fit: body }, token);
   return cutoutFromStudio(img);
 }
 
