@@ -6,10 +6,11 @@
 // If a model fails, the app throws this helper away and starts a fresh one:
 // after an error the AI runtime can stay stuck repeating it.
 
-import type * as TF from "@huggingface/transformers";
+// Minimal types for the parts of transformers.js we use (the library itself loads from the CDN at runtime).
+type RawImage = { data: Uint8Array | Uint8ClampedArray; width: number; height: number; channels: 1 | 2 | 3 | 4 };
+type Lib = any;
 import { MODELS, TRANSFORMERS_CDN } from "../constants";
 
-type Lib = typeof TF;
 type Req = { id: number; type: "detect" | "removeBg" | "segment" | "classify"; payload: any };
 
 const importUrl = new Function("u", "return import(u)") as (u: string) => Promise<Lib>;
@@ -60,7 +61,7 @@ function getDetector(dtype: string) {
     const model = await tf.AutoModelForObjectDetection.from_pretrained(MODELS.detector, {
       device: "wasm", dtype, progress_callback: progress(MODELS.detector),
     } as any);
-    const image_processor = new (tf as any).YolosImageProcessor({
+    const image_processor = new tf.YolosImageProcessor({
       do_resize: true,
       size: { shortest_edge: 512, longest_edge: 864 },
       resample: 2,
@@ -71,8 +72,8 @@ function getDetector(dtype: string) {
       image_std: [0.229, 0.224, 0.225],
       do_pad: false,
     });
-    const processor = new (tf as any).Processor({}, { image_processor }, null);
-    return new (tf as any).ObjectDetectionPipeline({ task: "object-detection", model, processor });
+    const processor = new tf.Processor({}, { image_processor }, null);
+    return new tf.ObjectDetectionPipeline({ task: "object-detection", model, processor });
   });
 }
 
@@ -82,7 +83,7 @@ async function toImage(blob: Blob) {
 }
 
 /** Pull the alpha channel out of an RGBA RawImage (or use a 1-channel mask as is). */
-function alphaOf(img: TF.RawImage): Uint8Array {
+function alphaOf(img: RawImage): Uint8Array {
   const { data, width, height, channels } = img;
   if (channels === 1) return new Uint8Array(data);
   const out = new Uint8Array(width * height);
@@ -108,14 +109,14 @@ async function handle(req: Req): Promise<{ result: any; transfer?: Transferable[
     case "removeBg": {
       const { blob } = req.payload as { blob: Blob };
       const seg = await getPipe("background-removal", MODELS.background, variant);
-      const out: TF.RawImage = await seg(await toImage(blob));
+      const out: RawImage = await seg(await toImage(blob));
       const alpha = alphaOf(out);
       return { result: { width: out.width, height: out.height, alpha }, transfer: [alpha.buffer] };
     }
     case "segment": {
       const { blob } = req.payload as { blob: Blob };
       const seg = await getPipe("image-segmentation", MODELS.clothes, variant);
-      const out: TF.ImageSegmentationOutput = await seg(await toImage(blob));
+      const out: { label: string | null; mask: RawImage }[] = await seg(await toImage(blob));
       const masks = out.map((s) => ({ label: s.label, width: s.mask.width, height: s.mask.height, mask: alphaOf(s.mask) }));
       return { result: masks, transfer: masks.map((m) => m.mask.buffer) };
     }
