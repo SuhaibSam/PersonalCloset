@@ -25,6 +25,8 @@ export type Candidate = {
   redo?: () => Promise<{ cutout: Blob; url: string }>;
   /** Shown on the review card, e.g. why the AI redraw wasn't used. */
   note?: string;
+  /** Studio photo still being made. */
+  pending?: boolean;
   brand?: string;
   brandEvidence?: string;
   size?: string;
@@ -500,11 +502,15 @@ export async function onWhite(cutout: Blob, side = 1024): Promise<Blob> {
 /** Take the AI-redrawn photo, cut it out and tidy it like any other item. */
 export async function cutoutFromStudio(img: Blob, { straighten = false } = {}): Promise<Blob> {
   const src = await loadPhoto(img, 1200);
-  let alpha: Uint8Array;
-  try {
-    alpha = await removeBgFull(src);
-  } catch {
-    alpha = keyOutBackground(src); // plain studio background: simple colour key works too
+  // AI studio photos have a flat, uniform background: a colour key cuts them out
+  // instantly. Only if that doesn't look right do we run the (slow) on-device model.
+  let alpha = keyOutBackground(src);
+  if (!keyLooksRight(alpha, src)) {
+    try {
+      alpha = await removeBgFull(src);
+    } catch {
+      /* keep the colour-key result */
+    }
   }
   const { labels, comps } = components(alpha, src.width, src.height);
   if (comps.length) {
@@ -516,6 +522,18 @@ export async function cutoutFromStudio(img: Blob, { straighten = false } = {}): 
   const cut = cutWithMask(src, { xmin: 0, ymin: 0, xmax: src.width, ymax: src.height }, alpha) ?? src;
   const { canvas } = finishItem(cut, { straighten, enhance: false });
   return encodeCutout(canvas);
+}
+
+/** A colour key worked if the corners agree on one colour and a sensible part of the image is left. */
+function keyLooksRight(alpha: Uint8Array, src: Canvas) {
+  const W = src.width, H = src.height;
+  const d = src.getContext("2d", { willReadFrequently: true })!.getImageData(0, 0, W, H).data;
+  const corners = [0, W - 1, (H - 1) * W, H * W - 1].map((p) => [d[p * 4], d[p * 4 + 1], d[p * 4 + 2]]);
+  const spread = Math.max(...[0, 1, 2].map((c) => Math.max(...corners.map((k) => k[c])) - Math.min(...corners.map((k) => k[c]))));
+  let fg = 0;
+  for (let i = 0; i < alpha.length; i++) if (alpha[i] > 127) fg++;
+  const frac = fg / alpha.length;
+  return spread < 24 && frac > 0.02 && frac < 0.92;
 }
 
 /** Remove a plain background by flood-filling from the edges with the corner colour. */
@@ -569,7 +587,14 @@ const capFirst = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
  * Gemini finds and describes each item, then Nano Banana redraws each one as a flat,
  * wrinkle-free product photo. Throws if the photo can't be analysed (caller falls back).
  */
-export async function processPhotoAI(file: Blob, mode: Mode, photoIndex: number, step: Step, token: string): Promise<Candidate[]> {
+export type AiProgress = {
+  /** Called once Gemini has found the items: placeholders to show straight away. */
+  onFound?: (placeholders: Candidate[]) => void;
+  /** Called as each item's studio photo is ready. */
+  onReady?: (c: Candidate) => void;
+};
+
+export async function processPhotoAI(file: Blob, mode: Mode, photoIndex: number, step: Step, token: string, progress: AiProgress = {}): Promise<Candidate[]> {
   step("Opening photo…");
   const src = await loadPhoto(file);
   const photo = await toBlob(src, "image/jpeg", 0.9);
@@ -578,14 +603,17 @@ export async function processPhotoAI(file: Blob, mode: Mode, photoIndex: number,
   const items: AiItem[] = await aiAnalyze(photo, mode, token);
   if (!items.length) throw new AiError("No clothes found in this photo.");
 
+  const keys = items.map(() => crypto.randomUUID());
+  progress.onFound?.(items.map((item, i) => placeholderFor(item, keys[i], photoIndex)));
+
   let done = 0;
   const total = items.length;
   step(total > 1 ? `Making studio photos of ${total} items…` : "Making a studio photo…");
 
-  const makeOne = async (item: AiItem): Promise<Candidate> => {
+  const makeOne = async (item: AiItem, key: string): Promise<Candidate> => {
     const category = (["top", "bottom", "dress", "outerwear", "shoes", "bag", "jewelry", "accessory"].includes(item.category) ? item.category : "other") as CategoryId;
     const base = {
-      key: crypto.randomUUID(),
+      key,
       name: capFirst(item.name),
       category,
       color: item.color.toLowerCase(),
@@ -623,19 +651,35 @@ export async function processPhotoAI(file: Blob, mode: Mode, photoIndex: number,
     }
     done++;
     if (total > 1 && done < total) step(`Making studio photos… ${done} of ${total} done`);
+    progress.onReady?.(cand);
     return cand;
   };
 
-  // Up to 3 redraws at a time.
+  // Up to 6 redraws at a time (they run on Google's servers).
   const out: Candidate[] = new Array(items.length);
   let next = 0;
-  await Promise.all(Array.from({ length: Math.min(3, items.length) }, async () => {
+  await Promise.all(Array.from({ length: Math.min(6, items.length) }, async () => {
     while (next < items.length) {
       const i = next++;
-      out[i] = await makeOne(items[i]);
+      out[i] = await makeOne(items[i], keys[i]);
     }
   }));
   return out;
+}
+
+const EMPTY = new Blob();
+
+/** What we know about an item before its studio photo is ready. */
+function placeholderFor(item: AiItem, key: string, photoIndex: number): Candidate {
+  const category = (["top", "bottom", "dress", "outerwear", "shoes", "bag", "jewelry", "accessory"].includes(item.category) ? item.category : "other") as CategoryId;
+  return {
+    key, name: capFirst(item.name), category, color: item.color.toLowerCase(), colorHex: "#cccccc",
+    seasons: (item.seasons ?? []).filter((x) => ["spring", "summer", "autumn", "winter"].includes(x)),
+    cutout: EMPTY, url: "", include: item.fully_visible !== false, photoIndex, pending: true,
+    brand: item.brand ?? undefined, brandEvidence: item.brand_evidence ?? undefined, size: item.size ?? undefined,
+    material: item.material ?? undefined, pattern: item.pattern ?? undefined, formality: item.formality ?? undefined,
+    tags: (item.tags ?? []).slice(0, 6), aiDescription: item.description,
+  };
 }
 
 async function hexOf(cutout: Blob) {

@@ -27,6 +27,7 @@ export default function AddPage() {
   const [failed, setFailed] = useState<Failed[]>([]);
   const [keepOriginal, setKeepOriginal] = useState(true);
   const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false); // still working on photos while the review screen is open
   const cameraRef = useRef<HTMLInputElement>(null);
   const filesRef = useRef<HTMLInputElement>(null);
 
@@ -60,7 +61,8 @@ export default function AddPage() {
     if (!files.length) return;
     const offset = photos.length;
     setPhotos((p) => [...p, ...files]);
-    setPhase("working");
+    setPhase((ph) => (ph === "review" ? "review" : "working"));
+    setBusy(true);
     setError("");
     for (let i = 0; i < files.length; i++) {
       const index = offset + i;
@@ -69,22 +71,38 @@ export default function AddPage() {
         let found: Candidate[] = [];
         if (aiOn && session) {
           try {
-            found = await processPhotoAI(files[i], mode, index, (s) => setStep(prefix + s), session.access_token);
+            found = await processPhotoAI(files[i], mode, index, (s) => setStep(prefix + s), session.access_token, {
+              // Show the items as soon as Gemini has found them, then fill in each picture as it's ready.
+              onFound: (placeholders) => {
+                setCands((cs) => [...cs, ...placeholders]);
+                setPhase("review");
+              },
+              onReady: (done) => {
+                setCands((cs) => cs.map((c) => (c.key !== done.key ? c : {
+                  // keep anything the person already edited on the card
+                  ...done, name: c.name, category: c.category, brand: c.brand, size: c.size, seasons: c.seasons,
+                  include: c.include, brandEvidence: c.brandEvidence, material: c.material, care: c.care, pending: false,
+                })));
+              },
+            });
           } catch (e) {
             const msg = e instanceof AiError ? e.message : "The AI couldn't read this photo.";
             setAiNote(`${msg} Used the free on-device method instead.`);
             if (e instanceof AiError && e.code === "budget") setAi((a) => ({ ...a, enabled: false }));
           }
         }
-        if (!found.length) found = await processPhoto(files[i], mode, index, (s) => setStep(prefix + s));
-        if (!found.length) throw new Error("No clothes found in this photo.");
-        setCands((c) => [...c, ...found]);
+        if (!found.length) {
+          found = await processPhoto(files[i], mode, index, (s) => setStep(prefix + s));
+          if (!found.length) throw new Error("No clothes found in this photo.");
+          setCands((c) => [...c, ...found]);
+        }
       } catch (e: any) {
         console.error(e);
         setFailed((f) => [...f, { index, name: files[i].name, error: e?.message ?? String(e) }]);
       }
     }
     setStep("");
+    setBusy(false);
     setActive(detectorMode());
     aiStatus().then(setAi);
     setPhase("review");
@@ -297,10 +315,11 @@ export default function AddPage() {
 
   // review
   const count = cands.filter((c) => c.include).length;
+  const waiting = cands.some((c) => c.include && c.pending);
   return (
     <>
       {inputs}
-      <PageTitle action={<button className="btn btn-ghost" onClick={() => filesRef.current?.click()}>+ More photos</button>}>
+      <PageTitle action={<button className="btn btn-ghost" disabled={busy} onClick={() => filesRef.current?.click()}>+ More photos</button>}>
         {cands.length ? `Found ${cands.length} item${cands.length === 1 ? "" : "s"}` : "Nothing found yet"}
       </PageTitle>
 
@@ -311,6 +330,12 @@ export default function AddPage() {
         </div>
       ))}
 
+      {busy && (
+        <div className="mb-4 flex items-center gap-3 rounded-xl bg-paper px-4 py-3 text-sm" aria-live="polite">
+          <span className="h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-line border-t-cobalt" />
+          {step || "Working…"}
+        </div>
+      )}
       {aiNote && <p className="mb-4 rounded-xl bg-manila/60 px-4 py-3 text-sm">{aiNote}</p>}
       <p className="mb-5 text-mute">Check the names and categories. Untick anything that isn't right.</p>
       <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
@@ -318,7 +343,15 @@ export default function AddPage() {
           <div key={c.key} className={`rounded-2xl bg-paper p-3 transition-opacity ${c.include ? "" : "opacity-45"}`}>
             <div className="stage relative aspect-square rounded-xl">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={c.url} alt={c.name} className="garment h-full w-full object-contain p-3" />
+              {c.url && <img src={c.url} alt={c.name} className="garment h-full w-full object-contain p-3" />}
+              {c.pending && (
+                <div className="absolute inset-0 grid place-items-center rounded-xl">
+                  <div className="flex flex-col items-center gap-3 text-sm text-mute">
+                    <span className="h-8 w-8 animate-spin rounded-full border-4 border-line border-t-cobalt" />
+                    Making studio photo…
+                  </div>
+                </div>
+              )}
               {redoing === c.key && (
                 <div className="absolute inset-0 grid place-items-center rounded-xl bg-paper/70"><span className="h-8 w-8 animate-spin rounded-full border-4 border-line border-t-cobalt" /></div>
               )}
@@ -383,7 +416,7 @@ export default function AddPage() {
         </label>
         <div className="flex gap-2">
           <button className="btn !text-white/80 hover:!text-white" onClick={reset}>Start over</button>
-          <button className="btn bg-white text-ink hover:bg-manila" onClick={save} disabled={!count}>
+          <button className="btn bg-white text-ink hover:bg-manila" onClick={save} disabled={!count || waiting || busy}>
             Add {count} to closet
           </button>
         </div>

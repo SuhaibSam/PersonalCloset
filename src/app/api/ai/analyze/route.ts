@@ -1,5 +1,5 @@
 import { Type } from "@google/genai";
-import { friendlyGeminiError, gemini, guard, json, readImage, recordUsage, VISION_MODEL, visionCallCost } from "@/lib/server/ai";
+import { friendlyGeminiError, generate, guard, json, readImage, recordUsage, VISION_MODEL, visionCallCost } from "@/lib/server/ai";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -36,7 +36,7 @@ export async function POST(req: Request) {
   try {
     const { base64, mimeType, form } = await readImage(req);
     const worn = form.get("mode") === "worn";
-    const res = await gemini().models.generateContent({
+    const res = await generate({
       model: VISION_MODEL,
       contents: [{
         role: "user",
@@ -77,7 +77,7 @@ export async function POST(req: Request) {
           required: ["items"],
         },
       },
-    });
+    }, "LOW");
     await recordUsage(g.user.id, "analyze", visionCallCost(res.usageMetadata));
     const parsed = JSON.parse(res.text ?? "{}");
     return json({ items: Array.isArray(parsed.items) ? parsed.items.slice(0, 10) : [] });

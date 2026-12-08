@@ -65,7 +65,27 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setTimeout(() => load(s).catch(console.error), 0);
       }
     });
-    return () => sub.subscription.unsubscribe();
+    // Signing in with Google can finish in a browser tab outside the installed app.
+    // When the app comes back to the front, pick up a session that appeared meanwhile.
+    let current: string | null = null;
+    db.auth.getSession().then(({ data }) => { current = data.session?.access_token ?? null; });
+    const recheck = async () => {
+      if (document.visibilityState !== "visible") return;
+      const { data } = await db.auth.getSession();
+      const token = data.session?.access_token ?? null;
+      if (token !== current) {
+        current = token;
+        setSession(data.session);
+        await load(data.session).catch(console.error);
+      }
+    };
+    document.addEventListener("visibilitychange", recheck);
+    window.addEventListener("focus", recheck);
+    return () => {
+      sub.subscription.unsubscribe();
+      document.removeEventListener("visibilitychange", recheck);
+      window.removeEventListener("focus", recheck);
+    };
   }, [load]);
 
   const refresh = useCallback(() => load(session), [load, session]);

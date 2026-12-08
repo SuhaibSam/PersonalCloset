@@ -1,5 +1,5 @@
 import "server-only";
-import { GoogleGenAI } from "@google/genai";
+import { GoogleGenAI, ThinkingLevel, type GenerateContentParameters } from "@google/genai";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_KEY, SUPABASE_URL } from "@/lib/env";
 
@@ -16,6 +16,24 @@ const GEMINI_KEY = (process.env.GEMINI_API_KEY ?? "").trim();
 export const aiConfigured = () => Boolean(GEMINI_KEY && SERVICE_KEY && SUPABASE_URL);
 
 export const gemini = () => new GoogleGenAI({ apiKey: GEMINI_KEY });
+
+/**
+ * Call Gemini with a low thinking level (much faster, cheaper). If a model doesn't
+ * accept that setting, retry once with the model's default.
+ */
+export async function generate(params: GenerateContentParameters, level: "MINIMAL" | "LOW") {
+  const client = gemini();
+  try {
+    return await client.models.generateContent({
+      ...params,
+      config: { ...params.config, thinkingConfig: { thinkingLevel: ThinkingLevel[level] } },
+    });
+  } catch (err) {
+    if (!/thinking|INVALID_ARGUMENT|400/i.test(String((err as any)?.message ?? err))) throw err;
+    console.warn("Thinking level not accepted, retrying with default", err);
+    return client.models.generateContent(params);
+  }
+}
 
 const admin = () => createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: false } });
 

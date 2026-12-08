@@ -1,5 +1,5 @@
 import { Type } from "@google/genai";
-import { friendlyGeminiError, gemini, guard, json, readImage, recordUsage, VISION_MODEL, visionCallCost } from "@/lib/server/ai";
+import { friendlyGeminiError, generate, guard, json, readImage, recordUsage, VISION_MODEL, visionCallCost } from "@/lib/server/ai";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -19,14 +19,14 @@ export async function POST(req: Request) {
   if ("error" in g) return g.error;
   try {
     const { base64, mimeType } = await readImage(req);
-    const res = await gemini().models.generateContent({
+    const res = await generate({
       model: VISION_MODEL,
       contents: [{ role: "user", parts: [{ inlineData: { data: base64, mimeType } }, { text: PROMPT }] }],
       config: {
         responseMimeType: "application/json",
         responseSchema: { type: Type.OBJECT, properties: { brand: s, size: s, material: s, care: s, made_in: s } },
       },
-    });
+    }, "LOW");
     await recordUsage(g.user.id, "label", visionCallCost(res.usageMetadata));
     return json(JSON.parse(res.text ?? "{}"));
   } catch (err) {
