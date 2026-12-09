@@ -13,6 +13,8 @@ export type Measure = {
   firstRowWider: (w: number) => number | null;
   /** Edge-to-edge width (px) of the row at height `y` px. */
   rowWidthAt: (y: number) => number;
+  /** The solid runs (left/right px) in the row at height `y` px, left to right. */
+  runsAt: (y: number) => { l: number; r: number }[];
 };
 
 const cache = new Map<string, Promise<Measure | null>>();
@@ -70,5 +72,17 @@ async function load(url: string): Promise<Measure | null> {
 
   const rowWidthAt = (yPx: number) => rowW[Math.min(y1, Math.max(y0, Math.round(yPx * scale)))];
 
-  return { w: bmp.width, h: bmp.height, box: { x0: x0 * k, y0: y0 * k, x1: (x1 + 1) * k, y1: (y1 + 1) * k }, runAt, firstRowWider, rowWidthAt };
+  const runsAt = (yPx: number) => {
+    const y = Math.min(y1, Math.max(y0, Math.round(yPx * scale)));
+    const out: { l: number; r: number }[] = [];
+    let l = -1;
+    for (let x = x0; x <= x1 + 1; x++) {
+      const on = x <= x1 && solid(x, y);
+      if (on && l < 0) l = x;
+      if (!on && l >= 0) { if (x - l >= 2) out.push({ l: l * k, r: x * k }); l = -1; }
+    }
+    return out;
+  };
+
+  return { w: bmp.width, h: bmp.height, box: { x0: x0 * k, y0: y0 * k, x1: (x1 + 1) * k, y1: (y1 + 1) * k }, runAt, firstRowWider, rowWidthAt, runsAt };
 }

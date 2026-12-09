@@ -112,7 +112,7 @@ function Piece({ d, url, id, shadow }: { d: Draw; url: string; id: string; shado
     <g filter={`url(#${shadow})`}>
       {(d.clipRect || d.clipPath) && (
         <clipPath id={`${id}-c`}>
-          {d.clipPath ? <path d={d.clipPath} /> : <rect x={d.clipRect!.x} y={d.clipRect!.y} width={d.clipRect!.w} height={d.clipRect!.h} />}
+          {d.clipPath ? <path d={d.clipPath} clipRule="evenodd" /> : <rect x={d.clipRect!.x} y={d.clipRect!.y} width={d.clipRect!.w} height={d.clipRect!.h} />}
         </clipPath>
       )}
       <g clipPath={d.clipRect || d.clipPath ? `url(#${id}-c)` : undefined}>

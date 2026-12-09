@@ -271,26 +271,54 @@ export function buildLook(items: Item[], measures: Map<string, Measure>, opts: O
 }
 
 /**
- * The part of a top that stays visible when it's tucked in: everything above the front
- * edge of the waistband (a shallow curve, lowest in the middle, like the front of a
- * worn waistband), plus the sleeves, which hang beside the body and aren't tucked.
+ * The part of a top that stays visible when it's tucked in: everything except the body
+ * of the shirt below the front edge of the waistband. The cut follows the body's own
+ * outline row by row (so the shirt tails don't peek out beside the thighs) and leaves
+ * the sleeves, which hang beside the body, alone. The waistband edge is a shallow curve,
+ * lowest in the middle, like the front of a worn waistband.
  */
 function tuckPath(mm: Measure, rect: Rect, band: { top: number; l: number; r: number }) {
   const s = rect.w / mm.w;
-  // the body (without sleeves): narrowest centre run across the lower half of the top
-  let body = mm.runAt(0.94);
-  for (const f of [0.6, 0.7, 0.8, 0.9]) {
-    const r = mm.runAt(f);
-    if (r.r - r.l < body.r - body.l) body = r;
-  }
-  const bl = rect.x + body.l * s - 2, br = rect.x + body.r * s + 2;
+  const toImg = (y: number) => (y - rect.y) / s;
   const y = band.top + 2; // waistband edge at the sides
   const dip = (band.r - band.l) * 0.12; // how far the front edge sits below the back of the waistband, in the middle
-  const L = Math.min(band.l, bl), R = Math.max(band.r, br);
+  const cx = (CX - rect.x) / s; // mannequin centre, in image px
+
+  // body outline, row by row, from the waistband down to the bottom of the top
+  const yTop = toImg(y), yEnd = mm.box.y1 + 2;
+  const rows: { y: number; l: number; r: number }[] = [];
+  let prev: { l: number; r: number } | null = null;
+  const steps = 40;
+  for (let i = 0; i <= steps; i++) {
+    const yi = yTop + ((yEnd - yTop) * i) / steps;
+    const runs = mm.runsAt(yi);
+    if (!runs.length) { if (prev) rows.push({ y: yi, ...prev }); continue; }
+    // the body is the run through the centre (or the one nearest to it)
+    let body = runs.reduce((a, b) => (Math.abs((b.l + b.r) / 2 - cx) < Math.abs((a.l + a.r) / 2 - cx) ? b : a));
+    // a sleeve touching the body makes the run jump wider: keep the body's previous edges there
+    if (prev && runs.length < 3) {
+      if (body.l < prev.l - (prev.r - prev.l) * 0.12) body = { ...body, l: prev.l };
+      if (body.r > prev.r + (prev.r - prev.l) * 0.12) body = { ...body, r: prev.r };
+    }
+    // never narrower than the row above (a curved hem's faint edge pixels would show)
+    if (prev) body = { l: Math.min(body.l, prev.l), r: Math.max(body.r, prev.r) };
+    prev = body;
+    rows.push({ y: yi, l: body.l, r: body.r });
+  }
+  if (!rows.length) return undefined;
+
   const f = (n: number) => n.toFixed(1);
+  const X = (px: number) => rect.x + px * s;
+  const Y = (py: number) => rect.y + py * s;
+  const pad = 2;
+  const L0 = Math.min(X(rows[0].l) - pad, band.l), R0 = Math.max(X(rows[0].r) + pad, band.r);
+  const right = rows.map((r) => `L${f(X(r.r) + pad)},${f(Y(r.y))}`).join(" ");
+  const left = rows.slice().reverse().map((r) => `L${f(X(r.l) - pad)},${f(Y(r.y))}`).join(" ");
+  const last = rows[rows.length - 1];
+  // outer frame + the hidden body as a hole (even-odd)
   return [
-    `M-2000,-2000 H3000 V${f(y)} H${f(R)} L${f(band.r)},${f(y)} Q${f(CX)},${f(y + dip * 2)} ${f(band.l)},${f(y)} L${f(L)},${f(y)} H-2000 Z`,
-    `M-2000,${f(y)} H${f(bl)} V4000 H-2000 Z`, // left sleeve
-    `M${f(br)},${f(y)} H3000 V4000 H${f(br)} Z`, // right sleeve
+    "M-2000,-2000 H3000 V4000 H-2000 Z",
+    `M${f(L0)},${f(y)} L${f(band.l)},${f(y)} Q${f(CX)},${f(y + dip * 2)} ${f(band.r)},${f(y)} L${f(R0)},${f(y)}`
+      + ` ${right} L${f(X(last.r) + pad)},${f(Y(last.y) + 20)} L${f(X(last.l) - pad)},${f(Y(last.y) + 20)} ${left} Z`,
   ].join(" ");
 }
