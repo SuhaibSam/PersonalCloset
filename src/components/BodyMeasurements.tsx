@@ -75,6 +75,15 @@ export function BodyMeasurements() {
     setNote(shape ? "Saved. Your outfit looks now use your proportions. To update a piece's studio photo, redraw it (Closet → Select → Redraw)." : "Removed. Outfits use an average build again.");
   }
 
+  async function card() {
+    if (!profile) return;
+    setBusy(true); setError("");
+    try {
+      const { shareTailorCard } = await import("@/lib/tailor");
+      await shareTailorCard(profile);
+    } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+  }
+
   async function remove() {
     if (!profile || !confirm("Remove your measurements? Outfits go back to an average build.")) return;
     setBusy(true);
@@ -103,9 +112,11 @@ export function BodyMeasurements() {
             : <p className="mt-3 text-sm text-mute">Not added. Outfits use an average {kind === "women" ? "women's" : kind === "men" ? "men's" : ""} build.</p>}
           <div className="mt-4 flex flex-wrap gap-2">
             <button className="btn btn-ghost" onClick={startEditing}>{has ? "Edit measurements" : "Add measurements"}</button>
+            {has && <button className="btn btn-ghost" onClick={card} disabled={busy}>{busy ? "Making the card…" : "Tailor card"}</button>}
             {has && <button className="btn btn-ghost" onClick={remove} disabled={busy}>Remove</button>}
           </div>
           {note && <p className="mt-3 text-sm text-mute" role="status">{note}</p>}
+          <ErrorNote>{error}</ErrorNote>
         </>
       )}
 

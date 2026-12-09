@@ -274,7 +274,7 @@ export default function AddPage() {
       <>
         <PageTitle>Add clothes</PageTitle>
         {inputs}
-        <p className="-mt-2 mb-6 text-sm text-mute">Shopping? <Link href="/tryon" className="font-medium text-cobalt">Try it on before you buy</Link> instead.</p>
+        <p className="-mt-2 mb-6 text-sm text-mute">Shopping? <Link href="/tryon" className="font-medium text-cobalt">Try it on before you buy</Link>. Have a fabric? <Link href="/fabric" className="font-medium text-cobalt">Design something with it</Link>.</p>
         <fieldset className="mb-6">
           <legend className="mb-2 font-medium">What's in the photo?</legend>
           <div className="grid gap-3 sm:grid-cols-2">

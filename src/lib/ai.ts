@@ -114,3 +114,42 @@ export async function aiToday(input: { items: unknown[]; weather: string; occasi
   if (!r.ok) throw new AiError(j.error ?? `AI request failed (${r.status})`, j.code);
   return j.outfits ?? [];
 }
+
+export type FabricInfo = {
+  name: string; colors: { name: string; hex: string }[]; pattern: string; embellishment: string; border?: string;
+  texture: string; sheen: string; weight: string; drape: string; material: string; material_confidence?: string;
+  material_reason?: string; suits: string[]; care?: string; backdrop: string;
+};
+
+/** Read a fabric: colours, pattern, embroidery, material… (less than a cent). */
+export async function aiFabric(fabric: Blob, detail: Blob | null, token: string): Promise<FabricInfo> {
+  const form = new FormData();
+  form.append("fabric", fabric, "fabric.jpg");
+  if (detail) form.append("detail", detail, "detail.jpg");
+  const r = await post("/api/ai/fabric", token, form);
+  return (await r.json()).fabric;
+}
+
+/** One line about the fabric, for the designer and the tailor. */
+export const fabricText = (f: FabricInfo) => [
+  `${f.name}.`, `Colours: ${f.colors.map((c) => c.name).join(", ")}.`, `Pattern: ${f.pattern}.`,
+  f.embellishment && !/^none$/i.test(f.embellishment) ? `Embellishment: ${f.embellishment}.` : "",
+  f.border && !/^none$/i.test(f.border) ? `Border: ${f.border}.` : "",
+  `Texture: ${f.texture}, ${f.sheen}, ${f.weight} weight, ${f.drape} drape.`,
+].filter(Boolean).join(" ");
+
+/** Make a piece out of a fabric (about 0.15 AED). */
+export async function aiDesign(fabric: Blob, detail: Blob | null, d: { garment: string; notes: string; fabric: FabricInfo; material: string }, token: string): Promise<Blob> {
+  const form = new FormData();
+  form.append("fabric", fabric, "fabric.jpg");
+  if (detail) form.append("detail", detail, "detail.jpg");
+  form.append("garment", d.garment);
+  form.append("notes", d.notes);
+  form.append("fabric_text", fabricText(d.fabric));
+  form.append("material", d.material);
+  form.append("backdrop", d.fabric.backdrop);
+  form.append("fit", defaultBody);
+  form.append("build", defaultBuild);
+  const r = await post("/api/ai/design", token, form);
+  return r.blob();
+}

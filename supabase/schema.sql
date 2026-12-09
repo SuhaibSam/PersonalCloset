@@ -519,3 +519,29 @@ $$;
 grant execute on function public.body_shape(uuid) to authenticated;
 
 notify pgrst, 'reload schema';
+
+-- Fabric studio designs (December 2026). Private to their owner. Safe to run more than once.
+create table if not exists public.designs (
+  id uuid primary key default gen_random_uuid(),
+  owner_id uuid not null references public.profiles (id) on delete cascade,
+  title text not null default '',
+  garment text not null default '',
+  category text not null default 'other',
+  notes text not null default '',
+  material text not null default '',
+  fabric jsonb not null default '{}'::jsonb, -- what the AI read from the fabric
+  fabric_path text,                          -- the fabric photo
+  detail_path text,                          -- optional close-up of embroidery / border
+  image_path text not null,                  -- the designed piece (cut-out)
+  status text not null default 'idea' check (status in ('idea', 'tailor', 'made')),
+  item_id uuid references public.items (id) on delete set null, -- once it's made
+  created_at timestamptz not null default now()
+);
+create index if not exists designs_owner on public.designs (owner_id, created_at desc);
+alter table public.designs enable row level security;
+drop policy if exists "designs own" on public.designs;
+create policy "designs own" on public.designs for all to authenticated
+  using (owner_id = auth.uid()) with check (owner_id = auth.uid() and public.is_approved(auth.uid()));
+grant select, insert, update, delete on public.designs to authenticated;
+
+notify pgrst, 'reload schema';

@@ -1,0 +1,236 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
+import { ErrorNote, PageTitle, Spinner } from "@/components/ui";
+import { aiDesign, aiFabric, AiError, aiStatus, type FabricInfo } from "@/lib/ai";
+import { useAuth } from "@/lib/auth";
+import { BUCKET } from "@/lib/constants";
+import { categoryFor, GARMENTS, MATERIALS } from "@/lib/designs";
+import { supabase } from "@/lib/supabase";
+import { bodyOf } from "@/lib/types";
+
+type Version = { key: string; garment: string; notes: string; cutout: Blob; url: string; saved?: boolean };
+
+const matchMaterial = (guess: string) => MATERIALS.find((m) => guess.toLowerCase().includes(m.toLowerCase().split(" ")[0])) ?? "Other";
+
+/** Fabric studio: photograph a fabric, see it made into any piece, save the design for your tailor. */
+export default function FabricPage() {
+  const { session, profile } = useAuth();
+  const kind = bodyOf(profile?.avatar);
+  const [aiOff, setAiOff] = useState(false);
+  const [fabricPhoto, setFabricPhoto] = useState<Blob | null>(null);
+  const [detailPhoto, setDetailPhoto] = useState<Blob | null>(null);
+  const [fabricUrl, setFabricUrl] = useState("");
+  const [detailUrl, setDetailUrl] = useState("");
+  const [info, setInfo] = useState<FabricInfo | null>(null);
+  const [material, setMaterial] = useState("");
+  const [garment, setGarment] = useState("");
+  const [custom, setCustom] = useState("");
+  const [notes, setNotes] = useState("");
+  const [versions, setVersions] = useState<Version[]>([]);
+  const [shown, setShown] = useState(0);
+  const [busy, setBusy] = useState("");
+  const [error, setError] = useState("");
+  const [savedDesigns, setSavedDesigns] = useState(0);
+  const fabricRef = useRef<HTMLInputElement>(null);
+  const detailRef = useRef<HTMLInputElement>(null);
+  const resultRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => { aiStatus().then((s) => setAiOff(!s.enabled)); }, []);
+
+  async function pick(file: File | undefined, which: "fabric" | "detail") {
+    if (!file) return;
+    const { loadPhoto, toBlob } = await import("@/lib/vision/process");
+    const blob = await toBlob(await loadPhoto(file, 1600), "image/jpeg", 0.9);
+    const url = URL.createObjectURL(blob);
+    if (which === "fabric") { setFabricPhoto(blob); setFabricUrl(url); setInfo(null); setVersions([]); }
+    else { setDetailPhoto(blob); setDetailUrl(url); }
+  }
+
+  const fail = (e: unknown) => setError(e instanceof AiError && e.code === "budget"
+    ? "This month's AI budget is used up, so the fabric studio is paused until next month." : (e as Error).message);
+
+  async function read() {
+    if (!fabricPhoto || !session) return;
+    setBusy("Reading the fabric…"); setError("");
+    try {
+      const f = await aiFabric(fabricPhoto, detailPhoto, session.access_token);
+      setInfo(f);
+      setMaterial(matchMaterial(f.material ?? ""));
+    } catch (e) { fail(e); } finally { setBusy(""); }
+  }
+
+  const piece = (garment === "custom" ? custom.trim() : garment) || "";
+
+  async function design() {
+    if (!fabricPhoto || !info || !piece || !session) return;
+    setBusy(`Making your ${piece.toLowerCase()}…`); setError("");
+    try {
+      const img = await aiDesign(fabricPhoto, detailPhoto, { garment: piece, notes: notes.trim(), fabric: info, material }, session.access_token);
+      const { cutoutFromStudio } = await import("@/lib/vision/process");
+      const cutout = await cutoutFromStudio(img);
+      const v = { key: crypto.randomUUID(), garment: piece, notes: notes.trim(), cutout, url: URL.createObjectURL(cutout) };
+      setVersions((all) => [v, ...all]);
+      setShown(0);
+      setTimeout(() => resultRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
+    } catch (e) { fail(e); } finally { setBusy(""); }
+  }
+
+  async function save(v: Version) {
+    if (!session || !info || !fabricPhoto) return;
+    setBusy("Saving your design…"); setError("");
+    try {
+      const db = supabase(), uid = session.user.id, id = crypto.randomUUID();
+      const store = db.storage.from(BUCKET);
+      const up = async (path: string, blob: Blob) => { const r = await store.upload(path, blob, { contentType: blob.type || "image/jpeg" }); if (r.error) throw r.error; return path; };
+      const ext = v.cutout.type === "image/webp" ? "webp" : "png";
+      const image_path = await up(`${uid}/designs/${id}.${ext}`, v.cutout);
+      const fabric_path = await up(`${uid}/designs/${id}-fabric.jpg`, fabricPhoto);
+      const detail_path = detailPhoto ? await up(`${uid}/designs/${id}-detail.jpg`, detailPhoto) : null;
+      const title = `${info.name.replace(/\.$/, "")} ${v.garment.toLowerCase()}`.slice(0, 80);
+      const { error } = await db.from("designs").insert({
+        id, owner_id: uid, title, garment: v.garment, category: categoryFor(v.garment), notes: v.notes, material,
+        fabric: info, fabric_path, detail_path, image_path,
+      });
+      if (error) throw error;
+      setVersions((all) => all.map((x) => (x.key === v.key ? { ...x, saved: true } : x)));
+      setSavedDesigns((n) => n + 1);
+    } catch (e) {
+      setError(/designs/.test((e as Error).message) ? "Run the latest supabase/schema.sql to turn on designs." : `Couldn't save: ${(e as Error).message}`);
+    } finally { setBusy(""); }
+  }
+
+  const inputs = (
+    <>
+      <input ref={fabricRef} type="file" accept="image/*" className="hidden" onChange={(e) => { pick(e.target.files?.[0], "fabric"); e.target.value = ""; }} />
+      <input ref={detailRef} type="file" accept="image/*" className="hidden" onChange={(e) => { pick(e.target.files?.[0], "detail"); e.target.value = ""; }} />
+    </>
+  );
+
+  const groups = [...GARMENTS].sort((a, b) => (a.for === kind ? -1 : b.for === kind ? 1 : 0));
+  const hint = GARMENTS.flatMap((g) => g.items).find((i) => i.name === garment)?.hint ?? "e.g. long sleeves, mandarin collar, relaxed fit";
+  const v = versions[shown];
+
+  return (
+    <div className="max-w-4xl">
+      <PageTitle action={<Link href="/designs" className="btn btn-ghost">My designs{savedDesigns ? ` (+${savedDesigns})` : ""}</Link>}>Fabric studio</PageTitle>
+      {inputs}
+      <p className="-mt-2 mb-6 text-mute">Photograph a fabric and see it made into anything, on your body shape. Save the ones you love and send them to your tailor.</p>
+      {aiOff && <p className="mb-6 rounded-2xl bg-paper p-4 text-sm">The fabric studio needs AI, which isn&apos;t turned on for this site.</p>}
+
+      {/* 1. the fabric */}
+      <section className="rounded-2xl bg-paper p-5">
+        <h2 className="text-lg font-bold">1. Your fabric</h2>
+        <div className="mt-3 grid max-w-sm grid-cols-2 gap-3">
+          <button className="stage grid aspect-square w-full place-items-center overflow-hidden rounded-2xl text-sm text-mute shadow-[inset_0_0_0_1px_var(--color-line)]" onClick={() => fabricRef.current?.click()}>
+            {fabricUrl ? <img src={fabricUrl} alt="Fabric" className="h-full w-full object-cover" /> : <span className="px-3 text-center"><b className="block text-ink">Add fabric photo</b>Flat, in daylight, filling the frame</span>}
+          </button>
+          <button className="stage grid aspect-square w-full place-items-center overflow-hidden rounded-2xl text-sm text-mute shadow-[inset_0_0_0_1px_var(--color-line)]" onClick={() => detailRef.current?.click()}>
+            {detailUrl ? <img src={detailUrl} alt="Detail" className="h-full w-full object-cover" /> : <span className="px-3 text-center"><b className="block text-ink">Close-up (optional)</b>Embroidery, border or pallu</span>}
+          </button>
+        </div>
+        {fabricPhoto && !info && (
+          <button className="btn btn-primary mt-4" onClick={read} disabled={!!busy || aiOff}>{busy || "Read the fabric"}</button>
+        )}
+        {busy && !info && <div className="mt-3"><Spinner label={busy} /></div>}
+
+        {info && (
+          <div className="mt-5">
+            <p className="font-display text-xl font-bold">{info.name}</p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {info.colors.map((c) => (
+                <span key={c.name + c.hex} className="inline-flex items-center gap-2 rounded-full bg-chalk px-3 py-1 text-sm">
+                  <span className="h-4 w-4 rounded-full shadow-[inset_0_0_0_1px_rgba(0,0,0,.15)]" style={{ background: c.hex }} />{c.name}
+                </span>
+              ))}
+            </div>
+            <dl className="mt-3 grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
+              <Row k="Pattern" v={info.pattern} />
+              {!/^none$/i.test(info.embellishment) && <Row k="Embellishment" v={info.embellishment} />}
+              {info.border && !/^none$/i.test(info.border) && <Row k="Border" v={info.border} />}
+              <Row k="Feel" v={`${info.texture}, ${info.sheen}, ${info.weight} weight, ${info.drape} drape`} />
+            </dl>
+            <p className="mt-4 text-sm font-medium">Material</p>
+            <p className="text-xs text-mute">Our guess: {info.material}{info.material_confidence ? ` (${info.material_confidence} confidence)` : ""}{info.material_reason ? `. ${info.material_reason}` : ""}. Correct it if you know better.</p>
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {MATERIALS.map((m) => <button key={m} className="chip !py-1 text-sm" aria-pressed={material === m} onClick={() => setMaterial(m)}>{m}</button>)}
+            </div>
+          </div>
+        )}
+      </section>
+
+      {/* 2. what to make */}
+      {info && (
+        <section className="mt-5 rounded-2xl bg-paper p-5">
+          <h2 className="text-lg font-bold">2. What should it become?</h2>
+          {info.suits?.length > 0 && (
+            <>
+              <p className="mt-2 text-sm text-mute">Suits this fabric</p>
+              <div className="mt-1.5 flex flex-wrap gap-1.5">
+                {info.suits.map((s) => <button key={s} className="chip !py-1 text-sm" aria-pressed={garment === "custom" && custom === s} onClick={() => { setGarment("custom"); setCustom(s); }}>{s}</button>)}
+              </div>
+            </>
+          )}
+          {groups.map((g) => (
+            <div key={g.group}>
+              <p className="mt-3 text-sm text-mute">{g.group}</p>
+              <div className="mt-1.5 flex flex-wrap gap-1.5">
+                {g.items.map((i) => <button key={i.name} className="chip !py-1 text-sm" aria-pressed={garment === i.name} onClick={() => setGarment(i.name)}>{i.name}</button>)}
+              </div>
+            </div>
+          ))}
+          <label className="mt-3 block">
+            <span className="mb-1 block text-sm text-mute">Something else</span>
+            <input className="field" value={garment === "custom" ? custom : ""} placeholder="e.g. bisht, co-ord set, bomber jacket"
+              onChange={(e) => { setGarment("custom"); setCustom(e.target.value); }} />
+          </label>
+          <label className="mt-4 block">
+            <span className="mb-1 block text-sm font-medium">How do you want it? <span className="font-normal text-mute">(optional)</span></span>
+            <textarea className="field min-h-20" value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={500} placeholder={hint} />
+          </label>
+          <button className="btn btn-primary mt-4 w-full !py-3 sm:w-auto" onClick={design} disabled={!!busy || !piece}>
+            {busy && info ? busy : versions.length ? "Make another version" : "Design it"}
+          </button>
+          <p className="mt-2 text-xs text-mute">About 0.15 AED per version. It&apos;s made for your body shape if you&apos;ve added{" "}
+            <Link href="/settings" className="text-cobalt">your measurements</Link>.</p>
+          <ErrorNote>{error}</ErrorNote>
+        </section>
+      )}
+      {!info && <ErrorNote>{error}</ErrorNote>}
+
+      {/* 3. results */}
+      {v && (
+        <section ref={resultRef} className="mt-5 scroll-mt-20 rounded-2xl bg-paper p-5">
+          <h2 className="text-lg font-bold">3. Your {v.garment.toLowerCase()}</h2>
+          <div className="stage mt-3 grid aspect-square max-h-[34rem] w-full place-items-center rounded-2xl p-4">
+            <img src={v.url} alt={v.garment} className="garment max-h-full max-w-full object-contain" />
+          </div>
+          {v.notes && <p className="mt-2 text-sm text-mute">“{v.notes}”</p>}
+          <div className="mt-3 flex flex-wrap gap-2">
+            {v.saved
+              ? <Link href="/designs" className="btn btn-ghost">Saved · see my designs</Link>
+              : <button className="btn btn-primary" onClick={() => save(v)} disabled={!!busy}>Save this design</button>}
+          </div>
+          {versions.length > 1 && (
+            <>
+              <p className="mt-5 text-sm text-mute">Versions</p>
+              <div className="-mx-1 mt-2 flex gap-2 overflow-x-auto px-1 pb-1">
+                {versions.map((x, i) => (
+                  <button key={x.key} onClick={() => setShown(i)} aria-pressed={i === shown} title={x.garment}
+                    className={`stage h-24 w-24 shrink-0 overflow-hidden rounded-xl ${i === shown ? "ring-2 ring-cobalt" : ""}`}>
+                    <img src={x.url} alt={x.garment} className="garment h-full w-full object-contain p-1" />
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+        </section>
+      )}
+    </div>
+  );
+}
+
+function Row({ k, v }: { k: string; v: string }) {
+  return <div className="flex gap-2"><dt className="shrink-0 text-mute">{k}</dt><dd className="min-w-0">{v}</dd></div>;
+}
