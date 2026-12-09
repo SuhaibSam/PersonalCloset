@@ -1,5 +1,6 @@
 "use client";
 
+import { localDay, markWorn, unmarkWorn } from "@/lib/wear";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { Fragment, useEffect, useRef, useState } from "react";
@@ -23,6 +24,7 @@ export default function ItemPage() {
   const backRef = useRef<HTMLInputElement>(null);
   const [backBusy, setBackBusy] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [wearBusy, setWearBusy] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState("");
   const [studioEnabled, setStudioEnabled] = useState(false);
@@ -122,10 +124,25 @@ export default function ItemPage() {
     }
   }
 
-  async function wore() {
-    await supabase().rpc("mark_worn", { item_ids: [item!.id] });
-    const next = { ...item!, wear_count: item!.wear_count + 1, last_worn: new Date().toISOString().slice(0, 10) };
-    setItem(next); setDraft({ ...draft!, wear_count: next.wear_count, last_worn: next.last_worn });
+  async function reloadWear() {
+    const { data } = await supabase().from("items").select("wear_count, last_worn, prev_worn").eq("id", item!.id).single();
+    if (data) { setItem((i) => (i ? { ...i, ...data } : i)); setDraft((d) => (d ? { ...d, ...data } : d)); }
+  }
+
+  async function wore(undo = false) {
+    setWearBusy(true);
+    try { await (undo ? unmarkWorn([item!.id]) : markWorn([item!.id])); await reloadWear(); }
+    catch (e) { setError((e as Error).message); }
+    finally { setWearBusy(false); }
+  }
+
+  /** Fix the count by hand (e.g. after tapping "I wore this" too often). */
+  async function setWearCount(n: number) {
+    const wear_count = Math.max(0, n);
+    setWearBusy(true);
+    const { error } = await supabase().from("items").update({ wear_count, ...(wear_count === 0 ? { last_worn: null } : {}) }).eq("id", item!.id);
+    if (error) setError(error.message); else await reloadWear();
+    setWearBusy(false);
   }
 
   async function remove() {
@@ -315,12 +332,24 @@ export default function ItemPage() {
               {saved && <span className="text-sm text-mute">Saved</span>}
             </div>
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
-              <p className="text-sm text-mute">
-                Worn {item.wear_count} time{item.wear_count === 1 ? "" : "s"}
-                {item.last_worn && `, last on ${new Date(item.last_worn).toLocaleDateString()}`}
-              </p>
-              <div className="flex gap-2">
-                <button type="button" className="btn btn-ghost" onClick={wore}>I wore this today</button>
+              <div className="flex flex-wrap items-center gap-2 text-sm text-mute">
+                <span>Worn</span>
+                <span className="inline-flex items-center rounded-full shadow-[inset_0_0_0_1px_var(--color-line)]">
+                  <button type="button" className="h-8 w-8 rounded-full text-ink disabled:opacity-40" aria-label="One less" disabled={wearBusy || item.wear_count <= 0} onClick={() => setWearCount(item.wear_count - 1)}>−</button>
+                  <span className="min-w-6 text-center font-semibold tabular-nums text-ink">{item.wear_count}</span>
+                  <button type="button" className="h-8 w-8 rounded-full text-ink disabled:opacity-40" aria-label="One more" disabled={wearBusy} onClick={() => setWearCount(item.wear_count + 1)}>+</button>
+                </span>
+                <span>time{item.wear_count === 1 ? "" : "s"}{item.last_worn && `, last on ${new Date(item.last_worn + "T00:00").toLocaleDateString()}`}</span>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {item.last_worn === localDay() ? (
+                  <>
+                    <span className="inline-flex items-center rounded-full bg-[#e6f4ea] px-3 py-2 text-sm font-medium text-[#1e6b3a]" role="status">✓ Worn today</span>
+                    <button type="button" className="btn btn-ghost" onClick={() => wore(true)} disabled={wearBusy}>Undo</button>
+                  </>
+                ) : (
+                  <button type="button" className="btn btn-ghost" onClick={() => wore()} disabled={wearBusy}>{wearBusy ? "Saving…" : "I wore this today"}</button>
+                )}
                 <button type="button" className="btn btn-danger" onClick={remove}>Remove</button>
               </div>
             </div>

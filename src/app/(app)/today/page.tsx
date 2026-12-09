@@ -11,6 +11,7 @@ import { useAuth } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
 import { bodyOf, displayPath, type Item, type LayoutEntry } from "@/lib/types";
 import { useSignedUrls } from "@/lib/useSignedUrls";
+import { markWorn } from "@/lib/wear";
 import { findCity, locate, savedCity, weatherAt, weatherText, type Weather } from "@/lib/weather";
 import { AVATAR_ENABLED, AvatarView } from "@/features/avatar"; // avatar add-on
 import { OutfitBoard } from "@/components/OutfitBoard";
@@ -177,7 +178,7 @@ function Idea({ idea, byId, occasion, uid }: { idea: TodayOutfit; byId: Record<s
     });
     if (error) { setState(""); alert(error.message); return; }
     if (wear) {
-      await db.rpc("mark_worn", { item_ids: pieces.map((p) => p.id) });
+      await markWorn(pieces.map((p) => p.id)).catch(() => {});
       setState("wearing");
       setTimeout(() => router.push("/outfits"), 900);
     } else setState("saved");

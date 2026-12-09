@@ -545,3 +545,26 @@ create policy "designs own" on public.designs for all to authenticated
 grant select, insert, update, delete on public.designs to authenticated;
 
 notify pgrst, 'reload schema';
+
+-- "I wore this": count each piece at most once a day, and allow undo (December 2026). Safe to run more than once.
+alter table public.items add column if not exists prev_worn date; -- last_worn before the latest wear, for undo
+
+drop function if exists public.mark_worn(uuid[]);
+create or replace function public.mark_worn(item_ids uuid[], day date default current_date)
+returns void language sql security invoker set search_path = public as $$
+  update items
+     set prev_worn = last_worn, last_worn = day, wear_count = wear_count + 1
+   where id = any(item_ids) and owner_id = auth.uid()
+     and last_worn is distinct from day;  -- already counted today: no change
+$$;
+grant execute on function public.mark_worn(uuid[], date) to authenticated;
+
+create or replace function public.unmark_worn(item_ids uuid[], day date default current_date)
+returns void language sql security invoker set search_path = public as $$
+  update items
+     set wear_count = greatest(wear_count - 1, 0), last_worn = prev_worn, prev_worn = null
+   where id = any(item_ids) and owner_id = auth.uid() and last_worn = day;
+$$;
+grant execute on function public.unmark_worn(uuid[], date) to authenticated;
+
+notify pgrst, 'reload schema';

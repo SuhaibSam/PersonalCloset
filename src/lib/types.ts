@@ -46,6 +46,7 @@ export type Item = {
   facing?: string | null; // avatar add-on: shoes, which way the toes point
   wear_count: number;
   last_worn: string | null;
+  prev_worn?: string | null; // for undoing "I wore this"
   created_at: string;
 };
 

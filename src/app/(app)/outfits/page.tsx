@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { OutfitBoard } from "@/components/OutfitBoard";
 import { ShareLookButton } from "@/components/ShareLookButton";
+import { localDay, markWorn, unmarkWorn } from "@/lib/wear";
 import { Empty, PageTitle, Spinner } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
@@ -51,9 +52,10 @@ export default function OutfitsPage() {
     await supabase().from("outfits").update({ status, reply }).eq("id", o.id);
     await load(); await refresh();
   }
-  async function wore(o: Outfit) {
+  async function wore(o: Outfit, undo = false) {
     const ids = o.layout.map((l) => l.item_id).filter((id) => items[id]?.owner_id === uid);
-    await supabase().rpc("mark_worn", { item_ids: ids });
+    try { await (undo ? unmarkWorn(ids) : markWorn(ids)); }
+    catch (e) { alert((e as Error).message); }
     await load();
   }
   async function remove(o: Outfit) {
@@ -138,7 +140,7 @@ const STATUS: Record<Outfit["status"], string> = {
 function OutfitCard({ o, uid, items, urls, people, onRespond, onWore, onRemove }: {
   o: Outfit; uid: string; items: Record<string, Item>; urls: Record<string, string>; people: Record<string, Profile>;
   onRespond: (o: Outfit, s: "accepted" | "declined", reply: string) => void;
-  onWore: (o: Outfit) => void; onRemove: (o: Outfit) => void;
+  onWore: (o: Outfit, undo?: boolean) => Promise<void>; onRemove: (o: Outfit) => void;
 }) {
   const [reply, setReply] = useState("");
   const fromPartner = o.created_by !== uid;
@@ -185,7 +187,7 @@ function OutfitCard({ o, uid, items, urls, people, onRespond, onWore, onRemove }
             </>
           ) : (
             <>
-              {!forPartner && <button className="btn btn-ghost !py-1.5 text-sm" onClick={() => onWore(o)}>I wore this</button>}
+              {!forPartner && <WoreButton o={o} uid={uid} items={items} onWore={onWore} />}
               {o.created_by === uid && <Link className="btn btn-ghost !py-1.5 text-sm" href={`/outfits/edit?id=${o.id}`}>Edit</Link>}
               {hasLook && <ShareLookButton target={look} title={o.title} subtitle={o.occasion} />}
               <button className="btn btn-ghost !py-1.5 text-sm !text-mute" onClick={() => onRemove(o)}>Delete</button>
@@ -194,5 +196,23 @@ function OutfitCard({ o, uid, items, urls, people, onRespond, onWore, onRemove }
         </div>
       </div>
     </article>
+  );
+}
+
+/** "I wore this": shows when it's been counted today, with undo. */
+function WoreButton({ o, uid, items, onWore }: { o: Outfit; uid: string; items: Record<string, Item>; onWore: (o: Outfit, undo?: boolean) => Promise<void> }) {
+  const [busy, setBusy] = useState(false);
+  const mine = o.layout.map((l) => items[l.item_id]).filter((i) => i && i.owner_id === uid);
+  const today = localDay();
+  const worn = mine.length > 0 && mine.every((i) => i.last_worn === today);
+  const go = async (undo: boolean) => { setBusy(true); await onWore(o, undo); setBusy(false); };
+  if (!mine.length) return null;
+  return worn ? (
+    <span className="inline-flex items-center gap-1.5">
+      <span className="inline-flex items-center gap-1 rounded-full bg-[#e6f4ea] px-3 py-1.5 text-sm font-medium text-[#1e6b3a]" role="status">✓ Worn today</span>
+      <button className="btn btn-ghost !py-1.5 text-sm" onClick={() => go(true)} disabled={busy}>{busy ? "…" : "Undo"}</button>
+    </span>
+  ) : (
+    <button className="btn btn-ghost !py-1.5 text-sm" onClick={() => go(false)} disabled={busy}>{busy ? "Saving…" : "I wore this"}</button>
   );
 }
