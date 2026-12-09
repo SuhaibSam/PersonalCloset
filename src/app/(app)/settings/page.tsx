@@ -107,7 +107,7 @@ export default function SettingsPage() {
         <button className="btn btn-primary">Save profile</button>
       </form>
 
-      <InviteFriends />
+      {profile.can_invite && <InviteFriends />}
       <BackupCloset />
       <Link href="/stats" className="mt-5 flex items-center justify-between rounded-2xl bg-paper p-5 hover:shadow-[inset_0_0_0_1px_var(--color-line)]">
         <span><span className="block text-lg font-bold">Wear stats</span><span className="text-sm text-mute">Most worn, never worn, and what your closet is made of.</span></span>

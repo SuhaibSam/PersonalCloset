@@ -39,7 +39,7 @@ export function JoinWithInvite() {
     <main className="mx-auto max-w-sm px-5 py-14">
       <Wordmark />
       <h1 className="mt-10 text-4xl font-extrabold">Enter your invite code</h1>
-      <p className="mt-3 text-mute">Hangtag is for friends. Ask someone who uses it to send you an invite from their Me page.</p>
+      <p className="mt-3 text-mute">Hangtag is invite-only. Ask Suhaib for an invite link or code.</p>
       <form onSubmit={(e) => { e.preventDefault(); redeem(code); }} className="mt-8 space-y-4">
         <label className="block">
           <span className="mb-1 block text-sm font-medium">Invite code</span>

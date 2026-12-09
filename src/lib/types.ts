@@ -5,6 +5,7 @@ export type Profile = {
   share_with_friends: boolean;
   username_confirmed: boolean;
   approved?: boolean; // joined with an invite (or was here before invites)
+  can_invite?: boolean; // the site owner: the only one who can invite people
   created_at: string;
   avatar?: { body?: "women" | "men"; gender?: string } & Record<string, unknown> | null; // body shape for studio photos
 };

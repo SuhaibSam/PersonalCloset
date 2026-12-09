@@ -63,7 +63,7 @@ export function InviteFriends() {
   return (
     <section className="mt-5 rounded-2xl bg-paper p-5">
       <h2 className="text-lg font-bold">Invite a friend</h2>
-      <p className="mt-1 text-sm text-mute">Hangtag is invite-only. Each link lets one person join, and you&apos;ll be friends straight away. Links last 14 days.</p>
+      <p className="mt-1 text-sm text-mute">Hangtag is invite-only, and only you can invite people. Each link lets one person join, and you&apos;ll be friends straight away. Links last 14 days.</p>
       <button className="btn btn-primary mt-4" onClick={create} disabled={busy}>{busy ? "Making a link…" : "Create invite link"}</button>
       <ErrorNote>{error}</ErrorNote>
 

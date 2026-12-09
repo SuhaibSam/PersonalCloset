@@ -476,3 +476,20 @@ create policy "outfits create" on public.outfits for insert to authenticated
   );
 
 notify pgrst, 'reload schema';
+
+-- Only the site owner can invite people (December 2026). Safe to run more than once.
+alter table public.profiles add column if not exists can_invite boolean not null default false;
+update public.profiles set can_invite = true
+ where id in (select id from auth.users where lower(email) = 'suhaib3146@gmail.com');
+
+drop policy if exists "invites create" on public.invites;
+create policy "invites create" on public.invites for insert to authenticated
+  with check (created_by = auth.uid()
+              and coalesce((select can_invite from public.profiles where id = auth.uid()), false));
+
+-- unused invites made by anyone else stop working
+delete from public.invites
+ where used_by is null
+   and created_by not in (select id from public.profiles where can_invite);
+
+notify pgrst, 'reload schema';
