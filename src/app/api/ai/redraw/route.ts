@@ -14,7 +14,7 @@ const SCARF = /\b(hijab|headscarf|head scarf|scarf|shawl|pashmina|shayla|khimar|
 // (worn 3D shape, front view) so pieces line up when combined into an outfit.
 const GHOST = process.env.NEXT_PUBLIC_AVATAR !== "off";
 
-function arrangement(category: string, description: string, back: boolean, wearer: string) {
+function arrangement(category: string, description: string, back: boolean, wearer: string, build = "") {
   const view = back ? "seen from the back (show the back exactly as in the photo)" : "seen straight from the front";
   if (category === "accessory" && SCARF.test(description)) {
     if (GHOST && /\b(hijab|headscarf|head scarf|shayla|khimar|turban)\b/i.test(description)) {
@@ -57,13 +57,13 @@ function arrangement(category: string, description: string, back: boolean, weare
         : tee
           ? `the top is ${torso}, with natural volume and soft shading: the neckline is open and round so the inside back of the neckline and its label area are visible, the short or long sleeves are filled out as rounded 3D openings angled slightly down and away from the body, the hem curving gently around the invisible body instead of lying straight and flat`
           : `the garment is ${torso}, with natural volume and soft shading: the inside back of the neckline visible, sleeves filled out as rounded 3D tubes hanging down slightly away from the body`;
-    return `Show it as a 3D invisible-mannequin (ghost mannequin) e-commerce photo, ${view}. It must NOT be a flat lay: not lying on a surface, not folded, no flat outline. ${part[0].toUpperCase() + part.slice(1)}. The ${wearer} mannequin is completely invisible: no body, no skin, no mannequin parts, no hanger. Smooth and wrinkle-free as if freshly steamed, symmetrical, centred with a small margin around it.`;
+    return `Show it as a 3D invisible-mannequin (ghost mannequin) e-commerce photo, ${view}. It must NOT be a flat lay: not lying on a surface, not folded, no flat outline. ${part[0].toUpperCase() + part.slice(1)}. ${build ? `The invisible mannequin has the body of ${build}: the garment fits that body and drapes naturally over its proportions. ` : ""}The ${wearer} mannequin is completely invisible: no body, no skin, no mannequin parts, no hanger. Smooth and wrinkle-free as if freshly steamed, symmetrical, centred with a small margin around it.`;
   }
   const side = back ? "back side facing the camera (show the back exactly as in the photo)" : "front side facing the camera";
   return `Lay it out perfectly flat and symmetrical, ${side}, smooth and wrinkle-free as if freshly ironed, sleeves and legs straight and neat, centred with a small margin around it.`;
 }
 
-function prompt(description: string, box: number[] | null, backdrop: string, category: string, back: boolean, wearer: string) {
+function prompt(description: string, box: number[] | null, backdrop: string, category: string, back: boolean, wearer: string, build = "") {
   const where = box && box.length === 4
     ? ` It is the item in the region from ${(box[1] / 10).toFixed(0)}% to ${(box[3] / 10).toFixed(0)}% across and ${(box[0] / 10).toFixed(0)}% to ${(box[2] / 10).toFixed(0)}% down the photo.`
     : "";
@@ -72,7 +72,7 @@ function prompt(description: string, box: number[] | null, backdrop: string, cat
     : `Create a professional e-commerce product photo of exactly ONE item from this photo: ${description}.${where}`;
   return `${intro}
 Show ONLY that item. Remove everything else: hangers, people, hands, other clothes behind or next to it, furniture and the background.
-${arrangement(category, description, back, wearer)}
+${arrangement(category, description, back, wearer, build)}
 Background: one plain solid ${BACKDROPS[backdrop]}, completely flat and uniform right up to the edges of the image.
 Soft even studio lighting. Absolutely no shadow (not even a contact shadow under the item), no visible mannequin or stand, no reflection, no floor, no gradient, no vignette.
 Keep the item exactly the same: identical colours, fabric texture, proportions, prints, printed text and lettering, logos, labels, seams, buttons and trims. Do not add, remove or invent any details.`;
@@ -95,7 +95,7 @@ export async function POST(req: Request) {
 
     const res = await generate({
       model: IMAGE_MODEL,
-      contents: [{ role: "user", parts: [{ inlineData: { data: base64, mimeType } }, { text: prompt(description, box, backdrop, category, form.get("side") === "back", form.get("fit") === "women" ? "women's" : form.get("fit") === "men" ? "men's" : "") }] }],
+      contents: [{ role: "user", parts: [{ inlineData: { data: base64, mimeType } }, { text: prompt(description, box, backdrop, category, form.get("side") === "back", form.get("fit") === "women" ? "women's" : form.get("fit") === "men" ? "men's" : "", String(form.get("build") ?? "").replace(/[^\p{L}\p{N} ,()'-]/gu, "").slice(0, 200)) }] }],
       config: {
         responseModalities: ["IMAGE"],
         imageConfig: { aspectRatio: "1:1", imageSize: "1K" },

@@ -112,7 +112,7 @@ function Editor() {
         {AVATAR_ENABLED && view === "avatar" ? (
           layout.length ? (
             <div className="stage mx-auto max-w-md rounded-2xl border border-line p-3">
-              <AvatarView items={layout.map((l) => all[l.item_id]).filter(Boolean)} urls={urls} pathOf={displayPath}
+              <AvatarView items={layout.map((l) => all[l.item_id]).filter(Boolean)} urls={urls} pathOf={displayPath} wearer={wearer?.id}
                 options={avatarOpts} onOptions={setAvatarOpts} />
             </div>
           ) : (

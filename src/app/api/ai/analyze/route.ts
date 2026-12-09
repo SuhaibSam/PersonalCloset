@@ -39,13 +39,15 @@ export async function POST(req: Request) {
   try {
     const { base64, mimeType, form } = await readImage(req);
     const worn = form.get("mode") === "worn";
+    const shop = form.get("mode") === "shop";
     const res = await generate({
       model: VISION_MODEL,
       contents: [{
         role: "user",
         parts: [
           { inlineData: { data: base64, mimeType } },
-          { text: PROMPT + (worn ? "\nThe photo shows a person wearing an outfit: list each piece they are wearing." : "") },
+          { text: PROMPT + (worn ? "\nThe photo shows a person wearing an outfit: list each piece they are wearing." : "")
+            + (shop ? "\nThe photo was taken while shopping: in a store (on a hanger, a rack, a shelf or a mannequin) or a screenshot of an online shop (possibly worn by a model). List only the piece(s) being shown for sale as the main subject. Ignore hangers, racks, price tags, background products, the model's other clothes if one piece is clearly the product, and any website text or buttons." : "") },
         ],
       }],
       config: {

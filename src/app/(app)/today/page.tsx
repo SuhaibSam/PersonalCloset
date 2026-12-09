@@ -187,7 +187,7 @@ function Idea({ idea, byId, occasion, uid }: { idea: TodayOutfit; byId: Record<s
     <article className="rounded-2xl bg-paper p-3">
       <div ref={look} className="stage grid aspect-[3/4] place-items-center rounded-2xl p-3">
         {AVATAR_ENABLED
-          ? <AvatarView compact className="max-h-full w-full" items={pieces} urls={urls} pathOf={displayPath} options={{}} />
+          ? <AvatarView compact className="max-h-full w-full" items={pieces} urls={urls} pathOf={displayPath} options={{}} wearer={uid} />
           : <OutfitBoard layout={layout} items={byId} urls={urls} pathOf={displayPath} />}
       </div>
       <div className="px-1 pt-3">

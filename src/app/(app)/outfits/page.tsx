@@ -89,6 +89,14 @@ export default function OutfitsPage() {
         </span>
         <span className="ml-auto text-xl" aria-hidden="true">›</span>
       </Link>
+      <Link href="/tryon" className="-mt-5 mb-8 flex items-center gap-4 rounded-2xl bg-paper p-4 shadow-[inset_0_0_0_1px_var(--color-line)] hover:shadow-[inset_0_0_0_1px_var(--color-ink)]">
+        <span className="text-3xl" aria-hidden="true">🛍️</span>
+        <span className="min-w-0">
+          <span className="block font-display text-lg font-bold">Try it on before you buy</span>
+          <span className="block text-sm text-mute">See something in a shop on you, with your own clothes.</span>
+        </span>
+        <span className="ml-auto text-xl text-mute" aria-hidden="true">›</span>
+      </Link>
 
       {groups.waiting.length > 0 && (
         <section className="mb-10">
@@ -146,7 +154,7 @@ function OutfitCard({ o, uid, items, urls, people, onRespond, onWore, onRemove }
         /* avatar add-on */
         <div ref={look} className="stage grid aspect-[3/4] place-items-center rounded-2xl p-3">
           <AvatarView compact className="max-h-full w-full" items={o.layout.map((l) => items[l.item_id]).filter(Boolean)} urls={urls} pathOf={displayPath}
-            options={(o.avatar ?? {}) as OutfitAvatarOptions} />
+            options={(o.avatar ?? {}) as OutfitAvatarOptions} wearer={o.owner_id} />
         </div>
       ) : (
         <OutfitBoard layout={o.layout.filter((l) => items[l.item_id])} items={items} urls={urls} pathOf={displayPath} />

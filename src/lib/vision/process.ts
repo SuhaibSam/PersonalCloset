@@ -9,7 +9,7 @@ import {
   resizeMask, straightenAngle, type Box,
 } from "./geometry";
 
-export type Mode = "laid" | "worn";
+export type Mode = "laid" | "worn" | "shop";
 
 export type Candidate = {
   key: string;

@@ -5,6 +5,7 @@ import type { Item } from "@/lib/types";
 import { CX, WIDTH, type OutfitAvatarOptions } from "./config";
 import { measure, type Measure } from "./measure";
 import { buildLook, type Draw } from "./rules";
+import { useWearerShape } from "./shape";
 
 type Props = {
   items: Item[]; // in the order they were added to the outfit
@@ -13,11 +14,13 @@ type Props = {
   options?: OutfitAvatarOptions;
   onOptions?: (o: OutfitAvatarOptions) => void; // editable when given
   compact?: boolean; // outfit cards: no notes or controls
+  wearer?: string | null; // whose body proportions to use (their measurements, if they've added them)
   className?: string;
 };
 
 /** The outfit on an invisible mannequin, with accessories as tiles beside it. */
-export function AvatarView({ items, urls, pathOf, options = {}, onOptions, compact, className = "" }: Props) {
+export function AvatarView({ items, urls, pathOf, options = {}, onOptions, compact, wearer, className = "" }: Props) {
+  const shape = useWearerShape(wearer);
   const raw = useId();
   const id = "lk" + raw.replace(/[^a-zA-Z0-9]/g, "");
   const [measures, setMeasures] = useState<Map<string, Measure>>(new Map());
@@ -38,7 +41,7 @@ export function AvatarView({ items, urls, pathOf, options = {}, onOptions, compa
     return () => { alive = false; };
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const look = useMemo(() => buildLook(items, measures, options), [items, measures, options]);
+  const look = useMemo(() => buildLook(items, measures, options, shape), [items, measures, options, shape]);
 
   // Frame: the outfit's own height, with tiles stacked beside it.
   const pad = 30;

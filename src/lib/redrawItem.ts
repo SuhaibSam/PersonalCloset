@@ -27,7 +27,9 @@ export async function makeStudioCutout(item: Item, token: string): Promise<Blob>
   // clothes use their shape, not yours.
   const { data: owner } = await supabase().from("profiles").select("avatar").eq("id", item.owner_id).maybeSingle();
   const body = bodyOf(owner?.avatar as Profile["avatar"]);
-  const img = await aiRedraw(photo, { description: describeItem(item), color: item.color ?? "", box_2d: null, category: item.category, fit: body }, token);
+  const { data: shape } = await supabase().rpc("body_shape", { uid: item.owner_id });
+  const build = (shape as { build?: string } | null)?.build ?? "";
+  const img = await aiRedraw(photo, { description: describeItem(item), color: item.color ?? "", box_2d: null, category: item.category, fit: body, build }, token);
   return cutoutFromStudio(img);
 }
 

@@ -3,9 +3,9 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
-import { aiStatus, setDefaultBody } from "@/lib/ai";
+import { aiStatus, setDefaultBody, setDefaultBuild } from "@/lib/ai";
 import { useAuth } from "@/lib/auth";
-import { isConfigured } from "@/lib/supabase";
+import { isConfigured, supabase } from "@/lib/supabase";
 import { bodyOf } from "@/lib/types";
 import { ChooseUsername } from "./ChooseUsername";
 import { JoinWithInvite } from "./JoinWithInvite";
@@ -37,6 +37,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   useEffect(() => { if (session) aiStatus(); }, [session]);
   useEffect(() => { setDefaultBody(bodyOf(profile?.avatar)); }, [profile]);
+  useEffect(() => {
+    if (!profile?.id) return;
+    supabase().rpc("body_shape", { uid: profile.id }).then(({ data }) => setDefaultBuild((data as { build?: string } | null)?.build));
+  }, [profile?.id]);
 
   useEffect(() => {
     if (ready && isConfigured && !session) router.replace(`/login?next=${encodeURIComponent(path)}`);

@@ -4,7 +4,13 @@
 // shirt's shoulders, a waistband and a hem can be lined up directly.
 
 import type { Item } from "@/lib/types";
-import { COLLAR, CX, HEM, LEG, S, SHOULDER, WAIST, WAISTBAND, type OutfitAvatarOptions } from "./config";
+import { COLLAR, CX, DEFAULT_SHAPE, S, SHOULDER, type MannequinShape, type OutfitAvatarOptions } from "./config";
+
+// The wearer's proportions (set at the start of buildLook; everything here runs in one go).
+let WAIST = COLLAR + S * DEFAULT_SHAPE.torso;
+let HEM = DEFAULT_SHAPE.hem;
+let WAISTBAND = DEFAULT_SHAPE.waistband;
+let LEG = DEFAULT_SHAPE.leg;
 import type { Measure } from "./measure";
 
 export type Slot =
@@ -111,7 +117,11 @@ function fitTop(mm: Measure, widthFactor: number, shoulderOffset = 0): { rect: R
   return { rect, hemW };
 }
 
-export function buildLook(items: Item[], measures: Map<string, Measure>, opts: OutfitAvatarOptions): Look {
+export function buildLook(items: Item[], measures: Map<string, Measure>, opts: OutfitAvatarOptions, shape: MannequinShape = DEFAULT_SHAPE): Look {
+  WAIST = COLLAR + S * shape.torso;
+  HEM = shape.hem;
+  WAISTBAND = shape.waistband;
+  LEG = shape.leg;
   const notes: string[] = [];
   const draws: Draw[] = [];
   const tiles: Tile[] = [];

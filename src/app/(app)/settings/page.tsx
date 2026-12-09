@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { BackupCloset } from "@/components/BackupCloset";
+import { BodyMeasurements } from "@/components/BodyMeasurements";
 import { InviteFriends } from "@/components/InviteFriends";
 import { Avatar, ErrorNote, PageTitle } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
@@ -107,6 +108,7 @@ export default function SettingsPage() {
         <button className="btn btn-primary">Save profile</button>
       </form>
 
+      <BodyMeasurements />
       {profile.can_invite && <InviteFriends />}
       <BackupCloset />
       <Link href="/stats" className="mt-5 flex items-center justify-between rounded-2xl bg-paper p-5 hover:shadow-[inset_0_0_0_1px_var(--color-line)]">

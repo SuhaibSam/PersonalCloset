@@ -493,3 +493,29 @@ delete from public.invites
    and created_by not in (select id from public.profiles where can_invite);
 
 notify pgrst, 'reload schema';
+
+-- Body measurements (December 2026). Optional, private. Safe to run more than once.
+-- The numbers are only ever readable by their owner. The mannequin shape worked out
+-- from them (proportions, no measurements) is also readable by a partner, so outfits
+-- they make for you use your shape.
+create table if not exists public.body_profiles (
+  user_id uuid primary key references public.profiles (id) on delete cascade,
+  units text not null default 'cm' check (units in ('cm', 'in')),
+  measurements jsonb not null default '{}'::jsonb, -- always stored in cm
+  shape jsonb, -- proportions for the mannequin + a short build description for the AI
+  updated_at timestamptz not null default now()
+);
+alter table public.body_profiles enable row level security;
+drop policy if exists "body own" on public.body_profiles;
+create policy "body own" on public.body_profiles for all to authenticated
+  using (user_id = auth.uid()) with check (user_id = auth.uid());
+grant select, insert, update, delete on public.body_profiles to authenticated;
+
+create or replace function public.body_shape(uid uuid)
+returns jsonb language sql stable security definer set search_path = public as $$
+  select shape from body_profiles
+   where user_id = uid and (uid = auth.uid() or public.are_partners(auth.uid(), uid));
+$$;
+grant execute on function public.body_shape(uuid) to authenticated;
+
+notify pgrst, 'reload schema';

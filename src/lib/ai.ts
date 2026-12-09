@@ -71,13 +71,20 @@ export async function aiAnalyze(photo: Blob, mode: string, token: string): Promi
 // The signed-in person's body shape (Me → Studio photos), used when an item is unisex.
 let defaultBody = "";
 export const setDefaultBody = (b?: string | null) => { defaultBody = b ?? ""; };
+// …and their build from Me → Your measurements (e.g. "a tall man with broad shoulders"), if added.
+let defaultBuild = "";
+export const setDefaultBuild = (b?: string | null) => { defaultBuild = b ?? ""; };
 
-export async function aiRedraw(photo: Blob, item: Pick<AiItem, "description" | "color"> & { box_2d?: number[] | null; category?: string; backdrop?: string; side?: "front" | "back"; fit?: string }, token: string): Promise<Blob> {
+export async function aiRedraw(photo: Blob, item: Pick<AiItem, "description" | "color"> & { box_2d?: number[] | null; category?: string; backdrop?: string; side?: "front" | "back"; fit?: string; build?: string }, token: string): Promise<Blob> {
   const form = new FormData();
   form.append("category", item.category ?? "");
   form.append("backdrop", item.backdrop ?? "");
   form.append("side", item.side ?? "front");
-  form.append("fit", item.fit === "women" || item.fit === "men" ? item.fit : defaultBody);
+  const fit = item.fit === "women" || item.fit === "men" ? item.fit : defaultBody;
+  form.append("fit", fit);
+  // the person's own build, unless the piece is clearly cut for someone else (a man's shirt bought for a partner)
+  const build = item.build ?? (fit && defaultBody && fit !== defaultBody ? "" : defaultBuild);
+  form.append("build", build);
   form.append("image", photo, "photo.jpg");
   form.append("description", item.description);
   form.append("color", item.color ?? "");
