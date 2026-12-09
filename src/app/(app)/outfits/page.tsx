@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { OutfitBoard } from "@/components/OutfitBoard";
+import { ShareLookButton } from "@/components/ShareLookButton";
 import { Empty, PageTitle, Spinner } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
@@ -80,6 +81,15 @@ export default function OutfitsPage() {
         Outfits
       </PageTitle>
 
+      <Link href="/today" className="mb-8 flex items-center gap-4 rounded-2xl bg-ink p-4 text-white hover:bg-cobalt">
+        <span className="text-3xl" aria-hidden="true">🌤️</span>
+        <span className="min-w-0">
+          <span className="block font-display text-lg font-bold">What should I wear today?</span>
+          <span className="block text-sm text-white/75">Outfit ideas from your closet for today&apos;s weather.</span>
+        </span>
+        <span className="ml-auto text-xl" aria-hidden="true">›</span>
+      </Link>
+
       {groups.waiting.length > 0 && (
         <section className="mb-10">
           <h2 className="mb-3 text-xl font-bold text-rose">Picked out for you</h2>
@@ -127,12 +137,14 @@ function OutfitCard({ o, uid, items, urls, people, onRespond, onWore, onRemove }
   const forPartner = o.owner_id !== uid;
   const creator = people[o.created_by], wearer = people[o.owner_id];
   const missing = o.layout.filter((l) => !items[l.item_id]).length;
+  const look = useRef<HTMLDivElement>(null);
+  const hasLook = AVATAR_ENABLED && o.layout.some((l) => items[l.item_id]);
 
   return (
     <article className={`rounded-2xl bg-paper p-3 ${o.status === "suggested" && !forPartner ? "ring-2 ring-rose" : ""}`}>
-      {AVATAR_ENABLED && o.layout.some((l) => items[l.item_id]) ? (
+      {hasLook ? (
         /* avatar add-on */
-        <div className="stage grid aspect-[3/4] place-items-center rounded-2xl p-3">
+        <div ref={look} className="stage grid aspect-[3/4] place-items-center rounded-2xl p-3">
           <AvatarView compact className="max-h-full w-full" items={o.layout.map((l) => items[l.item_id]).filter(Boolean)} urls={urls} pathOf={displayPath}
             options={(o.avatar ?? {}) as OutfitAvatarOptions} />
         </div>
@@ -167,6 +179,7 @@ function OutfitCard({ o, uid, items, urls, people, onRespond, onWore, onRemove }
             <>
               {!forPartner && <button className="btn btn-ghost !py-1.5 text-sm" onClick={() => onWore(o)}>I wore this</button>}
               {o.created_by === uid && <Link className="btn btn-ghost !py-1.5 text-sm" href={`/outfits/edit?id=${o.id}`}>Edit</Link>}
+              {hasLook && <ShareLookButton target={look} title={o.title} subtitle={o.occasion} />}
               <button className="btn btn-ghost !py-1.5 text-sm !text-mute" onClick={() => onRemove(o)}>Delete</button>
             </>
           )}

@@ -4,6 +4,7 @@ export type Profile = {
   display_name: string;
   share_with_friends: boolean;
   username_confirmed: boolean;
+  approved?: boolean; // joined with an invite (or was here before invites)
   created_at: string;
   avatar?: { body?: "women" | "men"; gender?: string } & Record<string, unknown> | null; // body shape for studio photos
 };

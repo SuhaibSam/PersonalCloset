@@ -131,10 +131,11 @@ export default function ItemPage() {
   async function remove() {
     if (!confirm(`Remove “${item!.name}” from your closet? This can't be undone.`)) return;
     const db = supabase();
-    const paths = [item!.image_path, item!.studio_path, item!.back_path, item!.back_original_path].filter(Boolean) as string[];
-    await db.storage.from(BUCKET).remove(paths);
+    // delete the item first, then all of its pictures (so a failed delete never leaves an item without photos)
     const { error } = await db.from("items").delete().eq("id", item!.id);
     if (error) return setError(error.message);
+    const paths = [item!.image_path, item!.original_path, item!.studio_path, item!.back_path, item!.back_original_path].filter(Boolean) as string[];
+    await db.storage.from(BUCKET).remove(paths);
     router.replace("/closet");
   }
 

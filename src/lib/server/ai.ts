@@ -95,6 +95,11 @@ export async function guard(req: Request, reserve: number) {
   if (!aiConfigured()) return { error: json({ error: "AI isn't set up on this site." }, 501) };
   const user = await requestUser(req);
   if (!user) return { error: json({ error: "Sign in first." }, 401) };
+  // Only members who joined with an invite can use AI (it's billed to the site owner).
+  const { data: me, error: meErr } = await admin().from("profiles").select("approved").eq("id", user.id).maybeSingle();
+  if (!meErr && me && (me as { approved?: boolean }).approved === false) {
+    return { error: json({ error: "Join with an invite code to use AI.", code: "invite" }, 403) };
+  }
   const spent = await spentThisMonth();
   if (spent + reserve > MONTHLY_LIMIT) {
     return { error: json({ error: "This month's AI budget is used up. Hangtag will use the free on-device method until next month.", code: "budget" }, 402) };

@@ -364,3 +364,115 @@ alter table public.profiles add column if not exists avatar jsonb; -- {gender, s
 alter table public.outfits add column if not exists avatar jsonb;  -- {tucked}
 alter table public.items add column if not exists facing text;     -- shoes: which way the toes point (left/right/front)
 notify pgrst, 'reload schema';
+
+-- ═════════════════════════════════════════════════════════════════════════════
+-- Security fixes + invite-only joining (December 2026). Safe to run more than once.
+-- ═════════════════════════════════════════════════════════════════════════════
+
+-- Requests: only their status can be changed, never who they're between
+revoke update on public.friendships, public.partnerships from authenticated;
+grant update (status) on public.friendships, public.partnerships to authenticated;
+
+-- Outfits: who wears it and who made it are fixed once it's created
+revoke update on public.outfits from authenticated;
+grant update (title, occasion, note, planned_for, status, reply, layout, avatar)
+  on public.outfits to authenticated;
+
+-- Members: people only get in with an invite. Everyone who's already here is let in.
+do $$
+begin
+  if not exists (select 1 from information_schema.columns
+                 where table_schema = 'public' and table_name = 'profiles' and column_name = 'approved') then
+    alter table public.profiles add column approved boolean not null default false;
+    update public.profiles set approved = true;
+  end if;
+end $$;
+
+-- People can edit their own profile, but can't let themselves in
+revoke update on public.profiles from authenticated;
+grant update (username, display_name, share_with_friends, username_confirmed, avatar)
+  on public.profiles to authenticated;
+
+create or replace function public.is_approved(uid uuid)
+returns boolean language sql stable security definer set search_path = public as $$
+  select coalesce((select approved from profiles where id = uid), false);
+$$;
+grant execute on function public.is_approved(uuid) to authenticated;
+
+-- Invites: single-use codes, valid for 14 days
+create table if not exists public.invites (
+  code text primary key default upper(substr(encode(gen_random_bytes(8), 'hex'), 1, 8)),
+  created_by uuid not null references public.profiles (id) on delete cascade,
+  created_at timestamptz not null default now(),
+  expires_at timestamptz not null default now() + interval '14 days',
+  used_by uuid references public.profiles (id) on delete set null,
+  used_at timestamptz
+);
+alter table public.invites enable row level security;
+drop policy if exists "invites read own" on public.invites;
+create policy "invites read own" on public.invites for select to authenticated
+  using (created_by = auth.uid());
+drop policy if exists "invites create" on public.invites;
+create policy "invites create" on public.invites for insert to authenticated
+  with check (created_by = auth.uid() and public.is_approved(auth.uid()));
+drop policy if exists "invites delete own" on public.invites;
+create policy "invites delete own" on public.invites for delete to authenticated
+  using (created_by = auth.uid() and used_by is null);
+grant select, delete on public.invites to authenticated;
+grant insert (created_by) on public.invites to authenticated;
+
+-- Who an invite is from (shown on the join page, before signing in)
+create or replace function public.invite_info(invite text)
+returns text language sql stable security definer set search_path = public as $$
+  select coalesce(nullif(p.display_name, ''), p.username)
+  from invites i join profiles p on p.id = i.created_by
+  where i.code = upper(trim(invite)) and i.used_by is null and i.expires_at > now();
+$$;
+grant execute on function public.invite_info(text) to anon, authenticated;
+
+-- Use an invite: lets you in and makes you friends with whoever invited you
+create or replace function public.redeem_invite(invite text)
+returns text language plpgsql security definer set search_path = public as $$
+declare
+  me uuid := auth.uid();
+  inv invites;
+begin
+  if me is null then raise exception 'Sign in first.'; end if;
+  if (select approved from profiles where id = me) then return 'already'; end if;
+  select * into inv from invites
+   where code = upper(trim(invite)) and used_by is null and expires_at > now()
+   for update;
+  if not found then raise exception 'That invite code isn''t valid, or it has already been used.'; end if;
+  update invites set used_by = me, used_at = now() where code = inv.code;
+  update profiles set approved = true where id = me;
+  insert into friendships (requester_id, addressee_id, status)
+  values (inv.created_by, me, 'accepted')
+  on conflict ((least(requester_id, addressee_id)), (greatest(requester_id, addressee_id)))
+  do update set status = 'accepted';
+  return (select coalesce(nullif(display_name, ''), username) from profiles where id = inv.created_by);
+end;
+$$;
+grant execute on function public.redeem_invite(text) to authenticated;
+
+-- Only members can add clothes, upload photos, send requests and make outfits
+drop policy if exists "items insert own" on public.items;
+create policy "items insert own" on public.items for insert to authenticated
+  with check (owner_id = auth.uid() and public.is_approved(auth.uid()));
+drop policy if exists "wardrobe upload own" on storage.objects;
+create policy "wardrobe upload own" on storage.objects for insert to authenticated
+  with check (bucket_id = 'wardrobe' and (storage.foldername(name))[1] = auth.uid()::text
+              and public.is_approved(auth.uid()));
+drop policy if exists "friendships request" on public.friendships;
+create policy "friendships request" on public.friendships for insert to authenticated
+  with check (requester_id = auth.uid() and status = 'pending' and public.is_approved(auth.uid()));
+drop policy if exists "partnerships request" on public.partnerships;
+create policy "partnerships request" on public.partnerships for insert to authenticated
+  with check (requester_id = auth.uid() and status = 'pending' and public.is_approved(auth.uid()));
+drop policy if exists "outfits create" on public.outfits;
+create policy "outfits create" on public.outfits for insert to authenticated
+  with check (
+    created_by = auth.uid() and public.is_approved(auth.uid())
+    and (owner_id = auth.uid() or public.are_partners(auth.uid(), owner_id))
+  );
+
+notify pgrst, 'reload schema';

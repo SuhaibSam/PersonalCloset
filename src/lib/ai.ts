@@ -93,3 +93,17 @@ export async function aiReadLabel(photo: Blob, token: string): Promise<LabelInfo
   const r = await post("/api/ai/label", token, form);
   return r.json();
 }
+
+export type TodayOutfit = { title: string; why: string; item_ids: string[] };
+
+/** Outfit ideas for today from the person's own closet (about 0.04 AED). */
+export async function aiToday(input: { items: unknown[]; weather: string; occasion: string; note?: string; today: string; body?: string; avoid?: string[][] }, token: string): Promise<TodayOutfit[]> {
+  const r = await fetch("/api/ai/today", {
+    method: "POST",
+    headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+    body: JSON.stringify(input),
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new AiError(j.error ?? `AI request failed (${r.status})`, j.code);
+  return j.outfits ?? [];
+}

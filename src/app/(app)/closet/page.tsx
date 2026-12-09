@@ -80,6 +80,7 @@ export default function ClosetPage() {
             {selecting
               ? <button className="btn btn-ghost" onClick={stopSelecting} disabled={busy}>Done</button>
               : <button className="btn btn-ghost" onClick={() => setSelecting(true)}>Select</button>}
+            {!selecting && <Link href="/stats" className="btn btn-ghost">Stats</Link>}
             <Link href="/add" className="btn btn-primary hidden md:inline-flex">+ Add clothes</Link>
           </div>
         )}

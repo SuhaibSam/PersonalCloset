@@ -8,6 +8,7 @@ import { useAuth } from "@/lib/auth";
 import { isConfigured } from "@/lib/supabase";
 import { bodyOf } from "@/lib/types";
 import { ChooseUsername } from "./ChooseUsername";
+import { JoinWithInvite } from "./JoinWithInvite";
 import { LoadingScreen, useIntroDone } from "./LoadingScreen";
 import { SetupNotice } from "./SetupNotice";
 import { Wordmark } from "./ui";
@@ -46,6 +47,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return <LoadingScreen />;
   }
 
+  if (profile && profile.approved === false) return <JoinWithInvite />;
   if (profile && profile.username_confirmed === false) return <ChooseUsername />;
 
   const active = (href: string) => path === href || path.startsWith(href + "/");
