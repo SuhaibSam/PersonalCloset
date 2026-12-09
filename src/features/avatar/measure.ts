@@ -15,6 +15,8 @@ export type Measure = {
   rowWidthAt: (y: number) => number;
   /** The solid runs (left/right px) in the row at height `y` px, left to right. */
   runsAt: (y: number) => { l: number; r: number }[];
+  /** Lowest solid point (px) in the column at `x` px, or null if the column is empty. */
+  bottomAt: (x: number) => number | null;
 };
 
 const cache = new Map<string, Promise<Measure | null>>();
@@ -84,5 +86,12 @@ async function load(url: string): Promise<Measure | null> {
     return out;
   };
 
-  return { w: bmp.width, h: bmp.height, box: { x0: x0 * k, y0: y0 * k, x1: (x1 + 1) * k, y1: (y1 + 1) * k }, runAt, firstRowWider, rowWidthAt, runsAt };
+  const colBottom = new Int32Array(W).fill(-1);
+  for (let x = x0; x <= x1; x++) for (let y = y1; y >= y0; y--) if (solid(x, y)) { colBottom[x] = y; break; }
+  const bottomAt = (xPx: number) => {
+    const x = Math.min(x1, Math.max(x0, Math.round(xPx * scale)));
+    return colBottom[x] < 0 ? null : (colBottom[x] + 1) * k;
+  };
+
+  return { w: bmp.width, h: bmp.height, box: { x0: x0 * k, y0: y0 * k, x1: (x1 + 1) * k, y1: (y1 + 1) * k }, runAt, firstRowWider, rowWidthAt, runsAt, bottomAt };
 }

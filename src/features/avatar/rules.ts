@@ -192,6 +192,13 @@ export function buildLook(items: Item[], measures: Map<string, Measure>, opts: O
   addTop(innerTop, "inner");
   addTop(mainTop, "top");
 
+  // A top worn over the trousers hides them up to its hem: trousers wider than the
+  // top (jeans' hips, a slim T-shirt) mustn't peek out beside it.
+  const over = [...draws].reverse().find((d) => (d.slot === "top" || d.slot === "inner") && !d.clipPath && !(d.slot === "inner" && mainTop));
+  const pants = draws.find((d) => d.slot === "bottoms");
+  const overMm = over && m(over.item);
+  if (over && pants && overMm && !(tucked && tuckable(over.item))) pants.clipPath = belowHem(overMm, over.rect);
+
   const outer = last("outer"), om = m(outer);
   if (outer && om) {
     const { rect } = fitTop(om, 1.08, -4);
@@ -278,6 +285,42 @@ export function buildLook(items: Item[], measures: Map<string, Measure>, opts: O
   if (!isFinite(y0)) { y0 = COLLAR - 40; y1 = COLLAR + S * 2; }
 
   return { draws, tiles, notes: [...new Set(notes)], hasTopAndBottom: anyTop && Boolean(bottoms), canTuck, bounds: { y0, y1 } };
+}
+
+/** The top's body (without sleeves) near its hem, in image px. */
+function bodyNearHem(mm: Measure) {
+  let narrow = mm.runAt(0.94);
+  for (const f of [0.6, 0.7, 0.8, 0.9]) {
+    const r = mm.runAt(f);
+    if (r.r - r.l < narrow.r - narrow.l) narrow = r;
+  }
+  const yHem = mm.box.y1 - (mm.box.y1 - mm.box.y0) * 0.03;
+  const cx = (narrow.l + narrow.r) / 2;
+  const runs = mm.runsAt(yHem);
+  const at = runs.find((r) => r.l <= cx && r.r >= cx);
+  // a hem much wider than the body means a sleeve touches it there: use the body's own width
+  return at && at.r - at.l <= (narrow.r - narrow.l) * 1.35 ? { l: Math.min(at.l, narrow.l), r: Math.max(at.r, narrow.r) } : narrow;
+}
+
+/** Clip for trousers under an untucked top: only what's below the top's hem shows. */
+function belowHem(mm: Measure, rect: Rect) {
+  const s = rect.w / mm.w;
+  const body = bodyNearHem(mm);
+  const pts: [number, number][] = [];
+  const n = 24;
+  for (let i = 0; i <= n; i++) {
+    const x = body.l + ((body.r - body.l) * i) / n;
+    const b = mm.bottomAt(x);
+    if (b !== null) pts.push([rect.x + x * s, rect.y + b * s - 3]); // a little under the hem, so no gap shows
+  }
+  if (pts.length < 2) return undefined;
+  const f = (v: number) => v.toFixed(1);
+  const [xl, yl] = pts[0], [xr, yr] = pts[pts.length - 1];
+  const hem = pts.slice().reverse().map(([x, y]) => `L${f(x)},${f(y)}`).join(" ");
+  return [
+    "M-2000,-2000 H3000 V4000 H-2000 Z",
+    `M-2000,-2000 H3000 V${f(yr)} H${f(xr)} ${hem} L${f(xl)},${f(yl)} H-2000 Z`, // everything above the hem: hidden (even-odd)
+  ].join(" ");
 }
 
 /**

@@ -75,7 +75,8 @@ Show ONLY that item. Remove everything else: hangers, people, hands, other cloth
 ${arrangement(category, description, back, wearer, build)}
 Background: one plain solid ${BACKDROPS[backdrop]}, completely flat and uniform right up to the edges of the image.
 Soft even studio lighting. Absolutely no shadow (not even a contact shadow under the item), no visible mannequin or stand, no reflection, no floor, no gradient, no vignette.
-Keep the item exactly the same: identical colours, fabric texture, proportions, prints, printed text and lettering, logos, labels, seams, buttons and trims. Do not add, remove or invent any details.`;
+Keep the item exactly the same: identical colours, fabric texture, proportions, prints, printed text and lettering, logos, labels, seams, buttons and trims. Do not add, remove or invent any details.
+Prints, text and logos must read the right way round, exactly as on the real item: never mirrored or flipped.`;
 }
 
 export async function POST(req: Request) {
