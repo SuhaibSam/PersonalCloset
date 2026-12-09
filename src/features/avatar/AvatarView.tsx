@@ -92,7 +92,7 @@ export function AvatarView({ items, urls, pathOf, options = {}, onOptions, compa
 
       {!compact && (onOptions || look.notes.length > 0) && (
         <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
-          {onOptions && look.hasTopAndBottom && (
+          {onOptions && look.hasTopAndBottom && look.canTuck && (
             <label className="flex items-center gap-2">
               <input type="checkbox" checked={Boolean(options.tucked)} onChange={(e) => onOptions({ ...options, tucked: e.target.checked })} />
               Tuck the top in
@@ -110,10 +110,12 @@ function Piece({ d, url, id, shadow }: { d: Draw; url: string; id: string; shado
   const flip = d.flip ? `translate(${2 * (x + w / 2)} 0) scale(-1 1)` : undefined;
   return (
     <g filter={`url(#${shadow})`}>
-      {d.clipRect && (
-        <clipPath id={`${id}-c`}><rect x={d.clipRect.x} y={d.clipRect.y} width={d.clipRect.w} height={d.clipRect.h} /></clipPath>
+      {(d.clipRect || d.clipPath) && (
+        <clipPath id={`${id}-c`}>
+          {d.clipPath ? <path d={d.clipPath} /> : <rect x={d.clipRect!.x} y={d.clipRect!.y} width={d.clipRect!.w} height={d.clipRect!.h} />}
+        </clipPath>
       )}
-      <g clipPath={d.clipRect ? `url(#${id}-c)` : undefined}>
+      <g clipPath={d.clipRect || d.clipPath ? `url(#${id}-c)` : undefined}>
         <image href={url} x={x} y={y} width={w} height={h} preserveAspectRatio="none" transform={flip} />
       </g>
     </g>

@@ -19,17 +19,21 @@ export type Draw = {
   slot: Slot;
   z: number;
   rect: Rect; // where the whole picture is drawn
-  clipRect?: Rect; // only show this part (tucked-in top, body of an under-layer)
+  clipRect?: Rect; // only show this part (body of an under-layer)
+  clipPath?: string; // only show inside this SVG path (a tucked-in top)
   flip?: boolean; // mirror horizontally (shoes all point the same way)
 };
 
 /** Accessories shown as tiles beside the outfit (like "shop the look"). */
 export type Tile = { item: Item; big: boolean };
 
-export type Look = { draws: Draw[]; tiles: Tile[]; notes: string[]; hasTopAndBottom: boolean; bounds: { y0: number; y1: number } };
+export type Look = { draws: Draw[]; tiles: Tile[]; notes: string[]; hasTopAndBottom: boolean; canTuck: boolean; bounds: { y0: number; y1: number } };
 
 const words = (item: Item) => [item.name, ...(item.tags ?? []), item.ai_description ?? ""].join(" ").toLowerCase();
 const INNER = /\b(t-?shirt|tee|tank|vest|camisole|cami|undershirt|singlet)\b/;
+// Worn over the waistband, never tucked in.
+const NO_TUCK = /\b(hoodies?|hooded|sweatshirts?|sweaters?|jumpers?|pullovers?|cardigans?|fleece|jackets?|blazers?|coats?|overshirts?|shackets?|gilets?|kurtas?|tunics?|ponchos?|kaftans?)\b/;
+const tuckable = (it: Item) => !NO_TUCK.test([it.name, ...(it.tags ?? [])].join(" ").toLowerCase());
 
 /** Which part of the outfit an item is. */
 export function slotOf(item: Item): Slot {
@@ -130,33 +134,11 @@ export function buildLook(items: Item[], measures: Map<string, Measure>, opts: O
   const bottoms = last("bottoms");
   const dress = last("dress") ?? last("robe");
   const hijab = last("hijab");
-  const tucked = Boolean(opts.tucked) && Boolean(bottoms);
   const anyTop = Boolean(mainTop || innerTop);
-  const tuckClip: Rect = { x: -1000, y: -1000, w: 3000, h: 1000 + WAIST + S * 0.1 };
   const hems: number[] = [];
 
-  const addTop = (it: Item | undefined, slot: "top" | "inner") => {
-    const mm = m(it); if (!it || !mm) return;
-    const { rect } = fitTop(mm, slot === "inner" ? 0.95 : 1, slot === "inner" ? 4 : 0);
-    let clipRect = tucked ? tuckClip : undefined;
-    if (slot === "inner" && mainTop) {
-      // an under-layer only shows at the collar and hem, never its sleeves
-      const body = { x: CX - S * 0.4, w: S * 0.8 };
-      clipRect = clipRect ? { ...clipRect, x: body.x, w: body.w } : { x: body.x, y: -1000, w: body.w, h: 3000 };
-    }
-    draws.push({ item: it, slot, z: tucked ? (slot === "inner" ? 21 : 22) : (slot === "inner" ? 28 : 30), rect, clipRect });
-    if (!tucked) hems.push(itemBox(mm, rect).y1);
-  };
-  addTop(innerTop, "inner");
-  addTop(mainTop, "top");
-
-  const outer = last("outer"), om = m(outer);
-  if (outer && om) {
-    const { rect } = fitTop(om, 1.08, -4);
-    draws.push({ item: outer, slot: "outer", z: 45, rect });
-    hems.push(itemBox(om, rect).y1);
-  }
-
+  // ── trousers / skirt first: a tucked-in top is fitted to their waistband ──
+  let band: { top: number; l: number; r: number } | undefined;
   for (const s of ["tights", "bottoms"] as const) {
     const it = s === "tights" ? last("tights") : bottoms, mm = m(it);
     if (!it || !mm) continue;
@@ -171,7 +153,40 @@ export function buildLook(items: Item[], measures: Map<string, Measure>, opts: O
     }
     const rect = place(mm, target, run.r - run.l, { x: mid(run), y: mm.box.y0 }, { x: CX, y: WAIST - 4 });
     draws.push({ item: it, slot: s, z: s === "tights" ? 18 : 25, rect });
+    if (s === "bottoms") band = { top: itemBox(mm, rect).y0, l: rect.x + run.l * (rect.w / mm.w), r: rect.x + run.r * (rect.w / mm.w) };
     hems.push(itemBox(mm, rect).y1);
+  }
+
+
+  const canTuck = Boolean(bottoms) && [mainTop, innerTop].some((t) => t && tuckable(t));
+  const tucked = Boolean(opts.tucked) && canTuck && Boolean(band);
+  if (opts.tucked && bottoms && anyTop && !canTuck) notes.push("Hoodies, sweaters and jackets are worn untucked.");
+
+  const addTop = (it: Item | undefined, slot: "top" | "inner") => {
+    const mm = m(it); if (!it || !mm) return;
+    const { rect } = fitTop(mm, slot === "inner" ? 0.95 : 1, slot === "inner" ? 4 : 0);
+    const tuck = tucked && tuckable(it) ? band : undefined;
+    let clipRect: Rect | undefined, clipPath: string | undefined;
+    if (slot === "inner" && mainTop) {
+      // an under-layer only shows at the collar and hem, never its sleeves
+      const body = { x: CX - S * 0.4, w: S * 0.8 };
+      clipRect = { x: body.x, y: -1000, w: body.w, h: tuck ? 1000 + tuck.top + (tuck.r - tuck.l) * 0.12 : 3000 };
+    } else if (tuck) {
+      clipPath = tuckPath(mm, rect, tuck);
+    }
+    // Tucked: drawn just above the trousers, so it fills the waistband opening and
+    // its lower edge reads as going in under the waistband.
+    draws.push({ item: it, slot, z: tuck ? (slot === "inner" ? 25.4 : 25.6) : (slot === "inner" ? 28 : 30), rect, clipRect, clipPath });
+    if (!tuck) hems.push(itemBox(mm, rect).y1);
+  };
+  addTop(innerTop, "inner");
+  addTop(mainTop, "top");
+
+  const outer = last("outer"), om = m(outer);
+  if (outer && om) {
+    const { rect } = fitTop(om, 1.08, -4);
+    draws.push({ item: outer, slot: "outer", z: 45, rect });
+    hems.push(itemBox(om, rect).y1);
   }
 
   if (dress && m(dress)) {
@@ -252,5 +267,30 @@ export function buildLook(items: Item[], measures: Map<string, Measure>, opts: O
   }
   if (!isFinite(y0)) { y0 = COLLAR - 40; y1 = COLLAR + S * 2; }
 
-  return { draws, tiles, notes: [...new Set(notes)], hasTopAndBottom: anyTop && Boolean(bottoms), bounds: { y0, y1 } };
+  return { draws, tiles, notes: [...new Set(notes)], hasTopAndBottom: anyTop && Boolean(bottoms), canTuck, bounds: { y0, y1 } };
+}
+
+/**
+ * The part of a top that stays visible when it's tucked in: everything above the front
+ * edge of the waistband (a shallow curve, lowest in the middle, like the front of a
+ * worn waistband), plus the sleeves, which hang beside the body and aren't tucked.
+ */
+function tuckPath(mm: Measure, rect: Rect, band: { top: number; l: number; r: number }) {
+  const s = rect.w / mm.w;
+  // the body (without sleeves): narrowest centre run across the lower half of the top
+  let body = mm.runAt(0.94);
+  for (const f of [0.6, 0.7, 0.8, 0.9]) {
+    const r = mm.runAt(f);
+    if (r.r - r.l < body.r - body.l) body = r;
+  }
+  const bl = rect.x + body.l * s - 2, br = rect.x + body.r * s + 2;
+  const y = band.top + 2; // waistband edge at the sides
+  const dip = (band.r - band.l) * 0.12; // how far the front edge sits below the back of the waistband, in the middle
+  const L = Math.min(band.l, bl), R = Math.max(band.r, br);
+  const f = (n: number) => n.toFixed(1);
+  return [
+    `M-2000,-2000 H3000 V${f(y)} H${f(R)} L${f(band.r)},${f(y)} Q${f(CX)},${f(y + dip * 2)} ${f(band.l)},${f(y)} L${f(L)},${f(y)} H-2000 Z`,
+    `M-2000,${f(y)} H${f(bl)} V4000 H-2000 Z`, // left sleeve
+    `M${f(br)},${f(y)} H3000 V4000 H${f(br)} Z`, // right sleeve
+  ].join(" ");
 }
