@@ -185,11 +185,6 @@ h1, h2, h3, .font-display { font-family: var(--font-display); letter-spacing: -0
   position: fixed; top: 0; left: 0; right: 0; z-index: 40; pointer-events: none;
   height: env(safe-area-inset-top, 0px); background: var(--color-chalk);
 }
-/* In the Android app the status-bar icons follow the phone's light/dark setting unless the app
-   can set them (app version 2.2+, which adds "native-bars"). Until then the strip behind them
-   follows the phone too, so the clock and battery always stay readable. */
-html.in-app:not(.native-bars) .statusbar-shim { background: #eceef1; }
-@media (prefers-color-scheme: dark) { html.in-app:not(.native-bars) .statusbar-shim { background: #12151d; } }
 
 /* The welcome tour (components/Guide.tsx) */
 @keyframes guide-in { from { opacity: 0; transform: translateX(var(--from, 16px)); } to { opacity: 1; transform: none; } }

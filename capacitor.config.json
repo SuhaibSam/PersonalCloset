@@ -16,7 +16,7 @@
   },
   "plugins": {
     "SystemBars": {
-      "style": "LIGHT",
+      "style": "DEFAULT",
       "insetsHandling": "native"
     }
   },

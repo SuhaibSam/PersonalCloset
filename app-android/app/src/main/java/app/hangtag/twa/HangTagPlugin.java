@@ -1,14 +1,22 @@
 package app.hangtag.twa;
 
 import android.Manifest;
+import android.app.Activity;
 import android.content.ClipData;
 import android.content.ContentResolver;
 import android.content.ContentUris;
+import android.content.Context;
 import android.content.Intent;
 import android.database.Cursor;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.graphics.Canvas;
+import android.graphics.ColorFilter;
 import android.graphics.Matrix;
+import android.graphics.Paint;
+import android.graphics.PixelFormat;
+import android.graphics.Rect;
+import android.graphics.drawable.Drawable;
 import android.media.ExifInterface;
 import android.net.Uri;
 import android.os.Build;
@@ -17,6 +25,7 @@ import android.provider.Settings;
 import android.util.Base64;
 import android.util.Size;
 import android.view.Window;
+import androidx.annotation.NonNull;
 
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
@@ -114,17 +123,58 @@ public class HangTagPlugin extends Plugin {
         call.resolve(out);
     }
 
-    /** Light or dark status/navigation bar icons, to match HangTag's Light/Dark setting. */
+    // ── Status bar and navigation bar ────────────────────────────────────────
+    // The web app sits between the two system bars (Capacitor pads it natively), so the strips
+    // behind the clock and the gesture bar are the window's own background, not the page.
+    // setBars paints them to match HangTag's Light/Dark setting and picks icon colours that show
+    // on them. The choice is saved, so the next launch starts with the right colours.
+
+    static final String PREFS = "hangtag";
+    static final String KEY_BARS = "bars";
+
+    /** Light or dark bars to match the app's theme: { dark: boolean }. */
     @PluginMethod
     public void setBars(PluginCall call) {
         final boolean dark = Boolean.TRUE.equals(call.getBoolean("dark", false));
+        getContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_BARS, dark ? "dark" : "light").apply();
         getActivity().runOnUiThread(() -> {
-            Window w = getActivity().getWindow();
-            WindowInsetsControllerCompat c = WindowCompat.getInsetsController(w, w.getDecorView());
-            c.setAppearanceLightStatusBars(!dark);
-            c.setAppearanceLightNavigationBars(!dark);
+            applyBars(getActivity());
             call.resolve();
         });
+    }
+
+    /** Puts the saved bar colours back. Capacitor resets them on start and whenever the phone
+     *  switches light/dark, so MainActivity calls this after both. */
+    static void applyBars(Activity activity) {
+        String saved = activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_BARS, null);
+        if (saved == null) return; // not opened yet: Capacitor follows the phone, which matches its strip
+        boolean dark = saved.equals("dark");
+        Window w = activity.getWindow();
+        WindowInsetsControllerCompat c = WindowCompat.getInsetsController(w, w.getDecorView());
+        c.setAppearanceLightStatusBars(!dark); // dark icons on a light strip, white icons on a dark one
+        c.setAppearanceLightNavigationBars(!dark);
+        // top strip = the page background, bottom strip = the tab bar
+        w.getDecorView().setBackground(new BarsBackground(dark ? 0xFF12151D : 0xFFECEEF1, dark ? 0xFF1B1F2B : 0xFFFFFFFF));
+    }
+
+    /** Top half one colour, bottom half another; only the strips above and below the page show. */
+    static final class BarsBackground extends Drawable {
+        private final Paint top = new Paint(), bottom = new Paint();
+
+        BarsBackground(int topColor, int bottomColor) {
+            top.setColor(topColor);
+            bottom.setColor(bottomColor);
+        }
+
+        @Override public void draw(@NonNull Canvas canvas) {
+            Rect b = getBounds();
+            canvas.drawRect(b.left, b.top, b.right, b.centerY(), top);
+            canvas.drawRect(b.left, b.centerY(), b.right, b.bottom, bottom);
+        }
+
+        @Override public void setAlpha(int alpha) { }
+        @Override public void setColorFilter(ColorFilter cf) { }
+        @Override public int getOpacity() { return PixelFormat.OPAQUE; }
     }
 
     // ── Gallery permission ───────────────────────────────────────────────────
