@@ -90,40 +90,53 @@ function place(m: Measure, target: number, measured: number, img: { x: number; y
  */
 function fitHijab(mm: Measure): Rect {
   const H = mm.box.y1 - mm.box.y0;
-  const HEAD = S * 0.44; // head width with fabric around it
+  const HEAD = S * 0.44; // head width with fabric around it (a real head is ≈ 0.37 of the shoulders)
   const CHIN = COLLAR - S * 0.03; // just above the back of the collar
   const HEAD_TOP = COLLAR - S * 0.52;
-  // look for the face opening: rows near the top where the middle is empty but there's fabric on both sides
-  const cx = (mm.box.x0 + mm.box.x1) / 2;
-  let top = -1, bottom = -1, widest = 0, holeMid = cx;
-  for (let i = 0; i <= 60; i++) {
-    const y = mm.box.y0 + (H * 0.55 * i) / 60;
-    const runs = mm.runsAt(y);
-    const leftOf = runs.filter((r) => r.r < cx), rightOf = runs.filter((r) => r.l > cx);
-    const across = runs.some((r) => r.l <= cx && r.r >= cx);
-    if (!across && leftOf.length && rightOf.length) {
-      if (top < 0) top = y;
-      bottom = y;
-      const l = leftOf[0].l, r = rightOf[rightOf.length - 1].r;
-      if (r - l > widest) { widest = r - l; holeMid = (leftOf[leftOf.length - 1].r + rightOf[0].l) / 2; }
-    } else if (top >= 0) break; // the opening has ended (chin)
-  }
-  const hasFace = top >= 0 && bottom - top > H * 0.05;
+
+  // The face opening: rows near the top where the middle is empty (or white) but there's
+  // fabric on both sides. Tried see-through first, then counting white as empty.
+  const face = (dark: boolean) => {
+    const cx = (mm.box.x0 + mm.box.x1) / 2;
+    let top = -1, bottom = -1, widest = 0, mid = cx;
+    for (let i = 0; i <= 80; i++) {
+      const y = mm.box.y0 + (H * 0.6 * i) / 80;
+      const runs = dark ? mm.darkRunsAt(y) : mm.runsAt(y);
+      const leftOf = runs.filter((r) => r.r < cx), rightOf = runs.filter((r) => r.l > cx);
+      const across = runs.some((r) => r.l <= cx && r.r >= cx);
+      if (!across && leftOf.length && rightOf.length) {
+        if (top < 0) top = y;
+        bottom = y;
+        const l = leftOf[0].l, r = rightOf[rightOf.length - 1].r;
+        if (r - l > widest) { widest = r - l; mid = (leftOf[leftOf.length - 1].r + rightOf[0].l) / 2; }
+      } else if (top >= 0) break; // the opening has ended (chin)
+    }
+    return top >= 0 && bottom - top > H * 0.05 ? { bottom, widest, mid } : null;
+  };
+  const f = face(false) ?? face(true);
+
   let s: number, rect: Rect;
-  if (hasFace) {
-    s = HEAD / Math.max(1, widest);
-    rect = { x: CX - holeMid * s, y: CHIN - bottom * s, w: mm.w * s, h: mm.h * s };
+  if (f) {
+    s = HEAD / Math.max(1, f.widest);
+    rect = { x: CX - f.mid * s, y: CHIN - f.bottom * s, w: mm.w * s, h: mm.h * s };
   } else {
-    const headW = Math.max(1, mm.rowWidthAt(mm.box.y0 + H * 0.12));
-    s = HEAD / headW;
-    const run = mm.runAt(0.12);
+    // No face opening: the head is the top part, until the fabric flares out over the shoulders.
+    let head = 0, at = mm.box.y0;
+    for (let i = 1; i <= 50; i++) {
+      const y = mm.box.y0 + (H * 0.5 * i) / 50;
+      const w = mm.rowWidthAt(y);
+      if (i > 6 && head > 0 && w > head * 1.3) break; // the drape starts here
+      if (w > head) { head = w; at = y; }
+    }
+    s = HEAD / Math.max(1, head);
+    const run = mm.runAt((at - mm.box.y0) / Math.max(1, H));
     rect = { x: CX - mid(run) * s, y: HEAD_TOP - mm.box.y0 * s, w: mm.w * s, h: mm.h * s };
   }
   // common sense: never absurdly small or large next to the shoulders
   const width = (mm.box.x1 - mm.box.x0) * s;
-  const k = width < S * 0.45 ? (S * 0.45) / width : width > S * 1.9 ? (S * 1.9) / width : 1;
+  const k = width < S * 0.55 ? (S * 0.55) / width : width > S * 1.9 ? (S * 1.9) / width : 1;
   if (k !== 1) {
-    const ax = CX, ay = hasFace ? CHIN : HEAD_TOP; // scale around the anchor point
+    const ax = CX, ay = f ? CHIN : HEAD_TOP; // scale around the anchor point
     rect = { x: ax - (ax - rect.x) * k, y: ay - (ay - rect.y) * k, w: rect.w * k, h: rect.h * k };
   }
   return rect;

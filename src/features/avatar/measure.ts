@@ -15,6 +15,11 @@ export type Measure = {
   rowWidthAt: (y: number) => number;
   /** The solid runs (left/right px) in the row at height `y` px, left to right. */
   runsAt: (y: number) => { l: number; r: number }[];
+  /**
+   * Like runsAt, but near-white pixels count as empty too: finds a hijab's face opening
+   * even when the photo filled it with white instead of leaving it see-through.
+   */
+  darkRunsAt: (y: number) => { l: number; r: number }[];
   /** Lowest solid point (px) in the column at `x` px, or null if the column is empty. */
   bottomAt: (x: number) => number | null;
 };
@@ -36,6 +41,7 @@ async function load(url: string): Promise<Measure | null> {
   ctx.drawImage(bmp, 0, 0, W, H);
   const d = ctx.getImageData(0, 0, W, H).data;
   const solid = (x: number, y: number) => d[(y * W + x) * 4 + 3] > 96;
+  const light = (x: number, y: number) => { const i = (y * W + x) * 4; return d[i] > 232 && d[i + 1] > 232 && d[i + 2] > 232; };
 
   let x0 = W, y0 = H, x1 = -1, y1 = -1;
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (solid(x, y)) {
@@ -86,6 +92,18 @@ async function load(url: string): Promise<Measure | null> {
     return out;
   };
 
+  const darkRunsAt = (yPx: number) => {
+    const y = Math.min(y1, Math.max(y0, Math.round(yPx * scale)));
+    const out: { l: number; r: number }[] = [];
+    let l = -1;
+    for (let x = x0; x <= x1 + 1; x++) {
+      const on = x <= x1 && solid(x, y) && !light(x, y);
+      if (on && l < 0) l = x;
+      if (!on && l >= 0) { if (x - l >= 2) out.push({ l: l * k, r: x * k }); l = -1; }
+    }
+    return out;
+  };
+
   const colBottom = new Int32Array(W).fill(-1);
   for (let x = x0; x <= x1; x++) for (let y = y1; y >= y0; y--) if (solid(x, y)) { colBottom[x] = y; break; }
   const bottomAt = (xPx: number) => {
@@ -93,5 +111,5 @@ async function load(url: string): Promise<Measure | null> {
     return colBottom[x] < 0 ? null : (colBottom[x] + 1) * k;
   };
 
-  return { w: bmp.width, h: bmp.height, box: { x0: x0 * k, y0: y0 * k, x1: (x1 + 1) * k, y1: (y1 + 1) * k }, runAt, firstRowWider, rowWidthAt, runsAt, bottomAt };
+  return { w: bmp.width, h: bmp.height, box: { x0: x0 * k, y0: y0 * k, x1: (x1 + 1) * k, y1: (y1 + 1) * k }, runAt, firstRowWider, rowWidthAt, runsAt, darkRunsAt, bottomAt };
 }
