@@ -7,7 +7,8 @@ import { pushPermission } from "@/lib/push";
 import { ErrorNote } from "./ui";
 
 /** Me → HangTag app: check for a new Android app on GitHub and download it. */
-export function AppUpdates() {
+/** `bare`: no card or heading (when shown inside a collapsible row on Me). */
+export function AppUpdates({ bare = false }: { bare?: boolean } = {}) {
   const [installed, setInstalled] = useState<string | null>(null);
   const [platform, setPlatform] = useState<"android" | "ios" | "other">("other");
   const [release, setRelease] = useState<Release | null>(null);
@@ -41,8 +42,8 @@ export function AppUpdates() {
   const update = installed && release && release.apk && newer(release.version, installed);
 
   return (
-    <section id="app" className="mt-5 scroll-mt-24 rounded-2xl bg-paper p-5">
-      <h2 className="text-lg font-bold">HangTag app</h2>
+    <section id="app" className={bare ? "" : "mt-5 scroll-mt-24 rounded-2xl bg-paper p-5"}>
+      {!bare && <h2 className="text-lg font-bold">HangTag app</h2>}
 
       {installed ? (
         <>

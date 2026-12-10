@@ -2,12 +2,11 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import { AppUpdates } from "@/components/AppUpdates";
 import { BackupCloset } from "@/components/BackupCloset";
 import { BodyMeasurements } from "@/components/BodyMeasurements";
 import { InviteFriends } from "@/components/InviteFriends";
-import { Avatar, ErrorNote, PageTitle } from "@/components/ui";
+import { Avatar, ErrorNote, PageTitle, Panel, RowLink, SwitchRow } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
 import { stopPush } from "@/lib/push";
@@ -25,6 +24,7 @@ export default function SettingsPage() {
   const [msg, setMsg] = useState("");
   const [error, setError] = useState("");
   const [body, setBody] = useState("");
+  const [editing, setEditing] = useState(false);
   const [stats, setStats] = useState<{ items: number; outfits: number } | null>(null);
 
   useEffect(() => {
@@ -71,83 +71,109 @@ export default function SettingsPage() {
     router.replace("/");
   }
 
+  // switches save straight away
+  async function savePref(patch: Record<string, unknown>) {
+    setError(""); setMsg("");
+    const { error } = await supabase().from("profiles").update(patch).eq("id", profile!.id);
+    if (error) return setError(error.message);
+    await refresh();
+  }
+  const setShareNow = (v: boolean) => { setShare(v); savePref({ share_with_friends: v }); };
+  const setIdeasNow = (v: boolean) => { setIdeas(v); savePref({ friend_ideas: v }); };
+  const setBodyNow = (v: string) => { setBody(v); savePref({ avatar: { ...(profile!.avatar ?? {}), body: v || undefined } }); };
+  const openApp = typeof window !== "undefined" && location.hash === "#app";
+
   return (
     <div className="max-w-xl">
       <PageTitle>Me</PageTitle>
-      <div className="mb-8 flex items-center gap-4">
-        <Avatar name={personName(profile)} size={56} />
-        <div>
-          <p className="text-xl font-bold">{personName(profile)}</p>
-          <p className="text-mute">@{profile.username}, {session?.user.email}</p>
-          {stats && <p className="text-sm text-mute">{stats.items} pieces in your closet, {stats.outfits} outfits</p>}
+
+      {/* who you are */}
+      <section className="rounded-2xl bg-paper p-4">
+        <div className="flex items-center gap-4">
+          <Avatar name={personName(profile)} size={56} />
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-xl font-bold">{personName(profile)}</p>
+            <p className="truncate text-sm text-mute">@{profile.username}</p>
+            {stats && <p className="text-sm text-mute">{stats.items} pieces, {stats.outfits} outfits</p>}
+          </div>
+          <button className="btn btn-ghost !py-1.5 text-sm" onClick={() => setEditing(!editing)} aria-expanded={editing}>{editing ? "Close" : "Edit"}</button>
         </div>
-      </div>
-
-      <form onSubmit={saveProfile} className="space-y-4 rounded-2xl bg-paper p-5">
-        <label className="block">
-          <span className="mb-1 block text-sm font-medium">Display name</span>
-          <input className="field" value={name} onChange={(e) => setName(e.target.value)} />
-        </label>
-        <label className="block">
-          <span className="mb-1 block text-sm font-medium">Username</span>
-          <div className="flex items-center gap-1">
-            <span className="text-mute">@</span>
-            <input className="field" value={username} maxLength={24} onChange={(e) => setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ""))} />
-          </div>
-        </label>
-        <label className="flex items-start gap-3">
-          <input type="checkbox" className="mt-1" checked={share} onChange={(e) => setShare(e.target.checked)} />
-          <span>
-            <span className="block font-medium">Share my closet with friends</span>
-            <span className="text-sm text-mute">Friends can browse your clothes. Your partner can always see them. Items marked “Only me” stay hidden from everyone.</span>
-          </span>
-        </label>
-        {profile.friend_ideas !== undefined && (
-          <label className={`flex items-start gap-3 ${share ? "" : "opacity-50"}`}>
-            <input type="checkbox" className="mt-1" checked={ideas && share} disabled={!share} onChange={(e) => setIdeas(e.target.checked)} />
-            <span>
-              <span className="block font-medium">Let friends suggest outfits</span>
-              <span className="text-sm text-mute">Friends can put together outfit ideas from your shared clothes. You choose which ones to keep. Only your partner can plan outfits for a day.</span>
-            </span>
-          </label>
+        {editing && (
+          <form onSubmit={async (e) => { await saveProfile(e); setEditing(false); }} className="mt-4 space-y-3 border-t border-line/70 pt-4">
+            <label className="block">
+              <span className="mb-1 block text-sm font-medium">Display name</span>
+              <input className="field" value={name} onChange={(e) => setName(e.target.value)} />
+            </label>
+            <label className="block">
+              <span className="mb-1 block text-sm font-medium">Username</span>
+              <div className="flex items-center gap-1">
+                <span className="text-mute">@</span>
+                <input className="field" value={username} maxLength={24} onChange={(e) => setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ""))} />
+              </div>
+            </label>
+            <p className="text-xs text-mute">{session?.user.email}</p>
+            <button className="btn btn-primary">Save</button>
+          </form>
         )}
-        <fieldset>
-          <legend className="mb-1 block text-sm font-medium">Studio photos</legend>
-          <p className="mb-2 text-sm text-mute">The shape AI uses for your clothes on the invisible mannequin, for pieces that aren&apos;t clearly cut for men or women.</p>
-          <div className="flex flex-wrap gap-2">
-            {([["women", "Women's shape"], ["men", "Men's shape"], ["", "Neutral"]] as const).map(([v, label]) => (
-              <button type="button" key={v || "n"} className="chip" aria-pressed={body === v} onClick={() => setBody(v)}>{label}</button>
-            ))}
+      </section>
+
+      {/* sharing */}
+      <section className="mt-4 rounded-2xl bg-paper px-4 py-1">
+        <SwitchRow title="Share my closet with friends" hint="Your partner can always see it. “Only me” pieces stay hidden." checked={share} onChange={setShareNow} />
+        {profile.friend_ideas !== undefined && (
+          <div className="border-t border-line/70">
+            <SwitchRow title="Let friends suggest outfits" hint="Ideas from your shared clothes. You choose which to keep." checked={ideas && share} disabled={!share} onChange={setIdeasNow} />
           </div>
-        </fieldset>
-        <button className="btn btn-primary">Save profile</button>
-      </form>
+        )}
+      </section>
 
-      <BodyMeasurements />
-      {profile.can_invite && <InviteFriends />}
-      <BackupCloset />
-      <AppUpdates />
-      <button onClick={openGuide} className="mt-5 flex w-full items-center justify-between rounded-2xl bg-paper p-5 text-left hover:shadow-[inset_0_0_0_1px_var(--color-line)]">
-        <span><span className="block text-lg font-bold">How HangTag works</span><span className="text-sm text-mute">A one-minute tour of everything HangTag can do.</span></span>
-        <span className="text-xl text-mute" aria-hidden="true">›</span>
-      </button>
-      <Link href="/stats" className="mt-5 flex items-center justify-between rounded-2xl bg-paper p-5 hover:shadow-[inset_0_0_0_1px_var(--color-line)]">
-        <span><span className="block text-lg font-bold">Wear stats</span><span className="text-sm text-mute">Most worn, never worn, and what your closet is made of.</span></span>
-        <span className="text-xl text-mute" aria-hidden="true">›</span>
-      </Link>
+      {/* studio photos */}
+      <section className="mt-4 rounded-2xl bg-paper p-4">
+        <p className="font-semibold">Studio photos</p>
+        <p className="mb-3 text-sm text-mute">The body shape AI uses for pieces that aren&apos;t clearly cut for men or women.</p>
+        <div role="radiogroup" aria-label="Studio photo shape" className="grid grid-cols-3 rounded-full bg-chalk p-1">
+          {([["women", "Women's"], ["men", "Men's"], ["", "Neutral"]] as const).map(([v, label]) => (
+            <button key={v || "n"} type="button" role="radio" aria-checked={body === v} onClick={() => setBodyNow(v)}
+              className={`rounded-full px-2 py-2 text-sm font-semibold transition-colors ${body === v ? "bg-ink text-white" : "text-mute hover:text-ink"}`}>{label}</button>
+          ))}
+        </div>
+      </section>
 
-      <form onSubmit={changePassword} className="mt-5 space-y-3 rounded-2xl bg-paper p-5">
-        <label className="block">
-          <span className="mb-1 block text-sm font-medium">New password</span>
-          <input className="field" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
-        </label>
-        <button className="btn btn-ghost">Change password</button>
-      </form>
+      {(error || msg) && (
+        <div className="mt-3">
+          <ErrorNote>{error}</ErrorNote>
+          {msg && <p className="text-sm text-mute" role="status">{msg}</p>}
+        </div>
+      )}
 
-      <div className="mt-4 space-y-2">
-        <ErrorNote>{error}</ErrorNote>
-        {msg && <p className="text-sm text-mute" role="status">{msg}</p>}
-      </div>
+      {/* everything else, one row each */}
+      <section className="mt-4 rounded-2xl bg-paper px-4">
+        <Panel title="Your measurements" hint="Optional. Makes the mannequin your shape.">
+          <BodyMeasurements bare />
+        </Panel>
+        {profile.can_invite && (
+          <Panel title="Invite a friend" hint="Only you can invite people.">
+            <InviteFriends bare />
+          </Panel>
+        )}
+        <RowLink title="Wear stats" hint="Most worn, never worn, and more." href="/stats" />
+        <RowLink title="How HangTag works" hint="A one-minute tour." onClick={openGuide} />
+      </section>
+
+      <section className="mt-4 rounded-2xl bg-paper px-4">
+        <Panel title="HangTag app" hint="Updates and notifications." open={openApp}>
+          <AppUpdates bare />
+        </Panel>
+        <Panel title="Download my closet" hint="A backup of all your clothes and outfits.">
+          <BackupCloset bare />
+        </Panel>
+        <Panel title="Change password">
+          <form onSubmit={changePassword} className="space-y-3">
+            <input className="field" type="password" autoComplete="new-password" placeholder="New password (8 or more characters)" value={password} onChange={(e) => setPassword(e.target.value)} aria-label="New password" />
+            <button className="btn btn-ghost">Change password</button>
+          </form>
+        </Panel>
+      </section>
 
       <button className="btn btn-ghost mt-6" onClick={signOut}>Log out</button>
     </div>

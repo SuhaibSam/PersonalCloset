@@ -32,6 +32,8 @@ export function ClosetBrowser({ items, linkToItem = true, onPick, selectedIds, d
   const [favs, setFavs] = useState(false);
   const [sort, setSort] = useState<keyof typeof SORTS>("newest");
   const [brand, setBrand] = useState("all");
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const active = (season !== "all" ? 1 : 0) + (brand !== "all" ? 1 : 0) + (favs ? 1 : 0) + (sort !== "newest" ? 1 : 0);
   const brands = useMemo(() => [...new Set(items.map((i) => i.brand?.trim()).filter(Boolean) as string[])].sort((a, b) => a.localeCompare(b)), [items]);
 
   const counts = useMemo(() => {
@@ -56,6 +58,39 @@ export function ClosetBrowser({ items, linkToItem = true, onPick, selectedIds, d
 
   return (
     <div>
+      {!dense && (
+        <div className="mb-3 flex gap-2">
+          <input className="field !py-2.5" placeholder="Search your clothes" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search clothes" type="search" />
+          <button className={`btn shrink-0 !py-2 ${filtersOpen || active ? "btn-primary" : "btn-ghost"}`} onClick={() => setFiltersOpen(!filtersOpen)} aria-expanded={filtersOpen}>
+            <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4" /></svg>
+            Filter{active ? ` ${active}` : ""}
+          </button>
+        </div>
+      )}
+      {!dense && filtersOpen && (
+        <div className="mb-4 space-y-3 rounded-2xl bg-paper p-4">
+          <div className="flex flex-wrap gap-2">
+            <button className="chip" aria-pressed={favs} onClick={() => setFavs(!favs)}>♥ Favourites</button>
+            {SEASONS.map((s) => (
+              <button key={s} className="chip" aria-pressed={season === s} onClick={() => setSeason(season === s ? "all" : s)}>{s[0].toUpperCase() + s.slice(1)}</button>
+            ))}
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <select className="field !py-2" value={sort} onChange={(e) => setSort(e.target.value as keyof typeof SORTS)} aria-label="Sort">
+              {Object.entries(SORTS).map(([k, v]) => <option key={k} value={k}>Sort: {v.label}</option>)}
+            </select>
+            {brands.length > 0 ? (
+              <select className="field !py-2" value={brand} onChange={(e) => setBrand(e.target.value)} aria-label="Brand">
+                <option value="all">Any brand</option>
+                {brands.map((b) => <option key={b} value={b}>{b}</option>)}
+              </select>
+            ) : <span />}
+          </div>
+          {active > 0 && (
+            <button className="text-sm font-medium text-cobalt" onClick={() => { setSeason("all"); setBrand("all"); setFavs(false); setSort("newest"); }}>Clear filters</button>
+          )}
+        </div>
+      )}
       <div className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
         <button className="chip" aria-pressed={cat === "all"} onClick={() => setCat("all")}>All {items.length}</button>
         {CATEGORIES.filter((c) => counts[c.id]).map((c) => (
@@ -64,25 +99,6 @@ export function ClosetBrowser({ items, linkToItem = true, onPick, selectedIds, d
           </button>
         ))}
       </div>
-      {!dense && (
-        <div className="mb-5 flex flex-wrap items-center gap-2">
-          <input className="field max-w-xs !py-2" placeholder="Search name, brand, colour, tag" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search clothes" />
-          <select className="field w-auto !py-2" value={season} onChange={(e) => setSeason(e.target.value)} aria-label="Season">
-            <option value="all">Any season</option>
-            {SEASONS.map((s) => <option key={s} value={s}>{s[0].toUpperCase() + s.slice(1)}</option>)}
-          </select>
-          {brands.length > 0 && (
-            <select className="field w-auto !py-2" value={brand} onChange={(e) => setBrand(e.target.value)} aria-label="Brand">
-              <option value="all">Any brand</option>
-              {brands.map((b) => <option key={b} value={b}>{b}</option>)}
-            </select>
-          )}
-          <select className="field w-auto !py-2" value={sort} onChange={(e) => setSort(e.target.value as keyof typeof SORTS)} aria-label="Sort">
-            {Object.entries(SORTS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
-          </select>
-          <button className="chip" aria-pressed={favs} onClick={() => setFavs(!favs)}>♥ Favourites</button>
-        </div>
-      )}
       {dense && (
         <input className="field mb-3 !py-2" placeholder="Search" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search clothes" />
       )}

@@ -9,7 +9,8 @@ import { ErrorNote } from "./ui";
 type Invite = { code: string; created_at: string; expires_at: string; used_by: string | null; used_at: string | null };
 
 /** Me → Invite a friend: single-use invite links (valid 14 days). */
-export function InviteFriends() {
+/** `bare`: no card or heading (when shown inside a collapsible row on Me). */
+export function InviteFriends({ bare = false }: { bare?: boolean } = {}) {
   const { profile } = useAuth();
   const [invites, setInvites] = useState<Invite[]>([]);
   const [names, setNames] = useState<Record<string, string>>({});
@@ -61,8 +62,8 @@ export function InviteFriends() {
   const used = invites.filter((i) => i.used_by);
 
   return (
-    <section className="mt-5 rounded-2xl bg-paper p-5">
-      <h2 className="text-lg font-bold">Invite a friend</h2>
+    <section className={bare ? "" : "mt-5 rounded-2xl bg-paper p-5"}>
+      {!bare && <h2 className="text-lg font-bold">Invite a friend</h2>}
       <p className="mt-1 text-sm text-mute">HangTag is invite-only, and only you can invite people. Each link lets one person join, and you&apos;ll be friends straight away. Links last 14 days.</p>
       <button className="btn btn-primary mt-4" onClick={create} disabled={busy}>{busy ? "Making a link…" : "Create invite link"}</button>
       <ErrorNote>{error}</ErrorNote>

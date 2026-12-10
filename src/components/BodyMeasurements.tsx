@@ -12,7 +12,8 @@ import { ErrorNote } from "./ui";
 type Units = "cm" | "in";
 
 /** Me → Your measurements (optional, private): the invisible mannequin gets your proportions. */
-export function BodyMeasurements() {
+/** `bare`: no card or heading (when shown inside a collapsible row on Me). */
+export function BodyMeasurements({ bare = false }: { bare?: boolean } = {}) {
   const { profile } = useAuth();
   const kind = bodyOf(profile?.avatar);
   const [open, setOpen] = useState(false);
@@ -97,8 +98,8 @@ export function BodyMeasurements() {
   const field = FIELDS.find((f) => f.key === active)!;
 
   return (
-    <section className="mt-5 rounded-2xl bg-paper p-5">
-      <h2 className="text-lg font-bold">Your measurements</h2>
+    <section className={bare ? "" : "mt-5 rounded-2xl bg-paper p-5"}>
+      {!bare && <h2 className="text-lg font-bold">Your measurements</h2>}
       <p className="mt-1 text-sm text-mute">
         Optional. The invisible mannequin takes your proportions, so outfits and studio photos look the way clothes sit on you. Only you can see these numbers.
       </p>

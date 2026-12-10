@@ -80,8 +80,16 @@ export default function ClosetPage() {
             {selecting
               ? <button className="btn btn-ghost" onClick={stopSelecting} disabled={busy}>Done</button>
               : <button className="btn btn-ghost" onClick={() => setSelecting(true)}>Select</button>}
-            {!selecting && <Link href="/stats" className="btn btn-ghost">Stats</Link>}
-            {!selecting && <Link href="/designs" className="btn btn-ghost">Designs</Link>}
+            {!selecting && (
+              <details className="relative">
+                <summary className="btn btn-ghost list-none !px-3 [&::-webkit-details-marker]:hidden" aria-label="More">•••</summary>
+                <div className="absolute left-0 z-30 mt-2 w-44 overflow-hidden rounded-2xl bg-paper py-1 shadow-lg ring-1 ring-line md:left-auto md:right-0">
+                  <Link href="/stats" className="block px-4 py-2.5 text-sm hover:bg-chalk">Wear stats</Link>
+                  <Link href="/designs" className="block px-4 py-2.5 text-sm hover:bg-chalk">My designs</Link>
+                  <Link href="/fabric" className="block px-4 py-2.5 text-sm hover:bg-chalk">Fabric studio</Link>
+                </div>
+              </details>
+            )}
             <Link href="/add" className="btn btn-primary hidden md:inline-flex">+ Add clothes</Link>
           </div>
         )}

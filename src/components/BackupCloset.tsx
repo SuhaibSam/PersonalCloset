@@ -17,7 +17,8 @@ const csvCell = (v: unknown) => {
 };
 
 /** Me → Download my closet: every item's photos plus a spreadsheet and a data file, in one zip. */
-export function BackupCloset() {
+/** `bare`: no card or heading (when shown inside a collapsible row on Me). */
+export function BackupCloset({ bare = false }: { bare?: boolean } = {}) {
   const { session, profile } = useAuth();
   const [originals, setOriginals] = useState(false);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
@@ -111,8 +112,8 @@ export function BackupCloset() {
   }
 
   return (
-    <section className="mt-5 rounded-2xl bg-paper p-5">
-      <h2 className="text-lg font-bold">Download my closet</h2>
+    <section className={bare ? "" : "mt-5 rounded-2xl bg-paper p-5"}>
+      {!bare && <h2 className="text-lg font-bold">Download my closet</h2>}
       <p className="mt-1 text-sm text-mute">A zip with every piece&apos;s photos, a spreadsheet of your closet and your outfits. Keep it as a backup.</p>
       <label className="mt-3 flex items-start gap-3">
         <input type="checkbox" className="mt-1" checked={originals} onChange={(e) => setOriginals(e.target.checked)} disabled={!!progress} />

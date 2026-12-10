@@ -4,7 +4,7 @@ import { localDay, markWorn, unmarkWorn } from "@/lib/wear";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { Fragment, useEffect, useRef, useState } from "react";
-import { ErrorNote, Spinner } from "@/components/ui";
+import { ErrorNote, Panel, Spinner, SwitchRow } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { BUCKET, CATEGORIES, FORMALITY, SEASONS, categoryLabel } from "@/lib/constants";
 import { forgetUrl, supabase } from "@/lib/supabase";
@@ -214,31 +214,33 @@ export default function ItemPage() {
         </div>
 
         {mine && (
-          <div className="mt-3">
+          <div className="mt-4 rounded-2xl bg-paper px-4">
             <input ref={backRef} type="file" accept="image/*" className="hidden" onChange={addBack} />
-            <button type="button" className="btn btn-ghost !py-1.5 text-sm" disabled={backBusy} onClick={() => backRef.current?.click()}>
-              {backBusy ? "Adding the back…" : item.back_path ? "Replace back side" : "Add back side"}
-            </button>
-            {!item.back_path && !backBusy && <span className="ml-3 text-xs text-mute">For prints or details on the back.</span>}
-          </div>
-        )}
-
-        {mine && studioEnabled && (
-          <div className="mt-5 rounded-2xl bg-paper p-4">
-            <h2 className="font-bold">Studio look</h2>
-            <p className="mt-1 text-sm text-mute">
-              AI redraws this piece as a clean studio product photo (about 0.15 AED). Your current photo is always kept, so you can switch back.
-            </p>
-            {studio.busy ? (
-              <div className="mt-3"><Spinner label={studio.step} /></div>
-            ) : studio.preview ? (
-              <div className="mt-3 flex gap-2">
-                <button className="btn btn-primary" onClick={keepStudio}>Use studio look</button>
-                <button className="btn btn-ghost" onClick={() => { URL.revokeObjectURL(studio.preview!); setStudio({ busy: false, step: "" }); }}>Discard</button>
+            {studioEnabled && (
+              <div className="flex items-center gap-3 py-3.5">
+                <span className="min-w-0 flex-1">
+                  <span className="block font-semibold">Studio look</span>
+                  <span className="block text-sm text-mute">{studio.busy ? studio.step : "A clean AI product photo, about 0.15 AED. Your photo is kept."}</span>
+                </span>
+                {studio.busy ? <Spinner /> : studio.preview ? (
+                  <span className="flex shrink-0 gap-2">
+                    <button className="btn btn-primary !py-1.5 text-sm" onClick={keepStudio}>Use it</button>
+                    <button className="btn btn-ghost !py-1.5 text-sm" onClick={() => { URL.revokeObjectURL(studio.preview!); setStudio({ busy: false, step: "" }); }}>Discard</button>
+                  </span>
+                ) : (
+                  <button className="btn btn-ghost shrink-0 !py-1.5 text-sm" onClick={makeStudio}>{item.studio_path ? "Redo" : "Make"}</button>
+                )}
               </div>
-            ) : (
-              <button className="btn btn-ghost mt-3" onClick={makeStudio}>{item.studio_path ? "Make a new studio look" : "Make studio look"}</button>
             )}
+            <div className={`flex items-center gap-3 py-3.5 ${studioEnabled ? "border-t border-line/70" : ""}`}>
+              <span className="min-w-0 flex-1">
+                <span className="block font-semibold">Back side</span>
+                <span className="block text-sm text-mute">{item.back_path ? "Added. Tap Back above to see it." : "For prints or details on the back."}</span>
+              </span>
+              <button type="button" className="btn btn-ghost shrink-0 !py-1.5 text-sm" disabled={backBusy} onClick={() => backRef.current?.click()}>
+                {backBusy ? "Adding…" : item.back_path ? "Replace" : "Add"}
+              </button>
+            </div>
           </div>
         )}
       </div>
@@ -249,7 +251,32 @@ export default function ItemPage() {
         )}
         {mine ? (
           <form onSubmit={(e) => { e.preventDefault(); save(); }} className="space-y-4">
-            <input className="w-full bg-transparent font-display text-3xl font-bold outline-none focus:underline" value={draft.name} onChange={(e) => set({ name: e.target.value })} aria-label="Name" />
+            <textarea rows={1} className="w-full resize-none bg-transparent font-display text-3xl font-bold leading-tight outline-none [field-sizing:content] focus:underline" value={draft.name}
+              onChange={(e) => set({ name: e.target.value.replace(/\n/g, " ") })} aria-label="Name" />
+
+            {/* wearing it: the thing you do most here */}
+            <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-paper p-3">
+              {item.last_worn === localDay() ? (
+                <>
+                  <span className="inline-flex items-center rounded-full bg-[#e6f4ea] px-3 py-2 text-sm font-medium text-[#1e6b3a]" role="status">✓ Worn today</span>
+                  <button type="button" className="btn btn-ghost !py-1.5 text-sm" onClick={() => wore(true)} disabled={wearBusy}>Undo</button>
+                </>
+              ) : (
+                <button type="button" className="btn btn-primary" onClick={() => wore()} disabled={wearBusy}>{wearBusy ? "Saving…" : "I wore this today"}</button>
+              )}
+              <span className="ml-auto flex items-center gap-2 text-sm text-mute">
+                <span className="inline-flex items-center rounded-full shadow-[inset_0_0_0_1px_var(--color-line)]">
+                  <button type="button" className="h-8 w-8 rounded-full text-ink disabled:opacity-40" aria-label="One less" disabled={wearBusy || item.wear_count <= 0} onClick={() => setWearCount(item.wear_count - 1)}>−</button>
+                  <span className="min-w-6 text-center font-semibold tabular-nums text-ink">{item.wear_count}</span>
+                  <button type="button" className="h-8 w-8 rounded-full text-ink disabled:opacity-40" aria-label="One more" disabled={wearBusy} onClick={() => setWearCount(item.wear_count + 1)}>+</button>
+                </span>
+                worn
+              </span>
+              {item.last_worn && item.last_worn !== localDay() && (
+                <p className="w-full text-xs text-mute">Last worn {new Date(item.last_worn + "T00:00").toLocaleDateString()}</p>
+              )}
+            </div>
+
             <div className="grid grid-cols-2 gap-3">
               <label className="block">
                 <span className="mb-1 block text-sm font-medium">Category</span>
@@ -275,83 +302,73 @@ export default function ItemPage() {
                 <input className="field" value={draft.size ?? ""} onChange={(e) => set({ size: e.target.value })} />
               </label>
             </div>
-            {studioEnabled && (
-              <div className="-mt-2">
-                <input ref={labelRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={scanLabel} />
-                <button type="button" className="text-sm font-medium text-cobalt hover:underline disabled:opacity-50" disabled={labelBusy} onClick={() => labelRef.current?.click()}>
-                  {labelBusy ? "Reading label…" : "Scan the label to fill brand, size, fabric and care"}
-                </button>
-              </div>
-            )}
-            <div className="grid grid-cols-2 gap-3">
-              <label className="block">
-                <span className="mb-1 block text-sm font-medium">Fabric</span>
-                <input className="field" placeholder="e.g. 100% cotton" value={draft.material ?? ""} onChange={(e) => set({ material: e.target.value })} />
-              </label>
-              <label className="block">
-                <span className="mb-1 block text-sm font-medium">Pattern</span>
-                <input className="field" placeholder="e.g. striped" value={draft.pattern ?? ""} onChange={(e) => set({ pattern: e.target.value })} />
-              </label>
-            </div>
-            <label className="block">
-              <span className="mb-1 block text-sm font-medium">Style</span>
-              <select className="field" value={draft.formality ?? ""} onChange={(e) => set({ formality: e.target.value || null })}>
-                <option value="">Not set</option>
-                {FORMALITY.map((f) => <option key={f} value={f}>{f[0].toUpperCase() + f.slice(1)}</option>)}
-              </select>
-            </label>
-            <div>
-              <span className="mb-1 block text-sm font-medium">Seasons</span>
-              <div className="flex flex-wrap gap-1.5">
-                {SEASONS.map((s) => (
-                  <button key={s} type="button" className="chip capitalize" aria-pressed={draft.seasons.includes(s)}
-                    onClick={() => set({ seasons: draft.seasons.includes(s) ? draft.seasons.filter((x) => x !== s) : [...draft.seasons, s] })}>{s}</button>
-                ))}
+
+            <div className="rounded-2xl bg-paper px-4">
+              <SwitchRow title="Favourite" checked={draft.favorite} onChange={(v) => set({ favorite: v })} />
+              <div className="border-t border-line/70">
+                <SwitchRow title="Only me" hint="Hidden from friends and your partner." checked={draft.is_private} onChange={(v) => set({ is_private: v })} />
               </div>
             </div>
-            <label className="block">
-              <span className="mb-1 block text-sm font-medium">Tags</span>
-              <input className="field" placeholder="work, linen, gift from mum" value={draft.tags.join(", ")}
-                onChange={(e) => set({ tags: e.target.value.split(",").map((t) => t.trim()).filter(Boolean) })} />
-            </label>
-            <label className="block">
-              <span className="mb-1 block text-sm font-medium">Care</span>
-              <input className="field" placeholder="e.g. Machine wash 30°C" value={draft.care ?? ""} onChange={(e) => set({ care: e.target.value })} />
-            </label>
-            <label className="block">
-              <span className="mb-1 block text-sm font-medium">Notes</span>
-              <textarea className="field min-h-20" value={draft.notes} onChange={(e) => set({ notes: e.target.value })} placeholder="Size, where it's from, how to wash it…" />
-            </label>
-            <div className="flex flex-wrap gap-x-6 gap-y-2">
-              <label className="flex items-center gap-2"><input type="checkbox" checked={draft.favorite} onChange={(e) => set({ favorite: e.target.checked })} /> Favourite</label>
-              <label className="flex items-center gap-2"><input type="checkbox" checked={draft.is_private} onChange={(e) => set({ is_private: e.target.checked })} /> Only me (hide from friends and partner)</label>
+
+            <div className="rounded-2xl bg-paper px-4">
+              <Panel title="More details" hint="Fabric, pattern, style, seasons, tags, care and notes.">
+                <div className="space-y-4">
+                  {studioEnabled && (
+                    <div>
+                      <input ref={labelRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={scanLabel} />
+                      <button type="button" className="text-sm font-medium text-cobalt hover:underline disabled:opacity-50" disabled={labelBusy} onClick={() => labelRef.current?.click()}>
+                        {labelBusy ? "Reading label…" : "Scan the label to fill these in"}
+                      </button>
+                    </div>
+                  )}
+                  <div className="grid grid-cols-2 gap-3">
+                    <label className="block">
+                      <span className="mb-1 block text-sm font-medium">Fabric</span>
+                      <input className="field" placeholder="e.g. 100% cotton" value={draft.material ?? ""} onChange={(e) => set({ material: e.target.value })} />
+                    </label>
+                    <label className="block">
+                      <span className="mb-1 block text-sm font-medium">Pattern</span>
+                      <input className="field" placeholder="e.g. striped" value={draft.pattern ?? ""} onChange={(e) => set({ pattern: e.target.value })} />
+                    </label>
+                  </div>
+                  <label className="block">
+                    <span className="mb-1 block text-sm font-medium">Style</span>
+                    <select className="field" value={draft.formality ?? ""} onChange={(e) => set({ formality: e.target.value || null })}>
+                      <option value="">Not set</option>
+                      {FORMALITY.map((f) => <option key={f} value={f}>{f[0].toUpperCase() + f.slice(1)}</option>)}
+                    </select>
+                  </label>
+                  <div>
+                    <span className="mb-1 block text-sm font-medium">Seasons</span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {SEASONS.map((x) => (
+                        <button key={x} type="button" className="chip capitalize" aria-pressed={draft.seasons.includes(x)}
+                          onClick={() => set({ seasons: draft.seasons.includes(x) ? draft.seasons.filter((y) => y !== x) : [...draft.seasons, x] })}>{x}</button>
+                      ))}
+                    </div>
+                  </div>
+                  <label className="block">
+                    <span className="mb-1 block text-sm font-medium">Tags</span>
+                    <input className="field" placeholder="work, linen, gift from mum" value={draft.tags.join(", ")}
+                      onChange={(e) => set({ tags: e.target.value.split(",").map((t) => t.trim()).filter(Boolean) })} />
+                  </label>
+                  <label className="block">
+                    <span className="mb-1 block text-sm font-medium">Care</span>
+                    <input className="field" placeholder="e.g. Machine wash 30°C" value={draft.care ?? ""} onChange={(e) => set({ care: e.target.value })} />
+                  </label>
+                  <label className="block">
+                    <span className="mb-1 block text-sm font-medium">Notes</span>
+                    <textarea className="field min-h-20" value={draft.notes} onChange={(e) => set({ notes: e.target.value })} placeholder="Where it's from, how it fits…" />
+                  </label>
+                </div>
+              </Panel>
             </div>
+
             <ErrorNote>{error}</ErrorNote>
-            <div className="flex flex-wrap items-center gap-2 pt-1">
+            <div className="flex flex-wrap items-center gap-3 pt-1">
               <button className="btn btn-primary" disabled={saving}>{saving ? "Saving…" : "Save changes"}</button>
               {saved && <span className="text-sm text-mute">Saved</span>}
-            </div>
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
-              <div className="flex flex-wrap items-center gap-2 text-sm text-mute">
-                <span>Worn</span>
-                <span className="inline-flex items-center rounded-full shadow-[inset_0_0_0_1px_var(--color-line)]">
-                  <button type="button" className="h-8 w-8 rounded-full text-ink disabled:opacity-40" aria-label="One less" disabled={wearBusy || item.wear_count <= 0} onClick={() => setWearCount(item.wear_count - 1)}>−</button>
-                  <span className="min-w-6 text-center font-semibold tabular-nums text-ink">{item.wear_count}</span>
-                  <button type="button" className="h-8 w-8 rounded-full text-ink disabled:opacity-40" aria-label="One more" disabled={wearBusy} onClick={() => setWearCount(item.wear_count + 1)}>+</button>
-                </span>
-                <span>time{item.wear_count === 1 ? "" : "s"}{item.last_worn && `, last on ${new Date(item.last_worn + "T00:00").toLocaleDateString()}`}</span>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                {item.last_worn === localDay() ? (
-                  <>
-                    <span className="inline-flex items-center rounded-full bg-[#e6f4ea] px-3 py-2 text-sm font-medium text-[#1e6b3a]" role="status">✓ Worn today</span>
-                    <button type="button" className="btn btn-ghost" onClick={() => wore(true)} disabled={wearBusy}>Undo</button>
-                  </>
-                ) : (
-                  <button type="button" className="btn btn-ghost" onClick={() => wore()} disabled={wearBusy}>{wearBusy ? "Saving…" : "I wore this today"}</button>
-                )}
-                <button type="button" className="btn btn-danger" onClick={remove}>Remove</button>
-              </div>
+              <button type="button" className="ml-auto text-sm font-medium text-rose hover:underline" onClick={remove}>Remove from closet</button>
             </div>
           </form>
         ) : (

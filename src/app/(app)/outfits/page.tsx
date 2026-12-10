@@ -84,22 +84,18 @@ export default function OutfitsPage() {
         Outfits
       </PageTitle>
 
-      <Link href="/today" className="mb-8 flex items-center gap-4 rounded-2xl bg-ink p-4 text-white hover:bg-cobalt">
-        <span className="text-3xl" aria-hidden="true">🌤️</span>
-        <span className="min-w-0">
-          <span className="block font-display text-lg font-bold">What should I wear today?</span>
-          <span className="block text-sm text-white/75">Outfit ideas from your closet for today&apos;s weather.</span>
-        </span>
-        <span className="ml-auto text-xl" aria-hidden="true">›</span>
-      </Link>
-      <Link href="/tryon" className="-mt-5 mb-8 flex items-center gap-4 rounded-2xl bg-paper p-4 shadow-[inset_0_0_0_1px_var(--color-line)] hover:shadow-[inset_0_0_0_1px_var(--color-ink)]">
-        <span className="text-3xl" aria-hidden="true">🛍️</span>
-        <span className="min-w-0">
-          <span className="block font-display text-lg font-bold">Try it on before you buy</span>
-          <span className="block text-sm text-mute">See something in a shop on you, with your own clothes.</span>
-        </span>
-        <span className="ml-auto text-xl text-mute" aria-hidden="true">›</span>
-      </Link>
+      <div className="mb-8 grid grid-cols-2 gap-3">
+        <Link href="/today" className="rounded-2xl bg-ink p-4 text-white hover:bg-cobalt">
+          <span className="block text-2xl" aria-hidden="true">🌤️</span>
+          <span className="mt-1 block font-display font-bold leading-tight">What to wear today</span>
+          <span className="block text-sm text-white/70">For today&apos;s weather ›</span>
+        </Link>
+        <Link href="/tryon" className="rounded-2xl bg-paper p-4 shadow-[inset_0_0_0_1px_var(--color-line)] hover:shadow-[inset_0_0_0_1px_var(--color-ink)]">
+          <span className="block text-2xl" aria-hidden="true">🛍️</span>
+          <span className="mt-1 block font-display font-bold leading-tight">Try before you buy</span>
+          <span className="block text-sm text-mute">With your clothes ›</span>
+        </Link>
+      </div>
 
       {groups.ideas.length > 0 && (
         <section className="mb-10">
@@ -182,7 +178,7 @@ function OutfitCard({ o, uid, items, urls, people, onRespond, onWore, onRemove }
         <p className="text-sm text-mute">
           {[o.occasion, o.planned_for && new Date(o.planned_for + "T00:00").toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })]
             .filter(Boolean).join(", ")}
-          {fromPartner && <span className={o.status === "idea" ? "text-cobalt" : "text-rose"}>{o.occasion || o.planned_for ? ". " : ""}{o.status === "idea" ? "Idea from" : "From"} {personName(creator)}</span>}
+          {fromPartner && !o.title.includes(personName(creator)) && <span className={o.status === "idea" ? "text-cobalt" : "text-rose"}>{o.occasion || o.planned_for ? ". " : ""}{o.status === "idea" ? "Idea from" : "From"} {personName(creator)}</span>}
           {forPartner && <>For {personName(wearer)}</>}
         </p>
         {o.note && <p className="mt-2 rounded-lg bg-chalk/70 px-3 py-2 text-sm">“{o.note}”</p>}
@@ -205,9 +201,14 @@ function OutfitCard({ o, uid, items, urls, people, onRespond, onWore, onRemove }
           ) : (
             <>
               {!forPartner && <WoreButton o={o} uid={uid} items={items} onWore={onWore} />}
-              {o.created_by === uid && <Link className="btn btn-ghost !py-1.5 text-sm" href={`/outfits/edit?id=${o.id}`}>Edit</Link>}
               {hasLook && <ShareLookButton target={look} title={o.title} subtitle={o.occasion} />}
-              <button className="btn btn-ghost !py-1.5 text-sm !text-mute" onClick={() => onRemove(o)}>Delete</button>
+              <details className="relative ml-auto">
+                <summary className="btn btn-ghost list-none !px-3 !py-1.5 text-sm [&::-webkit-details-marker]:hidden" aria-label="More">•••</summary>
+                <div className="absolute bottom-full right-0 z-30 mb-2 w-36 overflow-hidden rounded-2xl bg-paper py-1 shadow-lg ring-1 ring-line">
+                  {o.created_by === uid && <Link className="block px-4 py-2.5 text-sm hover:bg-chalk" href={`/outfits/edit?id=${o.id}`}>Edit</Link>}
+                  <button className="block w-full px-4 py-2.5 text-left text-sm text-rose hover:bg-chalk" onClick={() => onRemove(o)}>Delete</button>
+                </div>
+              </details>
             </>
           )}
         </div>

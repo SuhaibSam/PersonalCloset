@@ -160,31 +160,46 @@ export default function TryOnPage() {
 
   if (phase === "pick") {
     return (
-      <div className="max-w-2xl">
+      <div className="max-w-xl">
         <PageTitle>Try it on before you buy</PageTitle>
         {inputs}
-        <p className="text-mute">Snap a piece in the shop, or use a screenshot from a shopping site. You&apos;ll see it on your mannequin with clothes you already own, before you pay.</p>
+        <p className="-mt-2 text-mute">See something in a shop on you, with clothes you already own.</p>
         {aiOff ? (
           <p className="mt-6 rounded-2xl bg-paper p-4 text-sm">Try-on needs the AI studio photos, which aren&apos;t turned on for this site.</p>
         ) : (
-          <div className="mt-6 grid gap-3 sm:grid-cols-2">
-            <button className="rounded-2xl bg-ink p-5 text-left text-white hover:bg-cobalt" onClick={() => camRef.current?.click()}>
-              <span className="block font-display text-lg font-bold">Take a photo</span>
-              <span className="text-sm text-white/75">Of the piece on its hanger or on a mannequin.</span>
-            </button>
-            <button className="rounded-2xl bg-paper p-5 text-left shadow-[inset_0_0_0_1px_var(--color-line)] hover:shadow-[inset_0_0_0_1px_var(--color-ink)]" onClick={() => (isNativeApp() ? setGallery(true) : canPickNatively() ? pickNatively("/tryon") : fileRef.current?.click())}>
-              <span className="block font-display text-lg font-bold">Use a screenshot</span>
-              <span className="text-sm text-mute">From a shopping website or app.</span>
-            </button>
-          </div>
+          <>
+            <div className="mt-6 grid grid-cols-2 gap-3">
+              <button className="flex flex-col items-center gap-2 rounded-2xl bg-ink px-4 py-6 text-white hover:bg-cobalt" onClick={() => camRef.current?.click()}>
+                <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M4 8h3l1.5-2h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z" /><circle cx="12" cy="13" r="3.5" />
+                </svg>
+                <span className="font-display text-lg font-bold">Take a photo</span>
+              </button>
+              <button className="flex flex-col items-center gap-2 rounded-2xl bg-paper px-4 py-6 shadow-[inset_0_0_0_1px_var(--color-line)] hover:shadow-[inset_0_0_0_1px_var(--color-ink)]"
+                onClick={() => (isNativeApp() ? setGallery(true) : canPickNatively() ? pickNatively("/tryon") : fileRef.current?.click())}>
+                <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true">
+                  <rect x="6" y="2.5" width="12" height="19" rx="2.5" /><path d="M10 18.5h4" />
+                </svg>
+                <span className="font-display text-lg font-bold">Use a screenshot</span>
+              </button>
+            </div>
+            <div className="mt-2 text-center">
+              <button className="text-sm font-medium text-cobalt" onClick={() => browseRef.current?.click()}>Browse files instead</button>
+            </div>
+          </>
         )}
-        {!aiOff && <button className="mt-3 text-sm font-medium text-cobalt" onClick={() => browseRef.current?.click()}>Browse files</button>}
         <ErrorNote>{error}</ErrorNote>
-        <p className="mt-6 text-sm text-mute">
-          It&apos;s shown as a good fit on your body{" "}
-          (<Link href="/settings" className="text-cobalt">your measurements</Link> make it your exact proportions). Whether to get a Small or a Medium is still up to the fitting room.
-          About 0.15 AED per piece. Nothing is saved unless you add it to your closet.
-        </p>
+        <details className="group mt-6 rounded-2xl bg-paper px-4 py-3.5 text-sm">
+          <summary className="flex cursor-pointer list-none items-center justify-between font-semibold [&::-webkit-details-marker]:hidden">
+            How it works
+            <span className="text-mute transition-transform group-open:rotate-90" aria-hidden="true">›</span>
+          </summary>
+          <ul className="mt-2 list-disc space-y-1 pl-5 text-mute">
+            <li>Photograph the piece on its hanger or a mannequin, or use a screenshot from a shop.</li>
+            <li>You see it on your mannequin with your own clothes (<Link href="/settings" className="text-cobalt">your measurements</Link> make it your shape). Size is still up to the fitting room.</li>
+            <li>About 0.15 AED per piece. Nothing is saved unless you tap “I bought it”.</li>
+          </ul>
+        </details>
       </div>
     );
   }
