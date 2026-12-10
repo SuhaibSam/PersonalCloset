@@ -80,22 +80,29 @@ export default function ClosetPage() {
             {selecting
               ? <button className="btn btn-ghost" onClick={stopSelecting} disabled={busy}>Done</button>
               : <button className="btn btn-ghost" onClick={() => setSelecting(true)}>Select</button>}
-            {!selecting && (
-              <details className="relative">
-                <summary className="btn btn-ghost list-none !px-3 [&::-webkit-details-marker]:hidden" aria-label="More">•••</summary>
-                <div className="absolute left-0 z-30 mt-2 w-44 overflow-hidden rounded-2xl bg-paper py-1 shadow-lg ring-1 ring-line md:left-auto md:right-0">
-                  <Link href="/stats" className="block px-4 py-2.5 text-sm hover:bg-chalk">Wear stats</Link>
-                  <Link href="/designs" className="block px-4 py-2.5 text-sm hover:bg-chalk">My designs</Link>
-                  <Link href="/fabric" className="block px-4 py-2.5 text-sm hover:bg-chalk">Fabric studio</Link>
-                </div>
-              </details>
-            )}
+
             <Link href="/add" className="btn btn-primary hidden md:inline-flex">+ Add clothes</Link>
           </div>
         )}
       >
         {first ? `${first}'s closet` : "Your closet"}
       </PageTitle>
+
+      {/* shortcuts, always visible (no hidden menu) */}
+      {!selecting && items && items.length > 0 && (
+        <nav aria-label="More in your closet" className="mb-4 grid grid-cols-3 gap-2">
+          {([
+            ["/stats", "Wear stats", "M5 19V11M12 19V5M19 19v-6"],
+            ["/designs", "My designs", "M12 3l2.5 5 5.5.8-4 3.9.9 5.5L12 15.6 7.1 18.2 8 12.7 4 8.8 9.5 8z"],
+            ["/fabric", "Fabric studio", "M4 7c3-3 5 3 8 0s5 3 8 0M4 12c3-3 5 3 8 0s5 3 8 0M4 17c3-3 5 3 8 0s5 3 8 0"],
+          ] as const).map(([href, label, d]) => (
+            <Link key={href} href={href} className="flex flex-col items-center justify-center gap-1 rounded-xl bg-paper px-1 py-2.5 text-[13px] font-medium leading-tight shadow-[inset_0_0_0_1px_var(--color-line)] hover:shadow-[inset_0_0_0_1px_var(--color-ink)]">
+              <svg viewBox="0 0 24 24" className="h-5 w-5 shrink-0 text-mute" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>
+              <span className="whitespace-nowrap">{label}</span>
+            </Link>
+          ))}
+        </nav>
+      )}
 
       {items === null ? (
         <Spinner label="Loading your clothes…" />
