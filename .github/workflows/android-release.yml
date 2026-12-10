@@ -14,14 +14,21 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "17"
+          java-version: "21"
 
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: "8.10.2"
+      - name: Install
+        run: npm ci
+
+      - name: Prepare the Android project
+        run: npx cap sync android
 
       - name: Work out the version
         id: version
@@ -43,15 +50,17 @@ jobs:
           echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/hangtag-release.jks"
 
       - name: Build the APK
-        working-directory: android
+        working-directory: app-android
         env:
           HANGTAG_KEYSTORE: ${{ runner.temp }}/hangtag-release.jks
           HANGTAG_KEYSTORE_PASSWORD: ${{ secrets.HANGTAG_KEYSTORE_PASSWORD }}
-        run: gradle assembleRelease --no-daemon -PappVersionName=${{ steps.version.outputs.name }} -PappVersionCode=${{ github.run_number }}
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon -PappVersionName=${{ steps.version.outputs.name }} -PappVersionCode=$((100 + ${{ github.run_number }}))
 
       - name: Name it HangTag.apk
         run: |
-          APK=$(find android/app/build/outputs/apk/release -name "*.apk" | head -1)
+          APK=$(find app-android/app/build/outputs/apk/release -name "*.apk" | head -1)
           if [ -z "$APK" ]; then echo "::error::No APK was built."; exit 1; fi
           cp "$APK" HangTag.apk
 
