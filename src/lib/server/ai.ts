@@ -10,7 +10,8 @@ export const MONTHLY_LIMIT = Number(process.env.AI_MONTHLY_LIMIT_USD || 27.2);
 /** Worst-case cost we reserve before a redraw (a 1K Nano Banana 2.1 image is ~$0.034–0.045). */
 export const REDRAW_RESERVE = 0.06;
 
-const SERVICE_KEY = (process.env.SUPABASE_SERVICE_ROLE_KEY ?? "").trim();
+// (quotes or spaces pasted around it are ignored)
+const SERVICE_KEY = (process.env.SUPABASE_SERVICE_ROLE_KEY ?? "").replace(/^[\s"']+|[\s"']+$/g, "");
 const GEMINI_KEY = (process.env.GEMINI_API_KEY ?? "").trim();
 
 export const aiConfigured = () => Boolean(GEMINI_KEY && SERVICE_KEY && SUPABASE_URL);
@@ -79,10 +80,19 @@ export function serviceKeyProblem(): string | null {
 export async function serviceKeyWorks(): Promise<string | null> {
   const shape = serviceKeyProblem();
   if (shape) return shape;
-  const { error } = await admin().from("profiles").select("id", { count: "exact", head: true });
+  const { error, status } = await admin().from("profiles").select("id").limit(1);
   if (!error) return null;
   const ref = SUPABASE_URL.match(/https:\/\/([^.]+)\./)?.[1];
-  return `Supabase refused SUPABASE_SERVICE_ROLE_KEY (${error.message || "invalid key"}). It may be from another project or an old key. Copy the secret key from this project${ref ? ` (${ref})` : ""}: Supabase → Project Settings → API Keys, then paste it into Vercel and redeploy.`;
+  const legacy = SERVICE_KEY.startsWith("eyJ");
+  // a safe hint of which key Vercel has (the start is the same for every key of that kind)
+  const which = legacy
+    ? `an older-style key (starts "eyJ…", ${SERVICE_KEY.length} characters)`
+    : `a key starting "${SERVICE_KEY.slice(0, 12)}…" (${SERVICE_KEY.length} characters)`;
+  const why = [status, error.code, error.message, error.hint].filter(Boolean).join(", ");
+  const tip = /legacy/i.test(why)
+    ? "This project has the older-style keys switched off: use the new secret key (starts sb_secret_) from Supabase → Project Settings → API Keys."
+    : `Copy the secret key from this project${ref ? ` (${ref})` : ""}: Supabase → Project Settings → API Keys. Paste it into SUPABASE_SERVICE_ROLE_KEY in Vercel for the Production environment, with no quotes, and redeploy.`;
+  return `Supabase refused SUPABASE_SERVICE_ROLE_KEY (${why || "no reason given"}). Vercel has ${which}. ${tip}`;
 }
 
 /** Is this signed-in person the site owner? Asked as them, so it works whatever the server key is. */
