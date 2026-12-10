@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Avatar, ErrorNote, PageTitle, Spinner } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
+import { tell } from "@/lib/notify";
 import { personName, type Link as LinkRow, type Profile } from "@/lib/types";
 
 type Data = { friends: LinkRow[]; partners: LinkRow[]; people: Record<string, Profile> };
@@ -65,10 +66,22 @@ export default function FriendsPage() {
   const linkWith = (pid: string) => data.friends.find((l) => other(l) === pid);
 
   const db = supabase();
-  const addFriend = (pid: string) => act(() => db.from("friendships").insert({ requester_id: uid, addressee_id: pid }));
-  const accept = (table: string, id: string) => act(() => db.from(table).update({ status: "accepted" }).eq("id", id));
+  const addFriend = (pid: string) => act(async () => {
+    const r = await db.from("friendships").insert({ requester_id: uid, addressee_id: pid }).select("id").single();
+    if (!r.error && r.data) tell("friend_request", r.data.id);
+    return r;
+  });
+  const accept = (table: string, id: string) => act(async () => {
+    const r = await db.from(table).update({ status: "accepted" }).eq("id", id);
+    if (!r.error) tell(table === "partnerships" ? "partner_accepted" : "friend_accepted", id);
+    return r;
+  });
   const drop = (table: string, id: string, ask?: string) => { if (!ask || confirm(ask)) act(() => db.from(table).delete().eq("id", id)); };
-  const askPartner = (pid: string) => act(() => db.from("partnerships").insert({ requester_id: uid, addressee_id: pid }));
+  const askPartner = (pid: string) => act(async () => {
+    const r = await db.from("partnerships").insert({ requester_id: uid, addressee_id: pid }).select("id").single();
+    if (!r.error && r.data) tell("partner_request", r.data.id);
+    return r;
+  });
 
   const Person = ({ p, children, rose }: { p?: Profile; children?: React.ReactNode; rose?: boolean }) => (
     <li className="flex flex-wrap items-center gap-3 rounded-2xl bg-paper p-3">

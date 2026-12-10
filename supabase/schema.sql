@@ -573,3 +573,43 @@ notify pgrst, 'reload schema';
 -- Shoulders and chin on a hijab's picture, found once by AI, so it sits exactly on the
 -- mannequin's shoulders. Cleared automatically in the app when the picture changes.
 alter table public.items add column if not exists fit jsonb;
+-- ── Notifications (push to the Android app) ───────────────────────────────────
+-- Each phone's notification address (from Firebase), and which notifications were already
+-- sent (so the same request never notifies twice). Only the server reads these.
+create table if not exists public.push_tokens (
+  token text primary key,
+  user_id uuid not null references public.profiles (id) on delete cascade,
+  platform text not null default 'android',
+  updated_at timestamptz not null default now()
+);
+create index if not exists push_tokens_user_idx on public.push_tokens (user_id);
+alter table public.push_tokens enable row level security; -- no policies: only through the functions below
+
+create table if not exists public.push_sent (
+  key text primary key,
+  sent_at timestamptz not null default now()
+);
+alter table public.push_sent enable row level security; -- server only
+
+-- The app calls this after the phone says where to send notifications. A phone that's
+-- signed in to another account now gets that account's notifications instead.
+create or replace function public.register_push(tok text, plat text default 'android')
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null then raise exception 'not signed in'; end if;
+  if tok is null or length(tok) < 20 or length(tok) > 4096 then raise exception 'bad token'; end if;
+  insert into push_tokens (token, user_id, platform, updated_at)
+  values (tok, auth.uid(), left(coalesce(plat, 'android'), 20), now())
+  on conflict (token) do update set user_id = excluded.user_id, platform = excluded.platform, updated_at = now();
+end $$;
+
+-- Signing out: stop this phone getting that account's notifications.
+create or replace function public.unregister_push(tok text)
+returns void language sql security definer set search_path = public as $$
+  delete from push_tokens where token = tok and user_id = auth.uid();
+$$;
+
+revoke all on function public.register_push(text, text) from public, anon;
+revoke all on function public.unregister_push(text) from public, anon;
+grant execute on function public.register_push(text, text) to authenticated;
+grant execute on function public.unregister_push(text) to authenticated;

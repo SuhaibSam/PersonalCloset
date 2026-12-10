@@ -7,6 +7,7 @@ import { OutfitBoard, slotFor } from "@/components/OutfitBoard";
 import { ErrorNote, Spinner } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
+import { tell } from "@/lib/notify";
 import { displayPath, personName, type Item, type LayoutEntry, type Outfit, type Profile } from "@/lib/types";
 import { useSignedUrls } from "@/lib/useSignedUrls";
 import { AVATAR_ENABLED, AvatarView, type OutfitAvatarOptions } from "@/features/avatar"; // avatar add-on
@@ -93,8 +94,12 @@ function Editor() {
     };
     const res = outfitId
       ? await db.from("outfits").update(row).eq("id", outfitId)
-      : await db.from("outfits").insert({ ...row, owner_id: wearer!.id, created_by: uid });
+      : await db.from("outfits").insert({ ...row, owner_id: wearer!.id, created_by: uid }).select("id").single();
     setSaving(false);
+    if (!res.error && forPartner) {
+      const id = outfitId ?? (res.data as { id?: string } | null)?.id;
+      if (id) tell("outfit_for_you", id); // a notification on their phone
+    }
     if (res.error) return setError(res.error.message.includes("row-level security") ? `You need to be linked as partners to make outfits for ${first}.` : res.error.message);
     router.push("/outfits");
   }

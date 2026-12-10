@@ -2,14 +2,16 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { aiStatus, setDefaultBody, setDefaultBuild } from "@/lib/ai";
 import { useAuth } from "@/lib/auth";
 import { isConfigured, supabase } from "@/lib/supabase";
 import { bodyOf } from "@/lib/types";
 import { ChooseUsername } from "./ChooseUsername";
 import { JoinWithInvite } from "./JoinWithInvite";
-import { rememberAppVersion } from "@/lib/appVersion";
+import { installedAppVersion, latestRelease, newer, rememberAppVersion } from "@/lib/appVersion";
+import { nativeAppVersion } from "@/lib/native";
+import { startPush } from "@/lib/push";
 import { LoadingScreen, useIntroDone } from "./LoadingScreen";
 import { SetupNotice } from "./SetupNotice";
 import { Wordmark } from "./ui";
@@ -19,7 +21,7 @@ const NAV = [
   { href: "/outfits", label: "Outfits", icon: "M8 4l4 2 4-2 3 4-3 2v10H8V10L5 8z", badge: "outfits" as const },
   { href: "/add", label: "Add", icon: "M12 5v14M5 12h14", primary: true },
   { href: "/friends", label: "Friends", icon: "M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm7 0a2.5 2.5 0 1 0 0-5M3 19c0-3 3-5 6-5s6 2 6 5m2-5c2 0 4 1.5 4 4", badge: "friends" as const },
-  { href: "/settings", label: "Me", icon: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm-7 8c0-3.5 3-6 7-6s7 2.5 7 6" },
+  { href: "/settings", label: "Me", icon: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm-7 8c0-3.5 3-6 7-6s7 2.5 7 6", badge: "me" as const },
 ];
 
 function Icon({ d }: { d: string }) {
@@ -31,13 +33,19 @@ function Icon({ d }: { d: string }) {
 }
 
 export function AppShell({ children }: { children: React.ReactNode }) {
-  const { ready, session, badges, profile } = useAuth();
+  const { ready, session, badges: counts, profile, refresh } = useAuth();
+  const updateReady = useUpdateReady();
+  const badges = { ...counts, me: updateReady ? 1 : 0 };
   const router = useRouter();
   const path = usePathname();
   const introDone = useIntroDone(); // let the opening animation finish on launch
 
   useEffect(() => { if (session) aiStatus(); }, [session]);
   useEffect(() => { rememberAppVersion(); }, []);
+  // notifications (Android app): ask once, then a tap opens the right page
+  useEffect(() => {
+    if (session) startPush((url) => router.push(url), () => { refresh(); });
+  }, [session]); // eslint-disable-line react-hooks/exhaustive-deps
   // service worker: lets other apps share photos to HangTag (Share → HangTag)
   useEffect(() => { if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {}); }, []);
   useEffect(() => { setDefaultBody(bodyOf(profile?.avatar)); }, [profile]);
@@ -74,7 +82,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               >
                 {n.primary ? "+ Add clothes" : n.label}
                 {n.badge && badges[n.badge] > 0 && (
-                  <span className="ml-1.5 rounded-full bg-rose px-1.5 text-[11px] font-semibold text-white">{badges[n.badge]}</span>
+                  <span className="ml-1.5 rounded-full bg-rose px-1.5 text-[11px] font-semibold text-white">{n.badge === "me" ? "Update" : badges[n.badge]}</span>
                 )}
               </Link>
             ))}
@@ -95,7 +103,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               )}
               <span className={active(n.href) ? "font-semibold" : ""}>{n.label}</span>
               {n.badge && badges[n.badge] > 0 && (
-                <span className="absolute right-[22%] top-1 h-2 w-2 rounded-full bg-rose" aria-label={`${badges[n.badge]} new`} />
+                <span className="absolute right-[22%] top-1 h-2 w-2 rounded-full bg-rose" aria-label={n.badge === "me" ? "App update available" : `${badges[n.badge]} new`} />
               )}
             </Link>
           ))}
@@ -103,4 +111,24 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </nav>
     </div>
   );
+}
+
+/** True in the Android app when a newer version is on GitHub (the dot on Me). Checked hourly. */
+function useUpdateReady() {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    const check = async () => {
+      const v = (await nativeAppVersion().catch(() => null)) ?? installedAppVersion();
+      if (!v) return;
+      try {
+        const r = await latestRelease();
+        if (alive) setReady(Boolean(r.apk && newer(r.version, v)));
+      } catch { /* offline or GitHub busy: try again later */ }
+    };
+    check();
+    const t = setInterval(check, 3_600_000);
+    return () => { alive = false; clearInterval(t); };
+  }, []);
+  return ready;
 }

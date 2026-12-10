@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { installedAppVersion, isAndroid, isIOS, latestRelease, newer, type Release } from "@/lib/appVersion";
-import { isNativeApp, nativeAppVersion, openInBrowser } from "@/lib/native";
+import { HangTag, isNativeApp, nativeAppVersion, openInBrowser } from "@/lib/native";
+import { pushPermission } from "@/lib/push";
 import { ErrorNote } from "./ui";
 
 /** Me → HangTag app: check for a new Android app on GitHub and download it. */
@@ -13,6 +14,13 @@ export function AppUpdates() {
   const [checking, setChecking] = useState(false);
   const [checked, setChecked] = useState(false);
   const [error, setError] = useState("");
+  const [notif, setNotif] = useState<"granted" | "denied" | "prompt" | null>(null);
+  useEffect(() => {
+    const read = () => pushPermission().then(setNotif);
+    read();
+    document.addEventListener("visibilitychange", read); // back from the phone's settings
+    return () => document.removeEventListener("visibilitychange", read);
+  }, []);
 
   const check = useCallback(async () => {
     setChecking(true); setError("");
@@ -33,7 +41,7 @@ export function AppUpdates() {
   const update = installed && release && release.apk && newer(release.version, installed);
 
   return (
-    <section className="mt-5 rounded-2xl bg-paper p-5">
+    <section id="app" className="mt-5 scroll-mt-24 rounded-2xl bg-paper p-5">
       <h2 className="text-lg font-bold">HangTag app</h2>
 
       {installed ? (
@@ -53,6 +61,19 @@ export function AppUpdates() {
           <div className="mt-3">
             <button className="btn btn-ghost" onClick={check} disabled={checking}>{checking ? "Checking…" : "Check for updates"}</button>
           </div>
+          {notif && (
+            <div className="mt-4 border-t border-line pt-4 text-sm">
+              <p className="font-semibold">Notifications</p>
+              {notif === "granted" ? (
+                <p className="mt-1 text-mute">On. You&apos;ll hear about friend and partner requests, outfits made for you and app updates.</p>
+              ) : (
+                <>
+                  <p className="mt-1 text-mute">Off, so you won&apos;t hear about friend requests or app updates. Turn them on in your phone&apos;s settings for HangTag.</p>
+                  <button className="btn btn-ghost mt-2" onClick={() => HangTag.openAppSettings()}>Open settings</button>
+                </>
+              )}
+            </div>
+          )}
         </>
       ) : platform === "android" ? (
         <>

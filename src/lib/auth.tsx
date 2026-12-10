@@ -76,12 +76,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (token !== current) {
         current = token;
         setSession(data.session);
-        await load(data.session).catch(console.error);
       }
+      // new requests may have come in meanwhile: refresh the badges
+      await load(data.session).catch(console.error);
     };
+    const tick = setInterval(() => { if (document.visibilityState === "visible") recheck(); }, 120_000);
     document.addEventListener("visibilitychange", recheck);
     window.addEventListener("focus", recheck);
     return () => {
+      clearInterval(tick);
       sub.subscription.unsubscribe();
       document.removeEventListener("visibilitychange", recheck);
       window.removeEventListener("focus", recheck);

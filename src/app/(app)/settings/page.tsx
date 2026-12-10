@@ -10,6 +10,7 @@ import { InviteFriends } from "@/components/InviteFriends";
 import { Avatar, ErrorNote, PageTitle } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
+import { stopPush } from "@/lib/push";
 import { bodyOf, personName } from "@/lib/types";
 
 export default function SettingsPage() {
@@ -62,6 +63,7 @@ export default function SettingsPage() {
   }
 
   async function signOut() {
+    await stopPush();
     await supabase().auth.signOut();
     router.replace("/");
   }
