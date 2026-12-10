@@ -62,7 +62,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-dvh pb-24 md:pb-10">
-      <header className="sticky top-0 z-30 border-b border-line/70 bg-chalk/85 backdrop-blur">
+      <header className="sticky top-[env(safe-area-inset-top,0px)] z-30 border-b border-line/70 bg-chalk/85 backdrop-blur">
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4">
           <Link href="/closet" aria-label="Hangtag home"><Wordmark /></Link>
           <nav className="hidden items-center gap-1 md:flex" aria-label="Main">

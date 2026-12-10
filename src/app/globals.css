@@ -121,3 +121,13 @@ h1, h2, h3, .font-display { font-family: var(--font-display); letter-spacing: -0
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }
 }
+
+/* Android app (and phones with notches): keep everything below the status bar.
+   On the website these are 0, so nothing changes there. */
+@layer base {
+  body { padding-top: env(safe-area-inset-top, 0px); }
+}
+.statusbar-shim {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 40; pointer-events: none;
+  height: env(safe-area-inset-top, 0px); background: var(--color-chalk);
+}

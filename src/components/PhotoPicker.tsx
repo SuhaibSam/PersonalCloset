@@ -99,7 +99,7 @@ export function PhotoPicker({ open, multiple = false, title = "Choose photos", o
   const granted = access === "all" || access === "limited";
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-chalk" role="dialog" aria-modal="true" aria-label={title}>
+    <div className="fixed inset-0 z-50 flex flex-col bg-paper pt-[env(safe-area-inset-top,0px)]" role="dialog" aria-modal="true" aria-label={title}>
       <header className="flex items-center gap-2 border-b border-line bg-paper px-4 py-3">
         <button className="-ml-1 grid h-10 w-10 place-items-center rounded-full text-2xl leading-none" onClick={onClose} aria-label="Close">×</button>
         <h2 className="min-w-0 flex-1 truncate font-display text-lg font-bold">{title}</h2>
