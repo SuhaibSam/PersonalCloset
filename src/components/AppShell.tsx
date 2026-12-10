@@ -14,6 +14,7 @@ import { nativeAppVersion } from "@/lib/native";
 import { startPush } from "@/lib/push";
 import { LoadingScreen, useIntroDone } from "./LoadingScreen";
 import { SetupNotice } from "./SetupNotice";
+import { Guide } from "./Guide";
 import { Wordmark } from "./ui";
 
 const NAV = [
@@ -85,9 +86,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const active = (href: string) => (tapped ? tapped === href : here(href));
   const tap = (href: string) => () => { if (!here(href)) setTapped(href); };
   const switching = tapped !== null && !here(tapped);
+  // the welcome tour opens by itself for new members (joined in the last two weeks), once
+  const isNew = Boolean(profile?.created_at && Date.now() - new Date(profile.created_at).getTime() < 14 * 86_400_000);
 
   return (
     <div className="min-h-dvh pb-24 md:pb-10">
+      <Guide autoOpen={isNew} />
       <header className="sticky top-[env(safe-area-inset-top,0px)] z-30 border-b border-line/70 bg-chalk/85 backdrop-blur">
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4">
           <Link href="/closet" aria-label="HangTag home"><Wordmark /></Link>

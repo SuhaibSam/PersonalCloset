@@ -11,6 +11,7 @@ import { Avatar, ErrorNote, PageTitle } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
 import { stopPush } from "@/lib/push";
+import { openGuide } from "@/components/Guide";
 import { bodyOf, personName } from "@/lib/types";
 
 export default function SettingsPage() {
@@ -115,6 +116,10 @@ export default function SettingsPage() {
       {profile.can_invite && <InviteFriends />}
       <BackupCloset />
       <AppUpdates />
+      <button onClick={openGuide} className="mt-5 flex w-full items-center justify-between rounded-2xl bg-paper p-5 text-left hover:shadow-[inset_0_0_0_1px_var(--color-line)]">
+        <span><span className="block text-lg font-bold">How HangTag works</span><span className="text-sm text-mute">A one-minute tour of everything HangTag can do.</span></span>
+        <span className="text-xl text-mute" aria-hidden="true">›</span>
+      </button>
       <Link href="/stats" className="mt-5 flex items-center justify-between rounded-2xl bg-paper p-5 hover:shadow-[inset_0_0_0_1px_var(--color-line)]">
         <span><span className="block text-lg font-bold">Wear stats</span><span className="text-sm text-mute">Most worn, never worn, and what your closet is made of.</span></span>
         <span className="text-xl text-mute" aria-hidden="true">›</span>
