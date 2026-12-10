@@ -61,6 +61,7 @@ export function PhotoStorage() {
 
   return (
     <div className="space-y-4 text-sm">
+      {st.error && <ErrorNote>{st.error}</ErrorNote>}
       <div className="rounded-2xl bg-chalk p-4">
         <div className="flex items-baseline justify-between gap-3">
           <span className="font-semibold">In Cloudflare</span>
@@ -70,7 +71,9 @@ export function PhotoStorage() {
           <div className="h-full bg-ink transition-[width]" style={{ width: `${pct}%` }} />
         </div>
         <p className="mt-2 text-mute">
-          {toCopy > 0
+          {total === 0
+            ? "No photos found in anyone's closet yet. If there are clothes in the app, the server can't read them: check the message above, or tap Check again."
+            : toCopy > 0
             ? `${toCopy} photo${toCopy === 1 ? "" : "s"} still in Supabase. Everything keeps working meanwhile: the app opens each photo from wherever it is.`
             : toClean > 0
               ? `Everything is in Cloudflare. ${toClean} old cop${toClean === 1 ? "y is" : "ies are"} still in Supabase, taking up space.`
@@ -78,6 +81,7 @@ export function PhotoStorage() {
         </p>
       </div>
 
+      {total === 0 && <button className="btn btn-ghost" onClick={load}>Check again</button>}
       {toCopy > 0 && (
         <button className="btn btn-primary w-full justify-center" disabled={busy !== ""} onClick={() => run("copy")}>
           {busy === "copy" ? `Moving… ${pct}%` : "Move photos to Cloudflare"}

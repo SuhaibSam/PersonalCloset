@@ -1,5 +1,5 @@
 import { BUCKET } from "@/lib/constants";
-import { admin, isOwner, json, requestUser, serviceKeyProblem } from "@/lib/server/ai";
+import { admin, isOwner, json, requestUser, serviceKeyWorks } from "@/lib/server/ai";
 import { putObject, r2Check, r2Configured } from "@/lib/server/r2";
 
 export const runtime = "nodejs";
@@ -16,7 +16,8 @@ async function allPaths(): Promise<string[]> {
   const db = admin();
   const out = new Set<string>();
   for (let from = 0; ; from += 1000) {
-    const { data } = await db.from("items").select("image_path, original_path, studio_path, back_path, back_original_path").range(from, from + 999);
+    const { data, error } = await db.from("items").select("image_path, original_path, studio_path, back_path, back_original_path").range(from, from + 999);
+    if (error) throw new Error(`Couldn't read the closets: ${error.message}`);
     for (const r of data ?? []) Object.values(r).forEach((p) => p && out.add(p as string));
     if (!data || data.length < 1000) break;
   }
@@ -32,7 +33,8 @@ async function allPaths(): Promise<string[]> {
 async function moved(): Promise<Map<string, boolean>> {
   const m = new Map<string, boolean>();
   for (let from = 0; ; from += 1000) {
-    const { data } = await admin().from("photos_r2").select("path, supabase_deleted").range(from, from + 999);
+    const { data, error } = await admin().from("photos_r2").select("path, supabase_deleted").range(from, from + 999);
+    if (error) throw new Error(`Couldn't read photo storage: ${error.message}${/photos_r2/.test(error.message) ? " (run photos_r2.sql in Supabase)" : ""}`);
     for (const r of data ?? []) m.set(r.path as string, Boolean(r.supabase_deleted));
     if (!data || data.length < 1000) break;
   }
@@ -43,7 +45,7 @@ export async function POST(req: Request) {
   const user = await requestUser(req);
   if (!user) return json({ error: "Sign in first." }, 401);
   if (!(await isOwner(req))) return json({ error: "Only the site owner can do this." }, 403);
-  const keyProblem = serviceKeyProblem();
+  const keyProblem = await serviceKeyWorks();
   if (keyProblem) return json({ configured: r2Configured(), problem: keyProblem });
   if (!r2Configured()) return json({ configured: false });
 

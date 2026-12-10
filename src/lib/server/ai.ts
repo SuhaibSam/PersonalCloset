@@ -72,6 +72,19 @@ export function serviceKeyProblem(): string | null {
   }
 }
 
+/**
+ * serviceKeyProblem, plus a real test: Supabase must accept the key (one from another project,
+ * or an old one, looks right but is refused). Returns what's wrong, or null.
+ */
+export async function serviceKeyWorks(): Promise<string | null> {
+  const shape = serviceKeyProblem();
+  if (shape) return shape;
+  const { error } = await admin().from("profiles").select("id", { count: "exact", head: true });
+  if (!error) return null;
+  const ref = SUPABASE_URL.match(/https:\/\/([^.]+)\./)?.[1];
+  return `Supabase refused SUPABASE_SERVICE_ROLE_KEY (${error.message || "invalid key"}). It may be from another project or an old key. Copy the secret key from this project${ref ? ` (${ref})` : ""}: Supabase → Project Settings → API Keys, then paste it into Vercel and redeploy.`;
+}
+
 /** Is this signed-in person the site owner? Asked as them, so it works whatever the server key is. */
 export async function isOwner(req: Request): Promise<boolean> {
   const token = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "");

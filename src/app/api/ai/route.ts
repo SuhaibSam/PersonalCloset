@@ -1,4 +1,4 @@
-import { aiConfigured, allowanceFor, isOwner, json, MONTHLY_LIMIT, requestUser, serviceKeyProblem, spentThisMonth, spentThisMonthBy } from "@/lib/server/ai";
+import { aiConfigured, allowanceFor, isOwner, json, MONTHLY_LIMIT, requestUser, serviceKeyWorks, spentThisMonth, spentThisMonthBy } from "@/lib/server/ai";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -22,7 +22,7 @@ export async function GET(req: Request) {
     }
     return json({
       enabled: shown.spent < shown.limit, spent: shown.spent, limit: shown.limit, personal,
-      ...(owner ? { site, keyProblem: serviceKeyProblem() } : {}),
+      ...(owner ? { site, keyProblem: await serviceKeyWorks() } : {}),
     });
   } catch (e) {
     return json({ enabled: false, error: (e as Error).message });
