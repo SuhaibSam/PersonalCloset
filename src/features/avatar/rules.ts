@@ -88,7 +88,7 @@ function place(m: Measure, target: number, measured: number, img: { x: number; y
  * the collar, sized by the width of the head, so the drape falls over the top or dress.
  * A scarf or shayla with no face opening: its narrow head part sits on the head.
  */
-function fitHijab(mm: Measure): Rect {
+function fitHijab(mm: Measure): { rect: Rect; clipPath?: string } {
   const H = mm.box.y1 - mm.box.y0;
   const FACE = S * 0.3; // the face showing through the opening
   const HEAD = S * 0.5; // head width with the fabric wrapped around it (a bare head is ≈ 0.37 of the shoulders)
@@ -118,7 +118,7 @@ function fitHijab(mm: Measure): Rect {
   };
   const f = face(false) ?? face(true);
 
-  let s: number, rect: Rect;
+  let s: number, rect: Rect, headW = 0;
   if (f) {
     // Size it by the face opening (a face is ≈ 0.3 of the shoulder width); the fabric
     // around it can already be spreading into the drape, so it is a poor ruler.
@@ -134,6 +134,7 @@ function fitHijab(mm: Measure): Rect {
       if (w > head) { head = w; at = y; }
     }
     s = HEAD / Math.max(1, head);
+    headW = head;
     const run = mm.runAt((at - mm.box.y0) / Math.max(1, H));
     rect = { x: CX - mid(run) * s, y: HEAD_TOP - mm.box.y0 * s, w: mm.w * s, h: mm.h * s };
   }
@@ -145,7 +146,19 @@ function fitHijab(mm: Measure): Rect {
     const ax = CX, ay = f ? CHIN : HEAD_TOP; // scale around the anchor point
     rect = { x: ax - (ax - rect.x) * k, y: ay - (ay - rect.y) * k, w: rect.w * k, h: rect.h * k };
   }
-  return rect;
+  if (f || !headW) return { rect };
+  // No opening in the photo (the inside of the hijab fills the face, as on an invisible
+  // mannequin): cut an oval where the face would show, so it reads as worn, not as a hood.
+  const hw = headW * s * k;
+  const top = HEAD_TOP + hw * 0.12;
+  // the chin stays above the collar, so the neckline underneath never shows through
+  const fh = Math.min(hw * 0.58 * 1.38, COLLAR - S * 0.03 - top), fw = fh / 1.38;
+  if (fh < S * 0.12) return { rect };
+  const fx = CX, fy = top + fh / 2;
+  const clipPath =
+    `M${rect.x - 5} ${rect.y - 5}H${rect.x + rect.w + 5}V${rect.y + rect.h + 5}H${rect.x - 5}Z ` +
+    `M${fx - fw / 2} ${fy}a${fw / 2} ${fh / 2} 0 1 0 ${fw} 0a${fw / 2} ${fh / 2} 0 1 0 ${-fw} 0Z`;
+  return { rect, clipPath };
 }
 
 /** Where the item itself (not the transparent margin) ends up. */
@@ -298,7 +311,7 @@ export function buildLook(items: Item[], measures: Map<string, Measure>, opts: O
 
   // ── head (on the invisible head) ──
   const hm = m(hijab);
-  if (hijab && hm) draws.push({ item: hijab, slot: "hijab", z: 58, rect: fitHijab(hm) });
+  if (hijab && hm) draws.push({ item: hijab, slot: "hijab", z: 58, ...fitHijab(hm) });
   const hat = last("hat"), hatm = m(hat);
   if (hat && hatm) {
     const rect = place(hatm, S * (hijab ? 0.56 : 0.5), hatm.box.x1 - hatm.box.x0, { x: (hatm.box.x0 + hatm.box.x1) / 2, y: hatm.box.y1 }, { x: CX, y: COLLAR - S * 0.42 });
