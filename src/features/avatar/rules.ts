@@ -90,7 +90,7 @@ function place(m: Measure, target: number, measured: number, img: { x: number; y
  */
 function fitHijab(mm: Measure): Rect {
   const H = mm.box.y1 - mm.box.y0;
-  const HEAD = S * 0.44; // head width with fabric around it (a real head is ≈ 0.37 of the shoulders)
+  const HEAD = S * 0.5; // head width with the fabric wrapped around it (a bare head is ≈ 0.37 of the shoulders)
   const CHIN = COLLAR - S * 0.03; // just above the back of the collar
   const HEAD_TOP = COLLAR - S * 0.52;
 
@@ -132,9 +132,10 @@ function fitHijab(mm: Measure): Rect {
     const run = mm.runAt((at - mm.box.y0) / Math.max(1, H));
     rect = { x: CX - mid(run) * s, y: HEAD_TOP - mm.box.y0 * s, w: mm.w * s, h: mm.h * s };
   }
-  // common sense: never absurdly small or large next to the shoulders
+  // A worn hijab drapes over the shoulders: if it would end up narrower than them, grow it
+  // (but never make the head more than ~0.6 of the shoulder width). Never absurdly large either.
   const width = (mm.box.x1 - mm.box.x0) * s;
-  const k = width < S * 0.55 ? (S * 0.55) / width : width > S * 1.9 ? (S * 1.9) / width : 1;
+  const k = width < S * 0.98 ? Math.min((S * 0.98) / width, 1.2) : width > S * 1.9 ? (S * 1.9) / width : 1;
   if (k !== 1) {
     const ax = CX, ay = f ? CHIN : HEAD_TOP; // scale around the anchor point
     rect = { x: ax - (ax - rect.x) * k, y: ay - (ay - rect.y) * k, w: rect.w * k, h: rect.h * k };
