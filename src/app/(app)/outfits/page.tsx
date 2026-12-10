@@ -150,6 +150,7 @@ function OutfitCard({ o, uid, items, urls, people, onRespond, onWore, onRemove }
   onWore: (o: Outfit, undo?: boolean) => Promise<void>; onRemove: (o: Outfit) => void;
 }) {
   const [reply, setReply] = useState("");
+  const [more, setMore] = useState(false);
   const fromPartner = o.created_by !== uid;
   const forPartner = o.owner_id !== uid;
   const creator = people[o.created_by], wearer = people[o.owner_id];
@@ -202,13 +203,16 @@ function OutfitCard({ o, uid, items, urls, people, onRespond, onWore, onRemove }
             <>
               {!forPartner && <WoreButton o={o} uid={uid} items={items} onWore={onWore} />}
               {hasLook && <ShareLookButton target={look} title={o.title} subtitle={o.occasion} />}
-              <details className="relative ml-auto">
-                <summary className="btn btn-ghost list-none !px-3 !py-1.5 text-sm [&::-webkit-details-marker]:hidden" aria-label="More">•••</summary>
-                <div className="absolute bottom-full right-0 z-30 mb-2 w-36 overflow-hidden rounded-2xl bg-paper py-1 shadow-lg ring-1 ring-line">
-                  {o.created_by === uid && <Link className="block px-4 py-2.5 text-sm hover:bg-chalk" href={`/outfits/edit?id=${o.id}`}>Edit</Link>}
-                  <button className="block w-full px-4 py-2.5 text-left text-sm text-rose hover:bg-chalk" onClick={() => onRemove(o)}>Delete</button>
-                </div>
-              </details>
+              {/* Edit and Delete appear in the row itself (no pop-up menu that could slip off screen) */}
+              {more ? (
+                <>
+                  {o.created_by === uid && <Link className="btn btn-ghost !py-1.5 text-sm" href={`/outfits/edit?id=${o.id}`}>Edit</Link>}
+                  <button className="btn btn-ghost !py-1.5 text-sm !text-rose" onClick={() => onRemove(o)}>Delete</button>
+                  <button className="btn btn-ghost ml-auto !px-3 !py-1.5 text-sm" onClick={() => setMore(false)} aria-label="Fewer options">✕</button>
+                </>
+              ) : (
+                <button className="btn btn-ghost ml-auto !px-3 !py-1.5 text-sm" onClick={() => setMore(true)} aria-label="More options: edit or delete">•••</button>
+              )}
             </>
           )}
         </div>
