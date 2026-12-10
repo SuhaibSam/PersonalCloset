@@ -15,7 +15,7 @@ import { AVATAR_ENABLED, AvatarView, type OutfitAvatarOptions } from "@/features
 function Editor() {
   const params = useSearchParams();
   const router = useRouter();
-  const { session, profile } = useAuth();
+  const { session, profile, partner } = useAuth();
   const uid = session!.user.id;
   const outfitId = params.get("id");
   const [wearer, setWearer] = useState<Profile | null>(null);
@@ -62,10 +62,15 @@ function Editor() {
   const selectedIds = useMemo(() => new Set(layout.map((l) => l.item_id)), [layout]);
 
   if (loading) return <Spinner label="Opening the outfit board…" />;
-  if (!wearer) return <p className="text-mute">You can only make outfits for yourself or your linked partner.</p>;
+  if (!wearer) return <p className="text-mute">You can only make outfits for yourself, your partner or a friend.</p>;
 
-  const forPartner = wearer.id !== uid;
+  const forPartner = wearer.id !== uid; // made for someone else (partner or friend)
+  // a friend (not your partner) gets an "idea": made from their shared clothes, no date
+  const idea = forPartner && partner?.id !== wearer.id;
   const first = personName(wearer).split(" ")[0];
+  if (idea && !outfitId && (wearer.friend_ideas === false || wearer.share_with_friends === false)) {
+    return <p className="text-mute">{first} isn&apos;t taking outfit ideas right now.</p>;
+  }
 
   const toggle = (item: Item) => {
     if (selectedIds.has(item.id)) {
@@ -85,11 +90,11 @@ function Editor() {
     const db = supabase();
     const row = {
       ...meta,
-      title: meta.title.trim() || (forPartner ? `An outfit from ${personName(profile)}` : "Untitled outfit"),
-      planned_for: meta.planned_for || null,
+      title: meta.title.trim() || (idea ? `An idea from ${personName(profile)}` : forPartner ? `An outfit from ${personName(profile)}` : "Untitled outfit"),
+      planned_for: idea ? null : meta.planned_for || null,
       layout,
       ...(AVATAR_ENABLED ? { avatar: avatarOpts } : {}),
-      status: forPartner ? "suggested" : "saved",
+      status: idea ? "idea" : forPartner ? "suggested" : "saved",
       reply: "",
     };
     const res = outfitId
@@ -98,16 +103,17 @@ function Editor() {
     setSaving(false);
     if (!res.error && forPartner) {
       const id = outfitId ?? (res.data as { id?: string } | null)?.id;
-      if (id) tell("outfit_for_you", id); // a notification on their phone
+      if (id) tell(idea ? "friend_idea" : "outfit_for_you", id); // a notification on their phone
     }
-    if (res.error) return setError(res.error.message.includes("row-level security") ? `You need to be linked as partners to make outfits for ${first}.` : res.error.message);
+    if (res.error) return setError(res.error.message.includes("row-level security") ? `${first} isn't taking outfit ideas right now, or you're no longer friends.` : res.error.message);
     router.push("/outfits");
   }
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
       <div>
-        <h1 className="mb-4 text-3xl font-bold">{forPartner ? `An outfit for ${first}` : "New outfit"}</h1>
+        <h1 className="mb-4 text-3xl font-bold">{idea ? `An outfit idea for ${first}` : forPartner ? `An outfit for ${first}` : "New outfit"}</h1>
+        {idea && <p className="-mt-2 mb-4 text-sm text-mute">Put together a look from {first}&apos;s shared clothes. They can save it to their outfits.</p>}
         {AVATAR_ENABLED && (
           <div className="mx-auto mb-3 flex max-w-md gap-2">
             <button type="button" className="chip" aria-pressed={view === "avatar"} onClick={() => setView("avatar")}>Look</button>
@@ -149,20 +155,20 @@ function Editor() {
 
         <div className="mx-auto mt-5 max-w-md space-y-3">
           <input className="field" placeholder="Name it, e.g. Friday dinner" value={meta.title} onChange={(e) => setMeta({ ...meta, title: e.target.value })} aria-label="Outfit name" />
-          <div className="grid grid-cols-2 gap-3">
+          <div className={`grid gap-3 ${idea ? "grid-cols-1" : "grid-cols-2"}`}>
             <input className="field" placeholder="Occasion" value={meta.occasion} onChange={(e) => setMeta({ ...meta, occasion: e.target.value })} aria-label="Occasion" />
-            <input className="field" type="date" value={meta.planned_for} onChange={(e) => setMeta({ ...meta, planned_for: e.target.value })} aria-label="Date to wear it" />
+            {!idea && <input className="field" type="date" value={meta.planned_for} onChange={(e) => setMeta({ ...meta, planned_for: e.target.value })} aria-label="Date to wear it" />}
           </div>
           <textarea className="field min-h-20" placeholder={forPartner ? `A note for ${first}` : "Notes"} value={meta.note} onChange={(e) => setMeta({ ...meta, note: e.target.value })} aria-label="Note" />
           <ErrorNote>{error}</ErrorNote>
-          <button className={`btn w-full !py-3 ${forPartner ? "btn-rose" : "btn-primary"}`} onClick={save} disabled={saving}>
-            {saving ? "Saving…" : forPartner ? `Send to ${first}` : "Save outfit"}
+          <button className={`btn w-full !py-3 ${forPartner && !idea ? "btn-rose" : "btn-primary"}`} onClick={save} disabled={saving}>
+            {saving ? "Saving…" : idea ? `Send the idea to ${first}` : forPartner ? `Send to ${first}` : "Save outfit"}
           </button>
         </div>
       </div>
 
       <div className="rounded-2xl bg-paper p-4 lg:sticky lg:top-20 lg:max-h-[calc(100dvh-6rem)] lg:overflow-y-auto">
-        {forPartner && (
+        {forPartner && !idea && (
           <div className="mb-4 flex gap-2">
             <button className="chip" aria-pressed={source === "theirs"} onClick={() => setSource("theirs")}>{first}'s closet</button>
             <button className="chip" aria-pressed={source === "mine"} onClick={() => setSource("mine")}>Your closet</button>

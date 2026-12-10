@@ -7,7 +7,7 @@ export const maxDuration = 30;
 // The app calls this right after something happens that the other person should hear about.
 // The server checks it really happened (and that the caller is the one who did it) before
 // notifying, so nobody can send fake notifications.
-type Event = "friend_request" | "friend_accepted" | "partner_request" | "partner_accepted" | "outfit_for_you";
+type Event = "friend_request" | "friend_accepted" | "partner_request" | "partner_accepted" | "outfit_for_you" | "friend_idea";
 
 export async function POST(req: Request) {
   const me = await requestUser(req);
@@ -46,6 +46,14 @@ export async function POST(req: Request) {
       const who = await name(me.id);
       return json({
         sent: await notify([o.owner_id], { title: "An outfit for you", body: `${who} put together an outfit for you${o.title ? `: ${o.title}` : ""}.`, url: "/outfits" }, `${event}:${id}`),
+      });
+    }
+    if (event === "friend_idea") {
+      const { data: o } = await db.from("outfits").select("owner_id, created_by, status, title").eq("id", id).maybeSingle();
+      if (!o || o.created_by !== me.id || o.owner_id === me.id || o.status !== "idea") return json({ error: "Not allowed" }, 403);
+      const who = await name(me.id);
+      return json({
+        sent: await notify([o.owner_id], { title: "An outfit idea", body: `${who} has an outfit idea for you${o.title ? `: ${o.title}` : ""}.`, url: "/outfits" }, `${event}:${id}`),
       });
     }
     return json({ error: "Unknown event" }, 400);

@@ -135,3 +135,8 @@ h1, h2, h3, .font-display { font-family: var(--font-display); letter-spacing: -0
 /* The welcome tour (components/Guide.tsx) */
 @keyframes guide-in { from { opacity: 0; transform: translateX(var(--from, 16px)); } to { opacity: 1; transform: none; } }
 @keyframes guide-swing { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(4deg); } }
+@keyframes guide-sway { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); } }
+@keyframes guide-tag-pop {
+  0% { transform: rotate(24deg) scale(.85); } 30% { transform: rotate(-14deg) scale(1.05); }
+  55% { transform: rotate(8deg); } 75% { transform: rotate(-4deg); } 100% { transform: rotate(0); }
+}

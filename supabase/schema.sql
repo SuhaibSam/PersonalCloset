@@ -613,3 +613,79 @@ revoke all on function public.register_push(text, text) from public, anon;
 revoke all on function public.unregister_push(text) from public, anon;
 grant execute on function public.register_push(text, text) to authenticated;
 grant execute on function public.unregister_push(text) to authenticated;
+
+-- ── Outfit ideas from friends ─────────────────────────────────────────────────
+-- Friends can send you outfit ideas made from your shared clothes. Your partner still does
+-- more (plans outfits for a day, sees your measurements). Switch it off in Me.
+
+-- Your choice: let friends send you outfit ideas (on unless you turn it off)
+alter table public.profiles add column if not exists friend_ideas boolean not null default true;
+revoke update on public.profiles from authenticated;
+grant update (username, display_name, share_with_friends, username_confirmed, avatar, friend_ideas)
+  on public.profiles to authenticated;
+
+-- A new kind of outfit: an idea from a friend
+alter table public.outfits drop constraint if exists outfits_status_check;
+alter table public.outfits add constraint outfits_status_check
+  check (status in ('saved', 'suggested', 'accepted', 'declined', 'idea'));
+
+-- Can `viewer` send `owner` an outfit idea? Friends, who share their closet and take ideas.
+create or replace function public.can_suggest_to(viewer uuid, owner uuid)
+returns boolean language sql stable security definer set search_path = public as $$
+  select viewer <> owner
+     and public.is_approved(viewer)
+     and public.are_friends(viewer, owner)
+     and coalesce((select share_with_friends and friend_ideas from profiles where id = owner), false);
+$$;
+revoke all on function public.can_suggest_to(uuid, uuid) from public, anon;
+grant execute on function public.can_suggest_to(uuid, uuid) to authenticated;
+
+drop policy if exists "outfits create" on public.outfits;
+create policy "outfits create" on public.outfits for insert to authenticated
+  with check (
+    created_by = auth.uid() and public.is_approved(auth.uid())
+    and (
+      owner_id = auth.uid()
+      or public.are_partners(auth.uid(), owner_id)
+      or (status = 'idea' and planned_for is null and public.can_suggest_to(auth.uid(), owner_id))
+    )
+  );
+
+-- Rules for outfits made for someone else:
+--  * only the person who'll wear it can accept or pass on it (not the one who made it)
+--  * a friend's idea has no date, and only uses the wearer's own shared clothes
+create or replace function public.outfits_guard()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare
+  me uuid := auth.uid();
+  partners boolean := public.are_partners(new.created_by, new.owner_id);
+begin
+  if new.created_by = new.owner_id then return new; end if;
+
+  if me is not null and me = new.created_by and me <> new.owner_id then
+    if tg_op = 'UPDATE' and new.status is distinct from old.status
+       and new.status not in ('suggested', 'idea') then
+      raise exception 'Only % can accept or pass on this outfit.', 'the person it''s for';
+    end if;
+    if not partners then
+      if new.status <> 'idea' then raise exception 'Friends can only send outfit ideas.'; end if;
+      new.planned_for := null;
+    end if;
+  end if;
+
+  if not partners and new.status = 'idea' and exists (
+    select 1 from jsonb_array_elements(coalesce(new.layout, '[]'::jsonb)) e
+    where not exists (
+      select 1 from items i
+      where i.id::text = e ->> 'item_id' and i.owner_id = new.owner_id and not i.is_private
+    )
+  ) then
+    raise exception 'An outfit idea can only use their own shared clothes.';
+  end if;
+  return new;
+end $$;
+drop trigger if exists outfits_guard on public.outfits;
+create trigger outfits_guard before insert or update on public.outfits
+  for each row execute function public.outfits_guard();
+
+notify pgrst, 'reload schema';

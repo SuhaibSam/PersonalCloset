@@ -2,7 +2,7 @@
 
 import { supabase } from "./supabase";
 
-export type NotifyEvent = "friend_request" | "friend_accepted" | "partner_request" | "partner_accepted" | "outfit_for_you";
+export type NotifyEvent = "friend_request" | "friend_accepted" | "partner_request" | "partner_accepted" | "outfit_for_you" | "friend_idea";
 
 /** Let the other person know (a notification on their phone). Fire and forget: never blocks. */
 export function tell(event: NotifyEvent, id: string) {

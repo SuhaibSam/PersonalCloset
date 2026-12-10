@@ -37,7 +37,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       db.from("profiles").select("*").eq("id", uid).maybeSingle(),
       db.from("partnerships").select("*").eq("status", "accepted"),
       db.from("friendships").select("id", { count: "exact", head: true }).eq("addressee_id", uid).eq("status", "pending"),
-      db.from("outfits").select("id", { count: "exact", head: true }).eq("owner_id", uid).eq("status", "suggested"),
+      db.from("outfits").select("id", { count: "exact", head: true }).eq("owner_id", uid).in("status", ["suggested", "idea"]),
     ]);
     const { count: pr } = await db.from("partnerships").select("id", { count: "exact", head: true }).eq("addressee_id", uid).eq("status", "pending");
     setProfile(me ?? null);

@@ -42,6 +42,7 @@ export default function OutfitsPage() {
     const o = outfits ?? [];
     return {
       waiting: o.filter((x) => x.owner_id === uid && x.created_by !== uid && x.status === "suggested"),
+      ideas: o.filter((x) => x.owner_id === uid && x.created_by !== uid && x.status === "idea"),
       mine: o.filter((x) => x.owner_id === uid && (x.status === "saved" || x.status === "accepted")),
       made: o.filter((x) => x.created_by === uid && x.owner_id !== uid),
       declined: o.filter((x) => x.owner_id === uid && x.created_by !== uid && x.status === "declined"),
@@ -100,6 +101,14 @@ export default function OutfitsPage() {
         <span className="ml-auto text-xl text-mute" aria-hidden="true">›</span>
       </Link>
 
+      {groups.ideas.length > 0 && (
+        <section className="mb-10">
+          <h2 className="text-xl font-bold">Ideas from friends</h2>
+          <p className="mb-3 text-sm text-mute">Outfits your friends put together from your clothes. Save the ones you like.</p>
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{groups.ideas.map(card)}</div>
+        </section>
+      )}
+
       {groups.waiting.length > 0 && (
         <section className="mb-10">
           <h2 className="mb-3 text-xl font-bold text-rose">Picked out for you</h2>
@@ -118,7 +127,9 @@ export default function OutfitsPage() {
 
       {groups.made.length > 0 && (
         <section className="mb-10">
-          <h2 className="mb-3 text-xl font-bold">You made for {personName(partner ?? people[groups.made[0].owner_id])}</h2>
+          <h2 className="mb-3 text-xl font-bold">
+            {groups.made.every((x) => x.owner_id === groups.made[0].owner_id) ? `You made for ${personName(people[groups.made[0].owner_id] ?? partner)}` : "You made for others"}
+          </h2>
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{groups.made.map(card)}</div>
         </section>
       )}
@@ -134,7 +145,7 @@ export default function OutfitsPage() {
 }
 
 const STATUS: Record<Outfit["status"], string> = {
-  saved: "", suggested: "Waiting for a reply", accepted: "Accepted", declined: "Passed",
+  saved: "", suggested: "Waiting for a reply", accepted: "Accepted", declined: "Passed", idea: "Idea sent",
 };
 
 function OutfitCard({ o, uid, items, urls, people, onRespond, onWore, onRemove }: {
@@ -151,7 +162,7 @@ function OutfitCard({ o, uid, items, urls, people, onRespond, onWore, onRemove }
   const hasLook = AVATAR_ENABLED && o.layout.some((l) => items[l.item_id]);
 
   return (
-    <article className={`rounded-2xl bg-paper p-3 ${o.status === "suggested" && !forPartner ? "ring-2 ring-rose" : ""}`}>
+    <article className={`rounded-2xl bg-paper p-3 ${o.status === "suggested" && !forPartner ? "ring-2 ring-rose" : o.status === "idea" && !forPartner ? "ring-2 ring-cobalt/50" : ""}`}>
       {hasLook ? (
         /* avatar add-on */
         <div ref={look} className="stage grid aspect-[3/4] place-items-center rounded-2xl p-3">
@@ -171,7 +182,7 @@ function OutfitCard({ o, uid, items, urls, people, onRespond, onWore, onRemove }
         <p className="text-sm text-mute">
           {[o.occasion, o.planned_for && new Date(o.planned_for + "T00:00").toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })]
             .filter(Boolean).join(", ")}
-          {fromPartner && <span className="text-rose">{o.occasion || o.planned_for ? ". " : ""}From {personName(creator)}</span>}
+          {fromPartner && <span className={o.status === "idea" ? "text-cobalt" : "text-rose"}>{o.occasion || o.planned_for ? ". " : ""}{o.status === "idea" ? "Idea from" : "From"} {personName(creator)}</span>}
           {forPartner && <>For {personName(wearer)}</>}
         </p>
         {o.note && <p className="mt-2 rounded-lg bg-chalk/70 px-3 py-2 text-sm">“{o.note}”</p>}
@@ -179,7 +190,13 @@ function OutfitCard({ o, uid, items, urls, people, onRespond, onWore, onRemove }
         {missing > 0 && <p className="mt-2 text-xs text-mute">{missing} piece{missing > 1 ? "s are" : " is"} no longer shared or was removed.</p>}
 
         <div className="mt-3 flex flex-wrap gap-2">
-          {o.status === "suggested" && !forPartner ? (
+          {o.status === "idea" && !forPartner ? (
+            <>
+              <input className="field !py-1.5 text-sm" placeholder={`Say thanks to ${personName(creator).split(" ")[0]} (optional)`} value={reply} onChange={(e) => setReply(e.target.value)} />
+              <button className="btn btn-primary !py-1.5 text-sm" onClick={() => onRespond(o, "accepted", reply)}>Save to my outfits</button>
+              <button className="btn btn-ghost !py-1.5 text-sm" onClick={() => onRespond(o, "declined", reply)}>Not for me</button>
+            </>
+          ) : o.status === "suggested" && !forPartner ? (
             <>
               <input className="field !py-1.5 text-sm" placeholder={`Reply to ${personName(creator).split(" ")[0]} (optional)`} value={reply} onChange={(e) => setReply(e.target.value)} />
               <button className="btn btn-rose !py-1.5 text-sm" onClick={() => onRespond(o, "accepted", reply)}>Love it, keep it</button>

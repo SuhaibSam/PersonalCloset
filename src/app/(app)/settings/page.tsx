@@ -20,6 +20,7 @@ export default function SettingsPage() {
   const [name, setName] = useState("");
   const [username, setUsername] = useState("");
   const [share, setShare] = useState(true);
+  const [ideas, setIdeas] = useState(true);
   const [password, setPassword] = useState("");
   const [msg, setMsg] = useState("");
   const [error, setError] = useState("");
@@ -31,6 +32,7 @@ export default function SettingsPage() {
     setName(profile.display_name);
     setUsername(profile.username);
     setShare(profile.share_with_friends);
+    setIdeas(profile.friend_ideas !== false);
     setBody(bodyOf(profile.avatar));
     const db = supabase();
     Promise.all([
@@ -47,7 +49,7 @@ export default function SettingsPage() {
     const u = username.trim().toLowerCase();
     if (!/^[a-z0-9_]{3,24}$/.test(u)) return setError("Usernames use 3–24 lowercase letters, numbers or underscores.");
     const avatar = { ...(profile!.avatar ?? {}), body: body || undefined };
-    const { error } = await supabase().from("profiles").update({ display_name: name.trim(), username: u, share_with_friends: share, avatar }).eq("id", profile!.id);
+    const { error } = await supabase().from("profiles").update({ display_name: name.trim(), username: u, share_with_friends: share, avatar, ...(profile!.friend_ideas === undefined ? {} : { friend_ideas: ideas }) }).eq("id", profile!.id);
     if (error) return setError(error.code === "23505" ? `@${u} is taken. Try another one.` : error.message);
     await refresh();
     setMsg("Profile saved.");
@@ -100,6 +102,15 @@ export default function SettingsPage() {
             <span className="text-sm text-mute">Friends can browse your clothes. Your partner can always see them. Items marked “Only me” stay hidden from everyone.</span>
           </span>
         </label>
+        {profile.friend_ideas !== undefined && (
+          <label className={`flex items-start gap-3 ${share ? "" : "opacity-50"}`}>
+            <input type="checkbox" className="mt-1" checked={ideas && share} disabled={!share} onChange={(e) => setIdeas(e.target.checked)} />
+            <span>
+              <span className="block font-medium">Let friends suggest outfits</span>
+              <span className="text-sm text-mute">Friends can put together outfit ideas from your shared clothes. You choose which ones to keep. Only your partner can plan outfits for a day.</span>
+            </span>
+          </label>
+        )}
         <fieldset>
           <legend className="mb-1 block text-sm font-medium">Studio photos</legend>
           <p className="mb-2 text-sm text-mute">The shape AI uses for your clothes on the invisible mannequin, for pieces that aren&apos;t clearly cut for men or women.</p>

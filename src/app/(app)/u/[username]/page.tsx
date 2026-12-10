@@ -41,6 +41,9 @@ export default function PersonClosetPage() {
           <p className="text-mute">@{person.username}{isPartner && <span className="text-rose"> — your partner</span>}</p>
         </div>
         {isPartner && <Link href={`/outfits/edit?for=${person.id}`} className="btn btn-rose">Make {name.split(" ")[0]} an outfit</Link>}
+        {!isPartner && items && items.length > 0 && person.friend_ideas !== false && (
+          <Link href={`/outfits/edit?for=${person.id}`} className="btn btn-primary">Suggest an outfit</Link>
+        )}
       </div>
       {items === null ? (
         <Spinner />

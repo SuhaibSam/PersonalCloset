@@ -6,6 +6,7 @@ export type Profile = {
   username_confirmed: boolean;
   approved?: boolean; // joined with an invite (or was here before invites)
   can_invite?: boolean; // the site owner: the only one who can invite people
+  friend_ideas?: boolean; // friends may send outfit ideas (on unless switched off)
   created_at: string;
   avatar?: { body?: "women" | "men"; gender?: string } & Record<string, unknown> | null; // body shape for studio photos
 };
@@ -78,7 +79,7 @@ export type Outfit = {
   occasion: string;
   note: string;
   planned_for: string | null;
-  status: "saved" | "suggested" | "accepted" | "declined";
+  status: "saved" | "suggested" | "accepted" | "declined" | "idea"; // idea: sent by a friend
   reply: string;
   layout: LayoutEntry[];
   avatar?: Record<string, unknown> | null; // avatar add-on

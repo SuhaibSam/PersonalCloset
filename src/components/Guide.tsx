@@ -46,7 +46,7 @@ const STEPS: Step[] = [
   },
   {
     title: "Friends and your partner",
-    body: "Friends can browse your closet (mark a piece “Only me” to hide it). Link your partner and you can make outfits for each other. You'll get a notification for every request.",
+    body: "Friends can browse your closet and send you outfit ideas (mark a piece “Only me” to hide it). Link your partner to plan outfits for each other. You'll get a notification for every request.",
     art: ArtFriends,
   },
   {
@@ -110,10 +110,7 @@ export function Guide({ autoOpen }: { autoOpen: boolean }) {
         if (Math.abs(dx) > 50) go(dx < 0 ? i + 1 : i - 1);
       }}
     >
-      <div className="mx-auto flex w-full max-w-md items-center justify-between px-5 pt-4">
-        <Tags count={STEPS.length} at={i} onPick={go} />
-        {!last && <button className="rounded-full px-3 py-1.5 text-sm font-medium text-mute hover:text-ink" onClick={close}>Skip</button>}
-      </div>
+      <Tags count={STEPS.length} at={i} onPick={go} />
 
       <div className="mx-auto flex w-full max-w-md flex-1 flex-col overflow-y-auto px-5">
         <div key={i} className={`my-auto flex flex-col py-2 motion-safe:animate-[guide-in_260ms_ease-out] ${dir < 0 ? "[--from:-16px]" : "[--from:16px]"}`}>
@@ -141,7 +138,8 @@ export function Guide({ autoOpen }: { autoOpen: boolean }) {
         ) : (
           <>
           {i > 0 && <button className="btn btn-ghost" onClick={() => go(i - 1)}>Back</button>}
-          <button ref={primary} className="btn btn-primary ml-auto min-w-[7.5rem] justify-center" onClick={() => go(i + 1)}>{i === 0 ? "Show me" : "Next"}</button>
+          <button className="ml-auto rounded-full px-3 py-2 text-sm font-medium text-mute hover:text-ink" onClick={close}>Skip</button>
+          <button ref={primary} className="btn btn-primary min-w-[7.5rem] justify-center" onClick={() => go(i + 1)}>{i === 0 ? "Show me" : "Next"}</button>
           </>
         )}
       </div>
@@ -149,20 +147,46 @@ export function Guide({ autoOpen }: { autoOpen: boolean }) {
   );
 }
 
-/** Progress: a row of little hang tags on a string; the current one is filled. */
+/**
+ * Progress: a black string strung from the top-left corner to the top-right corner, with a
+ * hang tag for each step. Tags sway gently; the current one is filled and swings when reached.
+ */
 function Tags({ count, at, onPick }: { count: number; at: number; onPick: (n: number) => void }) {
+  const SAG = 26; // how far the middle of the string hangs down (px)
+  const y = (t: number) => 2 + 4 * SAG * t * (1 - t); // the string's height at a point along it (0-1)
   return (
-    <div className="relative flex items-center gap-1.5" aria-label={`Step ${at + 1} of ${count}`}>
-      <span className="absolute inset-x-0 top-1/2 h-px bg-line" aria-hidden="true" />
-      {Array.from({ length: count }, (_, n) => (
-        <button key={n} onClick={() => onPick(n)} aria-label={`Step ${n + 1}`} aria-current={n === at ? "step" : undefined}
-          className="relative grid h-6 w-5 place-items-center">
-          <svg viewBox="0 0 16 22" className={`h-5 w-4 transition-transform duration-300 ${n === at ? "motion-safe:rotate-[-8deg] scale-110" : ""}`} aria-hidden="true">
-            <path d="M8 1 L15 7 V20 a1 1 0 0 1 -1 1 H2 a1 1 0 0 1 -1 -1 V7 Z" fill={n <= at ? "#ead9b2" : "#ffffff"} stroke={n === at ? "#1b2130" : "#b99c5e"} strokeWidth="1.3" strokeLinejoin="round" />
-            <circle cx="8" cy="7" r="1.6" fill="none" stroke={n === at ? "#1b2130" : "#b99c5e"} strokeWidth="1.2" />
-          </svg>
-        </button>
-      ))}
+    <div className="relative h-[5.6rem] w-full shrink-0" aria-label={`Step ${at + 1} of ${count}`}>
+      <svg className="absolute inset-0 h-full w-full overflow-visible" viewBox="0 0 100 90" preserveAspectRatio="none" aria-hidden="true">
+        <path d={`M0 2 Q50 ${2 + 2 * SAG} 100 2`} fill="none" stroke="#1b2130" strokeWidth="1.6" vectorEffect="non-scaling-stroke" strokeLinecap="round" />
+      </svg>
+      {Array.from({ length: count }, (_, n) => {
+        const t = (n + 1) / (count + 1);
+        const current = n === at, done = n < at;
+        return (
+          <button
+            key={n}
+            onClick={() => onPick(n)}
+            aria-label={`Step ${n + 1}`}
+            aria-current={current ? "step" : undefined}
+            className="absolute -translate-x-1/2 p-1"
+            style={{ left: `${t * 100}%`, top: `${y(t) - 1}px` }}
+          >
+            <span
+              key={current ? `on-${at}` : "off"}
+              className={`block origin-top ${current ? "motion-safe:animate-[guide-tag-pop_1.1s_ease-out]" : "motion-safe:animate-[guide-sway_3.6s_ease-in-out_infinite]"}`}
+              style={current ? undefined : { animationDelay: `${-n * 0.55}s` }}
+            >
+              <svg viewBox="0 0 20 34" className={`transition-all duration-300 ${current ? "h-11 w-[1.6rem]" : "h-8 w-[1.15rem]"}`} aria-hidden="true">
+                <line x1="10" y1="0" x2="10" y2="9" stroke="#1b2130" strokeWidth="1.3" />
+                <path d="M10 7 L18.5 14 V31.5 a1.5 1.5 0 0 1 -1.5 1.5 H3 a1.5 1.5 0 0 1 -1.5 -1.5 V14 Z"
+                  fill={current || done ? "#ead9b2" : "#ffffff"} stroke={current ? "#1b2130" : "#b99c5e"} strokeWidth="1.3" strokeLinejoin="round" />
+                <circle cx="10" cy="13.5" r="1.9" fill="#eceef1" stroke={current ? "#1b2130" : "#b99c5e"} strokeWidth="1.2" />
+                {done && <path d="M6.5 23 L9 25.5 L13.5 20.5" fill="none" stroke="#8a7140" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />}
+              </svg>
+            </span>
+          </button>
+        );
+      })}
     </div>
   );
 }
