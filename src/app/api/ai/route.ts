@@ -1,4 +1,4 @@
-import { admin, aiConfigured, allowanceFor, json, MONTHLY_LIMIT, requestUser, spentThisMonth, spentThisMonthBy } from "@/lib/server/ai";
+import { aiConfigured, allowanceFor, isOwner, json, MONTHLY_LIMIT, requestUser, serviceKeyProblem, spentThisMonth, spentThisMonthBy } from "@/lib/server/ai";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -13,10 +13,7 @@ export async function GET(req: Request) {
   if (!user) return json({ enabled: false, error: "Sign in first." }, 401);
   if (!aiConfigured()) return json({ enabled: false });
   try {
-    const [spent, allowance, { data: me }] = await Promise.all([
-      spentThisMonth(), allowanceFor(user.id),
-      admin().from("profiles").select("can_invite").eq("id", user.id).maybeSingle(),
-    ]);
+    const [spent, allowance, owner] = await Promise.all([spentThisMonth(), allowanceFor(user.id), isOwner(req)]);
     const site = { spent, limit: MONTHLY_LIMIT };
     let shown = site, personal = false;
     if (allowance !== null) {
@@ -25,7 +22,7 @@ export async function GET(req: Request) {
     }
     return json({
       enabled: shown.spent < shown.limit, spent: shown.spent, limit: shown.limit, personal,
-      ...((me as { can_invite?: boolean } | null)?.can_invite ? { site } : {}),
+      ...(owner ? { site, keyProblem: serviceKeyProblem() } : {}),
     });
   } catch (e) {
     return json({ enabled: false, error: (e as Error).message });

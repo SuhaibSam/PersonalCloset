@@ -28,6 +28,7 @@ export type AiStatus = {
   enabled: boolean; spent?: number; limit?: number;
   personal?: boolean; // the numbers are your own allowance (set by the site owner), not the site's budget
   site?: { spent: number; limit: number }; // the whole monthly budget (site owner only)
+  keyProblem?: string | null; // the server's Supabase key is wrong (site owner only)
 };
 
 export class AiError extends Error {

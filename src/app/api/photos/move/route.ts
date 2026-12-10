@@ -1,5 +1,5 @@
 import { BUCKET } from "@/lib/constants";
-import { admin, json, requestUser } from "@/lib/server/ai";
+import { admin, isOwner, json, requestUser, serviceKeyProblem } from "@/lib/server/ai";
 import { putObject, r2Check, r2Configured } from "@/lib/server/r2";
 
 export const runtime = "nodejs";
@@ -42,8 +42,9 @@ async function moved(): Promise<Map<string, boolean>> {
 export async function POST(req: Request) {
   const user = await requestUser(req);
   if (!user) return json({ error: "Sign in first." }, 401);
-  const { data: me } = await admin().from("profiles").select("can_invite").eq("id", user.id).maybeSingle();
-  if (!(me as { can_invite?: boolean } | null)?.can_invite) return json({ error: "Only the site owner can do this." }, 403);
+  if (!(await isOwner(req))) return json({ error: "Only the site owner can do this." }, 403);
+  const keyProblem = serviceKeyProblem();
+  if (keyProblem) return json({ configured: r2Configured(), problem: keyProblem });
   if (!r2Configured()) return json({ configured: false });
 
   const { step } = (await req.json().catch(() => ({}))) as { step?: string };

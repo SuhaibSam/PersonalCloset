@@ -23,6 +23,7 @@ export function AiBudget() {
   const [rows, setRows] = useState<Row[] | null>(null);
   const [def, setDef] = useState<number | null>(null);
   const [site, setSite] = useState<{ spent: number; limit: number } | null>(null);
+  const [keyProblem, setKeyProblem] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
 
@@ -35,6 +36,7 @@ export function AiBudget() {
     setRows(((data ?? []) as Row[]).map((r) => ({ ...r, spent_usd: Number(r.spent_usd), limit_usd: r.limit_usd === null ? null : Number(r.limit_usd) })));
     setDef(d === null || d === undefined ? null : Number(d));
     setSite(status.site ?? null);
+    setKeyProblem(status.keyProblem ?? null);
   }, []);
   useEffect(() => { load(); }, [load]);
 
@@ -61,6 +63,7 @@ export function AiBudget() {
 
   return (
     <div className="space-y-5">
+      {keyProblem && <p className="rounded-2xl bg-rose-soft p-4 text-sm text-rose">AI usage isn&apos;t being counted, so these numbers read 0. {keyProblem}</p>}
       {site && capAed !== null && (
         <div className="rounded-2xl bg-chalk p-4 text-sm">
           <div className="flex items-baseline justify-between gap-3">

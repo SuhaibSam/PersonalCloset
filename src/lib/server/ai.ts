@@ -53,6 +53,37 @@ async function generateOnce(params: GenerateContentParameters, level: "MINIMAL" 
 
 export const admin = () => createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: false } });
 
+/**
+ * Is SUPABASE_SERVICE_ROLE_KEY really the server's secret key? With the public (anon /
+ * publishable) key by mistake, AI still answers but usage isn't recorded, budgets read as 0
+ * and the server can't open private photos. Returns what's wrong, or null.
+ */
+export function serviceKeyProblem(): string | null {
+  const fix = "In Supabase → Project Settings → API Keys, copy the secret key (service_role, or one starting sb_secret_) into SUPABASE_SERVICE_ROLE_KEY in Vercel, then redeploy.";
+  if (!SERVICE_KEY) return `SUPABASE_SERVICE_ROLE_KEY isn't set. ${fix}`;
+  if (SERVICE_KEY.startsWith("sb_secret_")) return null;
+  if (SERVICE_KEY.startsWith("sb_publishable_")) return `SUPABASE_SERVICE_ROLE_KEY is the publishable (public) key, not the secret one. ${fix}`;
+  try {
+    const role = JSON.parse(Buffer.from(SERVICE_KEY.split(".")[1] ?? "", "base64url").toString("utf8")).role;
+    if (role === "service_role") return null;
+    return `SUPABASE_SERVICE_ROLE_KEY is the "${role}" (public) key, not the service_role one. ${fix}`;
+  } catch {
+    return `SUPABASE_SERVICE_ROLE_KEY doesn't look like a Supabase key. ${fix}`;
+  }
+}
+
+/** Is this signed-in person the site owner? Asked as them, so it works whatever the server key is. */
+export async function isOwner(req: Request): Promise<boolean> {
+  const token = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
+  if (!token) return false;
+  const asThem = createClient(SUPABASE_URL, SUPABASE_KEY, { global: { headers: { authorization: `Bearer ${token}` } }, auth: { persistSession: false } });
+  const { data, error } = await asThem.rpc("is_site_owner");
+  if (!error) return data === true;
+  // before ai_limits.sql was run: read their own profile instead
+  const { data: me } = await asThem.from("profiles").select("can_invite").eq("id", (await asThem.auth.getUser(token)).data.user?.id ?? "").maybeSingle();
+  return Boolean((me as { can_invite?: boolean } | null)?.can_invite);
+}
+
 /** The signed-in user making the request, or null. */
 export async function requestUser(req: Request) {
   const token = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
