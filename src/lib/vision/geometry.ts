@@ -1,4 +1,4 @@
-// Pure image math (no DOM) — used by the photo pipeline and unit-testable in Node.
+// Pure image math (no DOM), used by the photo pipeline. Runs in Node too, for tests.
 
 export type Box = { xmin: number; ymin: number; xmax: number; ymax: number };
 

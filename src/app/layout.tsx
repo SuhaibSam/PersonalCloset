@@ -4,7 +4,7 @@ import "./globals.css";
 import { AuthProvider } from "@/lib/auth";
 
 export const metadata: Metadata = {
-  title: "HangTag — your closet, online",
+  title: "HangTag: your closet, online",
   description: "Photograph your clothes, keep your closet in your pocket, and plan outfits with friends and your partner.",
   manifest: "/manifest.webmanifest",
   appleWebApp: { capable: true, title: "HangTag", statusBarStyle: "default" },

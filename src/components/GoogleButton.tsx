@@ -5,7 +5,7 @@ import { useState } from "react";
 import { isNativeApp, openInBrowser } from "@/lib/native";
 import { supabase } from "@/lib/supabase";
 
-/** "Continue with Google" — Supabase OAuth. Comes back to `next` after sign-in. */
+/** "Continue with Google" through Supabase OAuth. Comes back to `next` after sign-in. */
 export function GoogleButton({ next = "/closet", onError }: { next?: string; onError?: (msg: string) => void }) {
   const [busy, setBusy] = useState(false);
   async function go() {

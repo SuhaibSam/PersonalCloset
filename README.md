@@ -1,8 +1,8 @@
-# HangTag — your closet, online
+# HangTag: your closet, online
 
 Photograph your clothes and HangTag turns each piece into a clean studio photo and files it in your closet. Put outfits together on an invisible mannequin, get an outfit for today's weather, try things on before you buy, and share closets with friends and your partner. Invite-only, for a small group.
 
-Live at <https://personalcloset.vercel.app> · Android app: **Me → HangTag app** (or the GitHub Releases page).
+Live at <https://personalcloset.vercel.app>. The Android app is under **Me → HangTag app**, or on the GitHub Releases page.
 
 ---
 
@@ -71,8 +71,8 @@ Import the repository at <https://vercel.com/new>, add the environment variables
 | `FIREBASE_SERVICE_ACCOUNT` | Firebase service account key (the whole JSON) | notifications |
 | `NOTIFY_SECRET` | any long random text (same as the GitHub secret) | "update available" notifications |
 | `NEXT_PUBLIC_APK_REPO` | optional, `owner/repo` for app updates (default `SuhaibSam/PersonalCloset`) | Android updates |
-| `NEXT_PUBLIC_AVATAR` | optional, `off` turns the mannequin Look off | — |
-| `GEMINI_VISION_MODEL` / `GEMINI_IMAGE_MODEL` | optional model overrides | — |
+| `NEXT_PUBLIC_AVATAR` | optional, `off` turns the mannequin Look off | |
+| `GEMINI_VISION_MODEL` / `GEMINI_IMAGE_MODEL` | optional model overrides | |
 
 If the secret key is wrong, **Me → AI budget** and **Me → Photo storage** say so.
 

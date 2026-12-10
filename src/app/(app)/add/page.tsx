@@ -405,7 +405,7 @@ export default function AddPage() {
             <div className="h-2 overflow-hidden rounded-full bg-line">
               <div className="h-full bg-cobalt transition-[width]" style={{ width: `${dlPct}%` }} />
             </div>
-            <p className="mt-2 text-xs text-mute">Downloading AI models — {dlPct}% (first time only)</p>
+            <p className="mt-2 text-xs text-mute">Downloading AI models: {dlPct}% (first time only)</p>
           </div>
         )}
       </div>

@@ -86,13 +86,13 @@ export default function OutfitsPage() {
 
       <div className="mb-8 grid grid-cols-2 gap-3">
         <Link href="/today" className="rounded-2xl bg-ink p-4 text-white hover:bg-cobalt">
-          <span className="block text-2xl" aria-hidden="true">🌤️</span>
-          <span className="mt-1 block font-display font-bold leading-tight">What to wear today</span>
+          <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4" /></svg>
+          <span className="mt-2 block font-display font-bold leading-tight">What to wear today</span>
           <span className="block text-sm text-white/70">For today&apos;s weather ›</span>
         </Link>
         <Link href="/tryon" className="rounded-2xl bg-paper p-4 shadow-[inset_0_0_0_1px_var(--color-line)] hover:shadow-[inset_0_0_0_1px_var(--color-ink)]">
-          <span className="block text-2xl" aria-hidden="true">🛍️</span>
-          <span className="mt-1 block font-display font-bold leading-tight">Try before you buy</span>
+          <svg viewBox="0 0 24 24" className="h-6 w-6 text-mute" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 8h14l-1 12H6z" /><path d="M9 8V6a3 3 0 0 1 6 0v2" /></svg>
+          <span className="mt-2 block font-display font-bold leading-tight">Try before you buy</span>
           <span className="block text-sm text-mute">With your clothes ›</span>
         </Link>
       </div>

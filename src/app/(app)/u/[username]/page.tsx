@@ -38,7 +38,7 @@ export default function PersonClosetPage() {
         <Avatar name={name} size={52} rose={isPartner} />
         <div className="flex-1">
           <h1 className="text-3xl font-bold sm:text-4xl">{name}'s closet</h1>
-          <p className="text-mute">@{person.username}{isPartner && <span className="text-rose"> — your partner</span>}</p>
+          <p className="text-mute">@{person.username}{isPartner && <span className="text-rose">, your partner</span>}</p>
         </div>
         {isPartner && <Link href={`/outfits/edit?for=${person.id}`} className="btn btn-rose">Make {name.split(" ")[0]} an outfit</Link>}
         {!isPartner && items && items.length > 0 && person.friend_ideas !== false && (

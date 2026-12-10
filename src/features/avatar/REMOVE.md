@@ -1,4 +1,4 @@
-# Outfit "look" add-on (invisible mannequin) — switch off or remove
+# Outfit "look" add-on (invisible mannequin): switch off or remove
 
 Everything lives in `src/features/avatar/`.
 
@@ -12,11 +12,11 @@ flat-lay style (instead of invisible-mannequin style).
 
 1. Delete the folder `src/features/avatar/`.
 2. Remove the lines marked `avatar add-on` in:
-   - `src/app/(app)/outfits/edit/page.tsx` — one import, the `view`/`avatarOpts` state, the `avatar:` line when saving,
+   - `src/app/(app)/outfits/edit/page.tsx`: one import, the `view`/`avatarOpts` state, the `avatar:` line when saving,
      the Look / Board switch and the `AvatarView` block (keep the `<OutfitBoard … />`)
-   - `src/app/(app)/outfits/page.tsx` — one import and the `AvatarView` block in `OutfitCard` (keep the `<OutfitBoard … />`)
-   - `src/lib/types.ts` — the `avatar?:` and `facing?:` lines
-   - `src/app/api/ai/redraw/route.ts` — the `GHOST` constant and the two `if (GHOST …)` blocks
+   - `src/app/(app)/outfits/page.tsx`: one import and the `AvatarView` block in `OutfitCard` (keep the `<OutfitBoard … />`)
+   - `src/lib/types.ts`: the `avatar?:` and `facing?:` lines
+   - `src/app/api/ai/redraw/route.ts`: the `GHOST` constant and the two `if (GHOST …)` blocks
 3. Optional, in Supabase SQL Editor:
    ```sql
    alter table public.profiles drop column if exists avatar;

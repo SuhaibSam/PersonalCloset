@@ -10,7 +10,7 @@ import { useAuth } from "@/lib/auth";
 import { saveInvite } from "@/lib/invite";
 import { isConfigured, supabase } from "@/lib/supabase";
 
-/** /join?code=ABCD1234 — an invite link from a friend. */
+/** /join?code=ABCD1234: an invite link from a friend. */
 export default function JoinPage() {
   return <Suspense fallback={<LoadingScreen />}><Join /></Suspense>;
 }

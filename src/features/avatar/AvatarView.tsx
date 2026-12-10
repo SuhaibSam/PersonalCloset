@@ -47,7 +47,7 @@ export function AvatarView({ items, urls, pathOf, options = {}, onOptions, compa
   const look = useMemo(() => buildLook(items, measures, options, shape, fits), [items, measures, options, shape, fits]);
 
   // Nothing could be placed on the mannequin (an unusual picture): show the pieces as they are
-  // rather than an empty frame.
+  // instead of an empty frame.
   if (measuredKey === key && !look.draws.length && !look.tiles.length) {
     const shown = items.filter((i) => urls[pathOf(i)]);
     if (shown.length) return (
