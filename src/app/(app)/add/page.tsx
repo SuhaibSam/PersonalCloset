@@ -1,5 +1,6 @@
 "use client";
 
+import { takeHandOff } from "@/lib/handoff";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -57,6 +58,11 @@ export default function AddPage() {
 
   useEffect(() => onModelProgress((p) => setDownload((d) => ({ ...d, [p.model]: p.progress }))), []);
   useEffect(() => () => cands.forEach((c) => URL.revokeObjectURL(c.url)), []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // photos shared from another app (Share → HangTag → Add to my closet): start once we know whether AI is on
+  const [shared, setShared] = useState<File[]>([]);
+  useEffect(() => { setShared(takeHandOff("/add")); }, []);
+  useEffect(() => { if (shared.length && aiKnown) { run(shared); setShared([]); } }, [shared, aiKnown]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function run(files: File[]) {
     if (!files.length) return;

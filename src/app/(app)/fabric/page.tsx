@@ -7,6 +7,7 @@ import { aiDesign, aiFabric, AiError, aiStatus, type FabricInfo } from "@/lib/ai
 import { useAuth } from "@/lib/auth";
 import { BUCKET } from "@/lib/constants";
 import { categoryFor, GARMENTS, MATERIALS } from "@/lib/designs";
+import { takeHandOff } from "@/lib/handoff";
 import { supabase } from "@/lib/supabase";
 import { bodyOf } from "@/lib/types";
 
@@ -38,6 +39,7 @@ export default function FabricPage() {
   const resultRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => { aiStatus().then((s) => setAiOff(!s.enabled)); }, []);
+  useEffect(() => { const [f] = takeHandOff("/fabric"); if (f) pick(f, "fabric"); }, []); // a fabric photo shared from another app
 
   async function pick(file: File | undefined, which: "fabric" | "detail") {
     if (!file) return;

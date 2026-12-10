@@ -9,6 +9,7 @@ import { useAuth } from "@/lib/auth";
 import { BUCKET, categoryLabel, type CategoryId } from "@/lib/constants";
 import { supabase } from "@/lib/supabase";
 import { displayPath, type Item } from "@/lib/types";
+import { takeHandOff } from "@/lib/handoff";
 import { useSignedUrls } from "@/lib/useSignedUrls";
 import type { Candidate } from "@/lib/vision/process";
 import { AVATAR_ENABLED, AvatarView } from "@/features/avatar"; // avatar add-on
@@ -41,6 +42,7 @@ export default function TryOnPage() {
   const [aiOff, setAiOff] = useState(false);
   const [pieces, setPieces] = useState<TryPiece[]>([]);
   const [closet, setCloset] = useState<Item[]>([]);
+  const [closetLoaded, setClosetLoaded] = useState(false);
   const [picked, setPicked] = useState<string[]>([]);
   const [shelf, setShelf] = useState<CategoryId>("top");
   const [saving, setSaving] = useState(false);
@@ -49,9 +51,13 @@ export default function TryOnPage() {
   const look = useRef<HTMLDivElement>(null);
 
   useEffect(() => { aiStatus().then((s) => setAiOff(!s.enabled)); }, []);
+  // a photo shared from another app (Share → HangTag → Try it on): start as soon as the closet is loaded
+  const [shared, setShared] = useState<File | null>(null);
+  useEffect(() => { const [f] = takeHandOff("/tryon"); if (f) setShared(f); }, []);
+  useEffect(() => { if (shared && closetLoaded) { start(shared); setShared(null); } }, [shared, closetLoaded]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     supabase().from("items").select("*").eq("owner_id", uid).order("wear_count", { ascending: false })
-      .then(({ data }) => setCloset((data ?? []) as Item[]));
+      .then(({ data }) => { setCloset((data ?? []) as Item[]); setClosetLoaded(true); });
   }, [uid]);
   // nothing is kept unless it's added to the closet: free the pictures when leaving
   const made = useRef<string[]>([]);

@@ -1,0 +1,67 @@
+plugins {
+    id 'com.android.application'
+}
+
+// The web app this Android app opens. Change it here if the site moves.
+def siteHost = project.findProperty('siteHost') ?: 'personalcloset.vercel.app'
+// Set by the release build from the GitHub release tag (v1.2.0 → 1.2.0).
+def appVersionName = (project.findProperty('appVersionName') ?: '1.0.0').toString()
+def appVersionCode = (project.findProperty('appVersionCode') ?: '1').toString().toInteger()
+
+android {
+    namespace 'app.hangtag.twa'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'app.hangtag.twa'
+        minSdk 21
+        targetSdk 35
+        versionCode appVersionCode
+        versionName appVersionName
+
+        // ?apk=… tells the web app which app version is installed (Me → App updates)
+        resValue 'string', 'launchUrl', "https://${siteHost}/closet?apk=${appVersionName}"
+        resValue 'string', 'hostName', siteHost
+        resValue 'string', 'providerAuthority', 'app.hangtag.twa.fileprovider'
+        resValue 'string', 'assetStatements',
+            "[{ \\\"relation\\\": [\\\"delegate_permission/common.handle_all_urls\\\"], \\\"target\\\": {\\\"namespace\\\": \\\"web\\\", \\\"site\\\": \\\"https://${siteHost}\\\"}}]"
+        resValue 'string', 'shareTarget',
+            "{\\\"action\\\": \\\"https://${siteHost}/share-target\\\", \\\"method\\\": \\\"POST\\\", \\\"enctype\\\": \\\"multipart/form-data\\\", \\\"params\\\": {\\\"title\\\": \\\"title\\\", \\\"text\\\": \\\"text\\\", \\\"url\\\": \\\"url\\\", \\\"files\\\": [{\\\"name\\\": \\\"photos\\\", \\\"accept\\\": [\\\"image/*\\\"]}]}}"
+        manifestPlaceholders = [hostName: siteHost]
+    }
+
+    signingConfigs {
+        release {
+            // Provided by the GitHub release workflow from repository secrets.
+            def ks = System.getenv('HANGTAG_KEYSTORE')
+            if (ks) {
+                storeFile file(ks)
+                storePassword System.getenv('HANGTAG_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('HANGTAG_KEY_ALIAS') ?: 'hangtag'
+                keyPassword System.getenv('HANGTAG_KEY_PASSWORD') ?: System.getenv('HANGTAG_KEYSTORE_PASSWORD')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.release
+        }
+    }
+
+    // This app is a thin wrapper around the website: don't let lint block a release build.
+    lint {
+        checkReleaseBuilds false
+        abortOnError false
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.5.0'
+}

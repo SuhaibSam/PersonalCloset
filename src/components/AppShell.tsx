@@ -9,6 +9,7 @@ import { isConfigured, supabase } from "@/lib/supabase";
 import { bodyOf } from "@/lib/types";
 import { ChooseUsername } from "./ChooseUsername";
 import { JoinWithInvite } from "./JoinWithInvite";
+import { rememberAppVersion } from "@/lib/appVersion";
 import { LoadingScreen, useIntroDone } from "./LoadingScreen";
 import { SetupNotice } from "./SetupNotice";
 import { Wordmark } from "./ui";
@@ -36,6 +37,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const introDone = useIntroDone(); // let the opening animation finish on launch
 
   useEffect(() => { if (session) aiStatus(); }, [session]);
+  useEffect(() => { rememberAppVersion(); }, []);
+  // service worker: lets other apps share photos to HangTag (Share → HangTag)
+  useEffect(() => { if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {}); }, []);
   useEffect(() => { setDefaultBody(bodyOf(profile?.avatar)); }, [profile]);
   useEffect(() => {
     if (!profile?.id) return;

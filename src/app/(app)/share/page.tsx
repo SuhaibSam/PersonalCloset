@@ -1,0 +1,94 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { PageTitle, Spinner } from "@/components/ui";
+import { handOff } from "@/lib/handoff";
+
+type Shared = { files: File[]; urls: string[]; title: string; text: string; link: string };
+
+/** Something was shared to HangTag from another app: choose what to do with it. */
+export default function SharePage() {
+  const router = useRouter();
+  const [shared, setShared] = useState<Shared | null | undefined>(undefined);
+  const [missed, setMissed] = useState(false);
+
+  useEffect(() => {
+    setMissed(new URLSearchParams(location.search).has("missed"));
+    (async () => {
+      try {
+        const cache = await caches.open("hangtag-share");
+        const metaRes = await cache.match("/shared/meta");
+        if (!metaRes) return setShared(null);
+        const meta = await metaRes.json();
+        const files: File[] = [];
+        for (let i = 0; i < meta.count; i++) {
+          const r = await cache.match(`/shared/${i}`);
+          if (!r) continue;
+          const blob = await r.blob();
+          files.push(new File([blob], decodeURIComponent(r.headers.get("x-name") ?? `photo-${i}.jpg`), { type: blob.type || "image/jpeg" }));
+        }
+        setShared({ files, urls: files.map((f) => URL.createObjectURL(f)), title: meta.title, text: meta.text, link: meta.url || (String(meta.text).match(/https?:\/\/\S+/)?.[0] ?? "") });
+      } catch { setShared(null); }
+    })();
+  }, []);
+
+  function go(to: "/tryon" | "/add" | "/fabric") {
+    if (!shared) return;
+    handOff(to === "/add" ? shared.files : shared.files.slice(0, 1), to);
+    caches.delete("hangtag-share").catch(() => {});
+    router.push(to);
+  }
+
+  if (shared === undefined) return <Spinner label="Opening what you shared…" />;
+
+  if (!shared || (!shared.files.length && !shared.link)) {
+    return (
+      <div className="max-w-xl">
+        <PageTitle>Share to HangTag</PageTitle>
+        <p className="text-mute">
+          {missed
+            ? "HangTag wasn't quite ready for that one. It is now: go back and share the photo again."
+            : "Nothing to show. In another app (your gallery, a shopping app, a screenshot) tap Share and pick HangTag to send photos here."}
+        </p>
+        <Link href="/closet" className="btn btn-ghost mt-6">Go to my closet</Link>
+      </div>
+    );
+  }
+
+  const one = shared.files.length === 1;
+  return (
+    <div className="max-w-xl">
+      <PageTitle>What should HangTag do?</PageTitle>
+      {shared.files.length > 0 ? (
+        <>
+          <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+            {shared.urls.map((u, i) => <img key={u} src={u} alt={`Shared photo ${i + 1}`} className="h-36 w-auto shrink-0 rounded-xl object-cover" />)}
+          </div>
+          <div className="mt-6 grid gap-3">
+            <Choice onClick={() => go("/tryon")} title="Try it on" body={`See ${one ? "it" : "the first photo"} on you, with your own clothes, before you buy.`} strong />
+            <Choice onClick={() => go("/add")} title={one ? "Add to my closet" : `Add ${shared.files.length} photos to my closet`} body="It's mine already: cut it out and save it." />
+            <Choice onClick={() => go("/fabric")} title="Design with this fabric" body="Turn a fabric photo into a saree, a kandura, a shirt…" />
+          </div>
+        </>
+      ) : (
+        <div className="rounded-2xl bg-paper p-5">
+          <p className="text-sm text-mute">You shared a link{shared.title ? `: ${shared.title}` : ""}.</p>
+          <p className="mt-1 break-all text-sm">{shared.link}</p>
+          <p className="mt-3 text-sm">HangTag needs a picture to try it on. Take a screenshot of the product, then share the screenshot to HangTag.</p>
+          <a href={shared.link} target="_blank" rel="noreferrer" className="btn btn-ghost mt-4">Open the link</a>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Choice({ title, body, onClick, strong }: { title: string; body: string; onClick: () => void; strong?: boolean }) {
+  return (
+    <button onClick={onClick} className={`rounded-2xl p-4 text-left ${strong ? "bg-ink text-white hover:bg-cobalt" : "bg-paper shadow-[inset_0_0_0_1px_var(--color-line)] hover:shadow-[inset_0_0_0_1px_var(--color-ink)]"}`}>
+      <span className="block font-display text-lg font-bold">{title}</span>
+      <span className={`text-sm ${strong ? "text-white/75" : "text-mute"}`}>{body}</span>
+    </button>
+  );
+}
