@@ -5,6 +5,9 @@
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- to send shared photos to the HangTag website -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <queries>
         <intent>
             <action android:name="android.support.customtabs.action.CustomTabsService" />
@@ -36,7 +39,6 @@
             <meta-data android:name="android.support.customtabs.trusted.SPLASH_SCREEN_FADE_OUT_DURATION" android:value="300" />
             <meta-data android:name="android.support.customtabs.trusted.FILE_PROVIDER_AUTHORITY" android:value="@string/providerAuthority" />
             <meta-data android:name="android.support.customtabs.trusted.SCREEN_ORIENTATION" android:value="portrait" />
-            <meta-data android:name="android.support.customtabs.trusted.SHARE_TARGET" android:resource="@string/shareTarget" />
 
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -51,7 +53,16 @@
                 <data android:scheme="https" android:host="${hostName}" />
             </intent-filter>
 
-            <!-- Share → HangTag -->
+        </activity>
+
+        <!-- Share → HangTag: receives photos (and links) from other apps -->
+        <activity
+            android:name=".ShareActivity"
+            android:exported="true"
+            android:label="HangTag"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.DeviceDefault.Light.Dialog.NoActionBar">
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />

@@ -305,7 +305,7 @@ export default function AddPage() {
           <button className="btn btn-primary !px-6 !py-3" onClick={() => cameraRef.current?.click()}>Take a photo</button>
           <button className="btn btn-ghost !px-6 !py-3" onClick={() => filesRef.current?.click()}>Choose photos</button>
         </div>
-        <button className="mt-3 text-sm font-medium text-cobalt" onClick={() => browseRef.current?.click()}>Browse files or another gallery app</button>
+        <button className="mt-3 text-sm font-medium text-cobalt" onClick={() => browseRef.current?.click()}>Browse files</button>
         {phase === "pick" && error && <div className="mt-3"><ErrorNote>{error}</ErrorNote></div>}
         {!aiKnown && <div className="mt-8 h-24 max-w-xl rounded-2xl bg-paper/60" aria-hidden="true" />}
         {aiKnown && ai.enabled && (

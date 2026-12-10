@@ -136,7 +136,7 @@ export default function FabricPage() {
           </button>
         </div>
         {!info && <button className="mt-3 block text-sm font-medium text-cobalt" onClick={() => browseRef.current?.click()}>
-          {fabricPhoto ? "Add the close-up from files or another gallery app" : "Browse files or another gallery app"}</button>}
+          {fabricPhoto ? "Add the close-up from Files" : "Browse files"}</button>}
         {fabricPhoto && !info && (
           <button className="btn btn-primary mt-4" onClick={read} disabled={!!busy || aiOff}>{busy || "Read the fabric"}</button>
         )}

@@ -35,7 +35,7 @@ export async function generate(params: GenerateContentParameters, level: "MINIMA
   }
 }
 
-const admin = () => createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: false } });
+export const admin = () => createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: false } });
 
 /** The signed-in user making the request, or null. */
 export async function requestUser(req: Request) {

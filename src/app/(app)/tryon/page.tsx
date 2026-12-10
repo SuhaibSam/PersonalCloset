@@ -172,7 +172,7 @@ export default function TryOnPage() {
             </button>
           </div>
         )}
-        {!aiOff && <button className="mt-3 text-sm font-medium text-cobalt" onClick={() => browseRef.current?.click()}>Browse files or another gallery app</button>}
+        {!aiOff && <button className="mt-3 text-sm font-medium text-cobalt" onClick={() => browseRef.current?.click()}>Browse files</button>}
         <ErrorNote>{error}</ErrorNote>
         <p className="mt-6 text-sm text-mute">
           It&apos;s shown as a good fit on your body{" "}

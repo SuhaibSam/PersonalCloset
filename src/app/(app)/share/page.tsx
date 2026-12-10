@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { PageTitle, Spinner } from "@/components/ui";
+import { useAuth } from "@/lib/auth";
 import { handOff } from "@/lib/handoff";
 
 type Shared = { files: File[]; urls: string[]; title: string; text: string; link: string };
@@ -11,12 +12,33 @@ type Shared = { files: File[]; urls: string[]; title: string; text: string; link
 /** Something was shared to HangTag from another app: choose what to do with it. */
 export default function SharePage() {
   const router = useRouter();
+  const { session } = useAuth();
+  const [inbox, setInbox] = useState("");
   const [shared, setShared] = useState<Shared | null | undefined>(undefined);
   const [missed, setMissed] = useState(false);
 
   useEffect(() => {
-    setMissed(new URLSearchParams(location.search).has("missed"));
+    const q = new URLSearchParams(location.search);
+    setMissed(q.has("missed") || q.has("failed"));
     (async () => {
+      // shared from the HangTag Android app: the photos wait on the server under a one-time code
+      const code = q.get("inbox");
+      if (code && session) {
+        try {
+          const r = await fetch(`/api/share-inbox?code=${encodeURIComponent(code)}`, { headers: { authorization: `Bearer ${session.access_token}` } });
+          const { urls = [] } = await r.json();
+          const files = await Promise.all((urls as string[]).map(async (u, i) => {
+            const blob = await (await fetch(u)).blob();
+            return new File([blob], `shared-${i + 1}.jpg`, { type: blob.type || "image/jpeg" });
+          }));
+          setInbox(code);
+          setShared({ files, urls: files.map((f) => URL.createObjectURL(f)), title: "", text: "", link: "" });
+        } catch { setShared(null); }
+        return;
+      }
+      // a link or text shared from the app
+      const text = q.get("text");
+      if (text) { setShared({ files: [], urls: [], title: "", text, link: text.match(/https?:\/\/\S+/)?.[0] ?? text }); return; }
       try {
         const cache = await caches.open("hangtag-share");
         const metaRes = await cache.match("/shared/meta");
@@ -32,12 +54,13 @@ export default function SharePage() {
         setShared({ files, urls: files.map((f) => URL.createObjectURL(f)), title: meta.title, text: meta.text, link: meta.url || (String(meta.text).match(/https?:\/\/\S+/)?.[0] ?? "") });
       } catch { setShared(null); }
     })();
-  }, []);
+  }, [session]);
 
   function go(to: "/tryon" | "/add" | "/fabric") {
     if (!shared) return;
     handOff(to === "/add" ? shared.files : shared.files.slice(0, 1), to);
     caches.delete("hangtag-share").catch(() => {});
+    if (inbox && session) fetch(`/api/share-inbox?code=${inbox}`, { method: "DELETE", headers: { authorization: `Bearer ${session.access_token}` } }).catch(() => {});
     router.push(to);
   }
 
@@ -49,7 +72,7 @@ export default function SharePage() {
         <PageTitle>Share to HangTag</PageTitle>
         <p className="text-mute">
           {missed
-            ? "HangTag wasn't quite ready for that one. It is now: go back and share the photo again."
+            ? "That share didn't come through. Go back and share the photo again."
             : "Nothing to show. In another app (your gallery, a shopping app, a screenshot) tap Share and pick HangTag to send photos here."}
         </p>
         <Link href="/closet" className="btn btn-ghost mt-6">Go to my closet</Link>

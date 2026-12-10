@@ -14,7 +14,7 @@ android {
 
     defaultConfig {
         applicationId 'app.hangtag.twa'
-        minSdk 21
+        minSdk 24
         targetSdk 35
         versionCode appVersionCode
         versionName appVersionName
@@ -25,8 +25,6 @@ android {
         resValue 'string', 'providerAuthority', 'app.hangtag.twa.fileprovider'
         resValue 'string', 'assetStatements',
             "[{ \\\"relation\\\": [\\\"delegate_permission/common.handle_all_urls\\\"], \\\"target\\\": {\\\"namespace\\\": \\\"web\\\", \\\"site\\\": \\\"https://${siteHost}\\\"}}]"
-        resValue 'string', 'shareTarget',
-            "{\\\"action\\\": \\\"https://${siteHost}/share-target\\\", \\\"method\\\": \\\"POST\\\", \\\"enctype\\\": \\\"multipart/form-data\\\", \\\"params\\\": {\\\"title\\\": \\\"title\\\", \\\"text\\\": \\\"text\\\", \\\"url\\\": \\\"url\\\", \\\"files\\\": [{\\\"name\\\": \\\"photos\\\", \\\"accept\\\": [\\\"image/*\\\"]}]}}"
         manifestPlaceholders = [hostName: siteHost]
     }
 
