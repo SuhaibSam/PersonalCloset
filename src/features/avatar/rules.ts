@@ -90,6 +90,7 @@ function place(m: Measure, target: number, measured: number, img: { x: number; y
  */
 function fitHijab(mm: Measure): Rect {
   const H = mm.box.y1 - mm.box.y0;
+  const FACE = S * 0.3; // the face showing through the opening
   const HEAD = S * 0.5; // head width with the fabric wrapped around it (a bare head is ≈ 0.37 of the shoulders)
   const CHIN = COLLAR - S * 0.03; // just above the back of the collar
   const HEAD_TOP = COLLAR - S * 0.52;
@@ -98,7 +99,7 @@ function fitHijab(mm: Measure): Rect {
   // fabric on both sides. Tried see-through first, then counting white as empty.
   const face = (dark: boolean) => {
     const cx = (mm.box.x0 + mm.box.x1) / 2;
-    let top = -1, bottom = -1, widest = 0, mid = cx;
+    let top = -1, bottom = -1, widest = 0, hole = 0, mid = cx;
     for (let i = 0; i <= 80; i++) {
       const y = mm.box.y0 + (H * 0.6 * i) / 80;
       const runs = dark ? mm.darkRunsAt(y) : mm.runsAt(y);
@@ -108,16 +109,20 @@ function fitHijab(mm: Measure): Rect {
         if (top < 0) top = y;
         bottom = y;
         const l = leftOf[0].l, r = rightOf[rightOf.length - 1].r;
-        if (r - l > widest) { widest = r - l; mid = (leftOf[leftOf.length - 1].r + rightOf[0].l) / 2; }
+        const hl = leftOf[leftOf.length - 1].r, hr = rightOf[0].l;
+        if (hr - hl > hole) { hole = hr - hl; mid = (hl + hr) / 2; }
+        if (r - l > widest) widest = r - l;
       } else if (top >= 0) break; // the opening has ended (chin)
     }
-    return top >= 0 && bottom - top > H * 0.05 ? { bottom, widest, mid } : null;
+    return top >= 0 && bottom - top > H * 0.05 ? { bottom, widest, hole, mid } : null;
   };
   const f = face(false) ?? face(true);
 
   let s: number, rect: Rect;
   if (f) {
-    s = HEAD / Math.max(1, f.widest);
+    // Size it by the face opening (a face is ≈ 0.3 of the shoulder width); the fabric
+    // around it can already be spreading into the drape, so it is a poor ruler.
+    s = Math.min(FACE / Math.max(1, f.hole), (S * 0.85) / Math.max(1, f.widest)); // …but no giant heads
     rect = { x: CX - f.mid * s, y: CHIN - f.bottom * s, w: mm.w * s, h: mm.h * s };
   } else {
     // No face opening: the head is the top part, until the fabric flares out over the shoulders.
@@ -135,7 +140,7 @@ function fitHijab(mm: Measure): Rect {
   // A worn hijab drapes over the shoulders: if it would end up narrower than them, grow it
   // (but never make the head more than ~0.6 of the shoulder width). Never absurdly large either.
   const width = (mm.box.x1 - mm.box.x0) * s;
-  const k = width < S * 0.98 ? Math.min((S * 0.98) / width, 1.2) : width > S * 1.9 ? (S * 1.9) / width : 1;
+  const k = width < S * 0.98 ? Math.min((S * 0.98) / width, 1.4) : width > S * 1.9 ? (S * 1.9) / width : 1;
   if (k !== 1) {
     const ax = CX, ay = f ? CHIN : HEAD_TOP; // scale around the anchor point
     rect = { x: ax - (ax - rect.x) * k, y: ay - (ay - rect.y) * k, w: rect.w * k, h: rect.h * k };
