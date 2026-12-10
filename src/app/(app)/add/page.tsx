@@ -292,73 +292,103 @@ export default function AddPage() {
   );
 
   if (phase === "pick") {
+    const left = ai.limit !== undefined && ai.spent !== undefined ? aed(ai.limit - ai.spent) : null;
     return (
-      <>
+      <div className="max-w-xl">
         <PageTitle>Add clothes</PageTitle>
         {inputs}
-        <p className="-mt-2 mb-6 text-sm text-mute">Shopping? <Link href="/tryon" className="font-medium text-cobalt">Try it on before you buy</Link>. Have a fabric? <Link href="/fabric" className="font-medium text-cobalt">Design something with it</Link>.</p>
-        <fieldset className="mb-6">
-          <legend className="mb-2 font-medium">What's in the photo?</legend>
-          <div className="grid gap-3 sm:grid-cols-2">
-            {([
-              ["laid", "Clothes laid out or hanging", "One piece or several on a bed, floor, rail or hanger. Each piece becomes its own item."],
-              ["worn", "An outfit someone is wearing", "A mirror selfie or full-body photo. Top, bottoms, shoes, bag and accessories are split up."],
-            ] as const).map(([id, title, body]) => (
-              <label key={id} className={`cursor-pointer rounded-2xl border bg-paper p-4 ${mode === id ? "border-ink ring-1 ring-ink" : "border-line"}`}>
-                <input type="radio" name="mode" value={id} checked={mode === id} onChange={() => setMode(id)} className="sr-only" />
-                <span className="block font-semibold">{title}</span>
-                <span className="mt-1 block text-sm text-mute">{body}</span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
-        <div className="flex flex-wrap gap-3">
-          <button className="btn btn-primary !px-6 !py-3" onClick={() => cameraRef.current?.click()}>Take a photo</button>
-          <button className="btn btn-ghost !px-6 !py-3" onClick={choosePhotos}>Choose photos</button>
+
+        {/* what's in the photo: a two-way switch with a one-line hint */}
+        <div role="radiogroup" aria-label="What's in the photo?" className="grid grid-cols-2 rounded-full bg-paper p-1 shadow-[inset_0_0_0_1px_var(--color-line)]">
+          {([["laid", "Laid out or hanging"], ["worn", "Being worn"]] as const).map(([id, label]) => (
+            <button key={id} type="button" role="radio" aria-checked={mode === id} onClick={() => setMode(id)}
+              className={`rounded-full px-3 py-2.5 text-sm font-semibold transition-colors ${mode === id ? "bg-ink text-white" : "text-mute hover:text-ink"}`}>
+              {label}
+            </button>
+          ))}
         </div>
-        <button className="mt-3 text-sm font-medium text-cobalt" onClick={() => browseRef.current?.click()}>Browse files</button>
-        {phase === "pick" && error && <div className="mt-3"><ErrorNote>{error}</ErrorNote></div>}
-        {!aiKnown && <div className="mt-8 h-24 max-w-xl rounded-2xl bg-paper/60" aria-hidden="true" />}
+        <p className="mt-2 px-1 text-sm text-mute">
+          {mode === "laid"
+            ? "One piece or a whole bed full. Each piece becomes its own item."
+            : "A mirror selfie or full-body photo. Every piece they're wearing is split up."}
+        </p>
+
+        {/* the two ways in */}
+        <div className="mt-6 grid grid-cols-2 gap-3">
+          <button className="flex flex-col items-center gap-2 rounded-2xl bg-ink px-4 py-6 text-white hover:bg-cobalt" onClick={() => cameraRef.current?.click()}>
+            <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true">
+              <path d="M4 8h3l1.5-2h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z" /><circle cx="12" cy="13" r="3.5" />
+            </svg>
+            <span className="font-display text-lg font-bold">Take a photo</span>
+          </button>
+          <button className="flex flex-col items-center gap-2 rounded-2xl bg-paper px-4 py-6 shadow-[inset_0_0_0_1px_var(--color-line)] hover:shadow-[inset_0_0_0_1px_var(--color-ink)]" onClick={choosePhotos}>
+            <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true">
+              <rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 16l5-5 4 4 3-3 6 6" /><circle cx="16" cy="9" r="1.5" />
+            </svg>
+            <span className="font-display text-lg font-bold">Choose photos</span>
+          </button>
+        </div>
+        <div className="mt-2 text-center">
+          <button className="text-sm font-medium text-cobalt" onClick={() => browseRef.current?.click()}>Browse files instead</button>
+        </div>
+        {error && <div className="mt-3"><ErrorNote>{error}</ErrorNote></div>}
+
+        {/* settings, kept to one line each */}
+        {!aiKnown && <div className="mt-6 h-[4.25rem] rounded-2xl bg-paper/60" aria-hidden="true" />}
         {aiKnown && ai.enabled && (
-          <div className="mt-8 max-w-xl rounded-2xl bg-paper p-4">
-            <label className="flex items-start gap-3">
-              <input type="checkbox" className="mt-1" checked={useAi} onChange={(e) => setUseAi(e.target.checked)} />
-              <span>
-                <span className="block font-medium">Studio photos with AI</span>
-                <span className="text-sm text-mute">
-                  Each piece is redrawn flat, straight and wrinkle-free on a clean background, keeping its exact colours and prints.
-                  About 0.15 AED per piece, paid by the site owner.
-                  {ai.limit !== undefined && ai.spent !== undefined && <> {aed(ai.limit - ai.spent)} AED left this month.</>}
-                </span>
-              </span>
-            </label>
-          </div>
+          <label className="mt-6 flex cursor-pointer items-center gap-4 rounded-2xl bg-paper px-4 py-3.5">
+            <span className="min-w-0 flex-1">
+              <span className="block font-semibold">Studio photos</span>
+              <span className="block text-sm text-mute">Clean, wrinkle-free photos made by AI{left !== null ? `. ${left} AED left this month` : ""}</span>
+            </span>
+            <input type="checkbox" role="switch" className="peer sr-only" checked={useAi} onChange={(e) => setUseAi(e.target.checked)} />
+            <span aria-hidden="true" className="relative h-7 w-12 shrink-0 rounded-full bg-line transition-colors peer-checked:bg-ink peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-cobalt after:absolute after:left-1 after:top-1 after:h-5 after:w-5 after:rounded-full after:bg-white after:shadow after:transition-transform peer-checked:after:translate-x-5" />
+          </label>
         )}
         {aiKnown && mode === "laid" && !aiOn && (
-          <fieldset className="mt-8 max-w-xl rounded-2xl bg-paper p-4">
+          <fieldset className="mt-3 rounded-2xl bg-paper px-4 py-3.5">
             <legend className="sr-only">Item detection</legend>
-            <p className="mb-2 font-medium">Finding separate pieces</p>
-            <div className="flex flex-wrap gap-2">
-              <button type="button" className="chip" aria-pressed={pref === "full"} onClick={() => choosePref("full")}>Best (about 120 MB once)</button>
-              <button type="button" className="chip" aria-pressed={pref === "light"} onClick={() => choosePref("light")}>Lighter (about 30 MB once)</button>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-semibold">Finding pieces</span>
+              <span className="flex gap-2">
+                <button type="button" className="chip" aria-pressed={pref === "full"} onClick={() => choosePref("full")}>Best</button>
+                <button type="button" className="chip" aria-pressed={pref === "light"} onClick={() => choosePref("light")}>Lighter</button>
+              </span>
             </div>
+            <p className="mt-1 text-xs text-mute">A one-time download over Wi-Fi ({pref === "full" ? "about 120 MB, most accurate" : "about 30 MB"}), then saved on this device.</p>
             {active !== pref && (
-              <div className="mt-3 flex flex-wrap items-center gap-3 text-sm text-mute">
-                <span>
-                  {pref === "full" ? "Best" : "Lighter"} detection didn't work on this device, so HangTag is{" "}
-                  {active === "light" ? "using Lighter detection" : "splitting photos by separate shapes instead"}.
-                </span>
-                <button type="button" className="font-medium text-cobalt underline-offset-4 hover:underline" onClick={() => { resetDetector(); setActive(detectorMode()); }}>Try again</button>
-              </div>
+              <p className="mt-2 text-sm text-mute">
+                {pref === "full" ? "Best" : "Lighter"} detection didn't work on this device, so HangTag is{" "}
+                {active === "light" ? "using Lighter detection" : "splitting photos by separate shapes instead"}.{" "}
+                <button type="button" className="font-medium text-cobalt" onClick={() => { resetDetector(); setActive(detectorMode()); }}>Try again</button>
+              </p>
             )}
-            <p className="mt-2 text-xs text-mute">Downloaded once over Wi-Fi, then saved on this device. Best is the most accurate.</p>
           </fieldset>
         )}
-        <div className="mt-6 max-w-prose space-y-2 text-sm text-mute">
-          <p><b className="text-ink">For best results:</b> use a plain surface with some contrast to the clothes, leave a little space between pieces, and shoot from straight above in good light.</p>
-          <p>Everything runs on your device. Photos are only uploaded when you add them to your closet.</p>
+
+        <details className="group mt-3 rounded-2xl bg-paper px-4 py-3.5 text-sm">
+          <summary className="flex cursor-pointer list-none items-center justify-between font-semibold">
+            Tips for good photos
+            <span className="text-mute transition-transform group-open:rotate-90" aria-hidden="true">›</span>
+          </summary>
+          <ul className="mt-2 list-disc space-y-1 pl-5 text-mute">
+            <li>Use a plain surface that contrasts with the clothes.</li>
+            <li>Leave a little space between pieces.</li>
+            <li>Shoot from straight above, in good light.</li>
+            <li>{aiOn ? "With studio photos on, your photo is sent to AI to make them. " : "Everything runs on your phone. "}Nothing is saved until you add it to your closet.</li>
+          </ul>
+        </details>
+
+        {/* other ways to add */}
+        <div className="mt-8 grid grid-cols-2 gap-3 text-sm">
+          <Link href="/tryon" className="rounded-2xl px-4 py-3 shadow-[inset_0_0_0_1px_var(--color-line)] hover:shadow-[inset_0_0_0_1px_var(--color-ink)]">
+            <span className="block font-semibold">Shopping?</span><span className="text-mute">Try it on first ›</span>
+          </Link>
+          <Link href="/fabric" className="rounded-2xl px-4 py-3 shadow-[inset_0_0_0_1px_var(--color-line)] hover:shadow-[inset_0_0_0_1px_var(--color-ink)]">
+            <span className="block font-semibold">Have a fabric?</span><span className="text-mute">Design with it ›</span>
+          </Link>
         </div>
-      </>
+      </div>
     );
   }
 
