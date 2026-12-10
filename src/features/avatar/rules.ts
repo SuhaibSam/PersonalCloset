@@ -141,16 +141,37 @@ function fitHijab(mm: Measure): { rect: Rect; clipPath?: string } {
   // A worn hijab drapes over the shoulders: if it would end up narrower than them, grow it
   // (but never make the head more than ~0.6 of the shoulder width). Never absurdly large either.
   const width = (mm.box.x1 - mm.box.x0) * s;
-  const k = width < S * 0.98 ? Math.min((S * 0.98) / width, 1.4) : width > S * 1.9 ? (S * 1.9) / width : 1;
+  let k = width < S * 0.98 ? Math.min((S * 0.98) / width, 1.4) : width > S * 1.9 ? (S * 1.9) / width : 1;
   if (k !== 1) {
     const ax = CX, ay = f ? CHIN : HEAD_TOP; // scale around the anchor point
     rect = { x: ax - (ax - rect.x) * k, y: ay - (ay - rect.y) * k, w: rect.w * k, h: rect.h * k };
+  }
+  // The drape has to cover the shoulders: at the shoulder line it should be at least as wide
+  // as them. If it only gets that wide lower down, lift it (a little: the head mustn't float).
+  let lift = 0;
+  {
+    // tops are drawn a bit wider than the shoulders (the sleeve caps): aim past them
+    const want = S * 1.18, full = (mm.box.x1 - mm.box.x0) * (rect.w / mm.w);
+    if (full < want) {
+      const g = Math.min(want / full, 1.3), ax = CX, ay = f ? CHIN : HEAD_TOP;
+      rect = { x: ax - (ax - rect.x) * g, y: ay - (ay - rect.y) * g, w: rect.w * g, h: rect.h * g };
+      k *= g;
+    }
+    const sc = rect.w / mm.w, need = Math.min(S * 1.12, (mm.box.x1 - mm.box.x0) * sc * 0.95);
+    const imgY = (ly: number) => (ly - rect.y) / sc;
+    if (mm.rowWidthAt(imgY(SHOULDER)) * sc < need) {
+      const step = Math.max(1, (mm.box.y1 - mm.box.y0) / 160);
+      for (let y = Math.max(mm.box.y0, imgY(COLLAR)); y <= mm.box.y1; y += step) {
+        if (mm.rowWidthAt(y) * sc >= need) { lift = Math.max(0, Math.min(rect.y + y * sc - SHOULDER, S * 0.22)); break; }
+      }
+      rect = { ...rect, y: rect.y - lift };
+    }
   }
   if (f || !headW) return { rect };
   // No opening in the photo (the inside of the hijab fills the face, as on an invisible
   // mannequin): cut an oval where the face would show, so it reads as worn, not as a hood.
   const hw = headW * s * k;
-  const top = HEAD_TOP + hw * 0.12;
+  const top = HEAD_TOP - lift + hw * 0.12;
   // the chin stays above the collar, so the neckline underneath never shows through
   const fh = Math.min(hw * 0.58 * 1.38, COLLAR - S * 0.03 - top), fw = fh / 1.38;
   if (fh < S * 0.12) return { rect };
