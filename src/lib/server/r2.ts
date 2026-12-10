@@ -5,12 +5,18 @@ import { AwsClient } from "aws4fetch";
 // Set in Vercel: R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET.
 // Until they're set, photos stay in Supabase Storage and everything works as before.
 
-const ACCOUNT = (process.env.R2_ACCOUNT_ID ?? "").trim();
-const KEY_ID = (process.env.R2_ACCESS_KEY_ID ?? "").trim();
-const SECRET = (process.env.R2_SECRET_ACCESS_KEY ?? "").trim();
-const BUCKET_NAME = (process.env.R2_BUCKET ?? "").trim();
-// Optional: a different address, e.g. https://<account>.eu.r2.cloudflarestorage.com for an EU bucket
-const ENDPOINT = ((process.env.R2_ENDPOINT ?? "").trim() || `https://${ACCOUNT}.r2.cloudflarestorage.com`).replace(/\/+$/, "");
+// Forgiving about what's pasted: quotes, spaces, or a whole address copied from Cloudflare
+// ("https://<id>.r2.cloudflarestorage.com/…") all work. The Account ID is 32 letters/digits.
+const clean = (v?: string) => (v ?? "").replace(/["'\s]/g, "");
+const RAW_ACCOUNT = clean(process.env.R2_ACCOUNT_ID);
+const ACCOUNT = RAW_ACCOUNT.match(/[0-9a-f]{32}/i)?.[0]?.toLowerCase() ?? RAW_ACCOUNT;
+const EU = /\.eu\.r2\./i.test(RAW_ACCOUNT) || /\.eu\.r2\./i.test(process.env.R2_ENDPOINT ?? "");
+const KEY_ID = clean(process.env.R2_ACCESS_KEY_ID);
+const SECRET = clean(process.env.R2_SECRET_ACCESS_KEY);
+// the bucket's name, even if its address was pasted
+const BUCKET_NAME = clean(process.env.R2_BUCKET).replace(/^https?:\/\/[^/]+\//i, "").replace(/\/.*$/, "");
+// Optional: a different address (e.g. an EU bucket: https://<account>.eu.r2.cloudflarestorage.com)
+const ENDPOINT = (clean(process.env.R2_ENDPOINT) || `https://${ACCOUNT}.${EU ? "eu." : ""}r2.cloudflarestorage.com`).replace(/\/+$/, "");
 
 export const r2Configured = () => Boolean(ACCOUNT && KEY_ID && SECRET && BUCKET_NAME);
 
@@ -75,6 +81,12 @@ export async function r2Check(): Promise<string | null> {
     if (r.status === 404 || /NoSuchBucket/.test(t)) return "Cloudflare can't find the bucket. Check R2_BUCKET (and R2_ACCOUNT_ID).";
     return `Cloudflare answered ${r.status}.`;
   } catch (e) {
-    return `Couldn't reach Cloudflare: ${(e as Error).message}. Check R2_ACCOUNT_ID.`;
+    const err = e as Error & { cause?: { code?: string; message?: string } };
+    const why = err.cause?.code ?? err.cause?.message ?? err.message;
+    const host = (() => { try { return new URL(ENDPOINT).host; } catch { return ENDPOINT; } })();
+    if (!/^[0-9a-f]{32}$/.test(ACCOUNT)) {
+      return `R2_ACCOUNT_ID should be the 32-character Account ID (letters a–f and numbers). What's in Vercel looks different (${RAW_ACCOUNT.length} characters). Tried ${host}.`;
+    }
+    return `Couldn't reach Cloudflare at ${host} (${why}). Check that R2_ACCOUNT_ID is the Account ID from the R2 page.`;
   }
 }
