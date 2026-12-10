@@ -3,7 +3,7 @@
 // Clothes photos are "ghost mannequin" shots (worn 3D shape, front view), so a
 // shirt's shoulders, a waistband and a hem can be lined up directly.
 
-import type { Item } from "@/lib/types";
+import type { HijabFit, Item } from "@/lib/types";
 import { COLLAR, CX, DEFAULT_SHAPE, S, SHOULDER, type MannequinShape, type OutfitAvatarOptions } from "./config";
 
 // The wearer's proportions (set at the start of buildLook; everything here runs in one go).
@@ -28,14 +28,7 @@ export type Draw = {
   clipRect?: Rect; // only show this part (body of an under-layer)
   clipPath?: string; // only show inside this SVG path (a tucked-in top)
   flip?: boolean; // mirror horizontally (shoes all point the same way)
-  warp?: Warp; // a hijab's drape widened to cover the shoulders (the head is left as it is)
 };
-
-/**
- * Stretch the picture sideways below row `from` (picture px), easing in to `sx` by row `to`,
- * around column `cx`. The drawn picture is `sx` times as wide as the original.
- */
-export type Warp = { from: number; to: number; sx: number; cx: number };
 
 /** Accessories shown as tiles beside the outfit (like "shop the look"). */
 export type Tile = { item: Item; big: boolean };
@@ -95,11 +88,16 @@ function place(m: Measure, target: number, measured: number, img: { x: number; y
  * the collar, sized by the width of the head, so the drape falls over the top or dress.
  * A scarf or shayla with no face opening: its narrow head part sits on the head.
  */
-function fitHijab(mm: Measure): { rect: Rect; clipPath?: string; warp?: Warp } {
+function fitHijab(mm: Measure, fit?: HijabFit, under = 0): { rect: Rect; clipPath?: string } {
   const H = mm.box.y1 - mm.box.y0;
   const FACE = S * 0.3; // width of the face showing through the opening
   const HEAD = S * 0.46; // head with the fabric around it (no opening to measure)
-  const CHIN = COLLAR - S * 0.1; // the chin, a neck's length above the collar
+  const CHIN = COLLAR - S * 0.08; // the chin, a neck's length above the collar
+  const oval = (rect: Rect, cx: number, top: number, bottom: number) => {
+    const fh = bottom - top, fw = fh * 0.72, fy = (top + bottom) / 2;
+    return `M${rect.x - 5} ${rect.y - 5}H${rect.x + rect.w + 5}V${rect.y + rect.h + 5}H${rect.x - 5}Z ` +
+      `M${cx - fw / 2} ${fy}a${fw / 2} ${fh / 2} 0 1 0 ${fw} 0a${fw / 2} ${fh / 2} 0 1 0 ${-fw} 0Z`;
+  };
 
   // The face opening: rows near the top where the middle is empty (or white) but there's
   // fabric on both sides. Tried see-through first, then counting white as empty.
@@ -122,15 +120,43 @@ function fitHijab(mm: Measure): { rect: Rect; clipPath?: string; warp?: Warp } {
   };
   const f = face(false) ?? face(true);
 
-  // 1. Scale: by the HEAD only (the face opening, or the head part), so the head is always
-  //    in proportion, however the fabric happens to be arranged below it.
-  let s: number, cx: number, y: number, chin: number, headW = 0;
+  // ── 1. With reference points (found by AI on the picture): the hijab's shoulders go
+  //       exactly on the mannequin's shoulders. No guessing from the outline.
+  if (fit) {
+    const lx = fit.ls[0] * mm.w, ly = fit.ls[1] * mm.h, rx = fit.rs[0] * mm.w, ry = fit.rs[1] * mm.h;
+    const span = rx - lx;
+    if (span > mm.w * 0.1) {
+      // shoulder dent to shoulder dent = the shoulders of the clothes underneath, as drawn
+      // (a little inside their tips, so they're covered), or a typical width on its own
+      const target = under > S * 0.8 && under < S * 1.6 ? under * 0.97 : S * 1.08;
+      let s = target / span;
+      // Real proportions win over a perfect shoulder match: from the top of the head to the
+      // chin is ≈ 0.6 of the shoulder width. If the picture's head is bigger (or smaller) than
+      // that, size by the head instead (the drape still lands on the shoulders, give or take).
+      const headPx = fit.chin && fit.crown ? (fit.chin[1] - fit.crown[1]) * mm.h : 0;
+      if (headPx > 0) {
+        const r = (headPx * s) / target;
+        if (r > 0.68) s = (target * 0.68) / headPx;
+        else if (r < 0.5) s = (target * 0.5) / headPx;
+      }
+      const head = headPx ? headPx * s : null;
+      if (head === null || (head > target * 0.3 && head < target * 0.85)) {
+        const rect: Rect = { x: CX - ((lx + rx) / 2) * s, y: SHOULDER - S * 0.03 - ((ly + ry) / 2) * s, w: mm.w * s, h: mm.h * s };
+        if (f || !fit.chin || !fit.crown) return { rect };
+        // no see-through face in the picture: cut one between the crown and the chin
+        const top = rect.y + fit.crown[1] * mm.h * s, bottom = rect.y + fit.chin[1] * mm.h * s;
+        return { rect, clipPath: oval(rect, rect.x + fit.chin[0] * mm.w * s, top + (bottom - top) * 0.24, bottom) };
+      }
+    }
+  }
+
+  // ── 2. Without them (AI off or unsure): size the head by its face opening, chin above the
+  //       collar, and make sure the drape reaches over the shoulders.
+  let s: number, cx: number, y: number, headW = 0, anchorY: number;
   if (f) {
     s = FACE / Math.max(1, f.hole);
-    cx = f.mid; chin = f.bottom;
-    y = CHIN - f.bottom * s;
+    cx = f.mid; y = CHIN - f.bottom * s; anchorY = CHIN;
   } else {
-    // no face opening: the head is the top part, until the fabric flares out over the shoulders
     let head = 0, at = mm.box.y0, end = mm.box.y0 + H * 0.5;
     for (let i = 1; i <= 50; i++) {
       const yy = mm.box.y0 + (H * 0.5 * i) / 50;
@@ -140,39 +166,30 @@ function fitHijab(mm: Measure): { rect: Rect; clipPath?: string; warp?: Warp } {
     }
     s = HEAD / Math.max(1, head);
     cx = mid(mm.runAt((at - mm.box.y0) / Math.max(1, H)));
-    chin = end; headW = head;
-    y = CHIN + S * 0.04 - end * s; // where the drape starts ≈ under the chin
-
+    headW = head;
+    y = CHIN + S * 0.04 - end * s; anchorY = CHIN;
   }
-  // never absurd: a mis-read opening mustn't make a giant (or a doll-sized) hijab
+  let rect: Rect = { x: CX - cx * s, y, w: mm.w * s, h: mm.h * s };
+  const grow = (g: number) => { rect = { x: CX - (CX - rect.x) * g, y: anchorY - (anchorY - rect.y) * g, w: rect.w * g, h: rect.h * g }; s *= g; };
   const whole = (mm.box.x1 - mm.box.x0) * s;
-  if (whole > S * 2) { s *= (S * 2) / whole; y = f ? CHIN - f.bottom * s : CHIN + S * 0.04 - chin * s; }
-
-  // 2. The drape must cover the shoulders (and the sleeve caps of whatever is under it).
-  //    If the fabric there is narrower, widen ONLY the drape: rows below the chin are
-  //    stretched sideways, easing in from the chin, so the head keeps its size.
-  const need = S * 1.16;
-  const toY = Math.max(chin + 1, (SHOULDER - y) / s); // image row at the shoulder line
-  let there = 0;
-  for (let i = 0; i <= 8; i++) there = Math.max(there, mm.rowWidthAt(toY + (i * S * 0.12) / 8 / s));
-  const sx = there * s >= need ? 1 : Math.min(need / Math.max(1, there * s), 1.8);
-
-  const rect: Rect = { x: CX - cx * sx * s, y, w: mm.w * sx * s, h: mm.h * s };
-  const warp: Warp | undefined = sx > 1.01 ? { from: chin, to: toY, sx, cx } : undefined;
-  if (f) return { rect, warp };
-
-  // No opening in the photo (the inside of the hijab fills the face, as on an invisible
-  // mannequin): cut an oval where the face would show, so it reads as worn, not as a hood.
-  const hw = headW * s;
-  const top = y + mm.box.y0 * s + hw * 0.12;
-  // the chin stays above the collar, so the neckline underneath never shows through
-  const fh = Math.min(hw * 0.58 * 1.38, COLLAR - S * 0.03 - top), fw = fh / 1.38;
-  if (fh < S * 0.12) return { rect, warp };
-  const fy = top + fh / 2;
-  const clipPath =
-    `M${rect.x - 5} ${rect.y - 5}H${rect.x + rect.w + 5}V${rect.y + rect.h + 5}H${rect.x - 5}Z ` +
-    `M${CX - fw / 2} ${fy}a${fw / 2} ${fh / 2} 0 1 0 ${fw} 0a${fw / 2} ${fh / 2} 0 1 0 ${-fw} 0Z`;
-  return { rect, clipPath, warp };
+  if (whole < S * 1.12) grow(Math.min((S * 1.12) / whole, 1.3)); // drape over the shoulders (a little)
+  else if (whole > S * 2) grow((S * 2) / whole); // never giant
+  // if the fabric only gets shoulder-wide lower down, lift it a little so the shoulders are covered
+  {
+    const need = Math.min(S * 1.05, (mm.box.x1 - mm.box.x0) * s * 0.95);
+    const imgY = (ly: number) => (ly - rect.y) / s;
+    if (mm.rowWidthAt(imgY(SHOULDER)) * s < need) {
+      const step = Math.max(1, H / 160);
+      for (let yy = Math.max(mm.box.y0, imgY(COLLAR)); yy <= mm.box.y1; yy += step) {
+        if (mm.rowWidthAt(yy) * s >= need) { rect = { ...rect, y: rect.y - Math.max(0, Math.min(rect.y + yy * s - SHOULDER, S * 0.15)) }; break; }
+      }
+    }
+  }
+  if (f || !headW) return { rect };
+  // no opening in the photo: cut an oval where the face would show (chin above the collar)
+  const hw = headW * s, top = rect.y + mm.box.y0 * s + hw * 0.12;
+  const bottom = Math.min(top + hw * 0.58 * 1.38, COLLAR - S * 0.03);
+  return bottom - top < S * 0.12 ? { rect } : { rect, clipPath: oval(rect, CX, top, bottom) };
 }
 
 /** Where the item itself (not the transparent margin) ends up. */
@@ -209,7 +226,7 @@ function fitTop(mm: Measure, widthFactor: number, shoulderOffset = 0): { rect: R
   return { rect, hemW };
 }
 
-export function buildLook(items: Item[], measures: Map<string, Measure>, opts: OutfitAvatarOptions, shape: MannequinShape = DEFAULT_SHAPE): Look {
+export function buildLook(items: Item[], measures: Map<string, Measure>, opts: OutfitAvatarOptions, shape: MannequinShape = DEFAULT_SHAPE, fits: Record<string, HijabFit> = {}): Look {
   WAIST = COLLAR + S * shape.torso;
   HEM = shape.hem;
   WAISTBAND = shape.waistband;
@@ -325,7 +342,15 @@ export function buildLook(items: Item[], measures: Map<string, Measure>, opts: O
 
   // ── head (on the invisible head) ──
   const hm = m(hijab);
-  if (hijab && hm) draws.push({ item: hijab, slot: "hijab", z: 58, ...fitHijab(hm) });
+  // how wide the clothes under it are across the shoulders (tip to tip), as drawn
+  let under = 0;
+  for (const d of draws) {
+    if (!["top", "inner", "outer", "dress", "robe"].includes(d.slot)) continue;
+    const dm = m(d.item); if (!dm) continue;
+    const sc = d.rect.w / dm.w;
+    under = Math.max(under, dm.rowWidthAt((SHOULDER + S * 0.04 - d.rect.y) / sc) * sc);
+  }
+  if (hijab && hm) draws.push({ item: hijab, slot: "hijab", z: 58, ...fitHijab(hm, fits[hijab.id], under) });
   const hat = last("hat"), hatm = m(hat);
   if (hat && hatm) {
     const rect = place(hatm, S * (hijab ? 0.56 : 0.5), hatm.box.x1 - hatm.box.x0, { x: (hatm.box.x0 + hatm.box.x1) / 2, y: hatm.box.y1 }, { x: CX, y: COLLAR - S * 0.42 });

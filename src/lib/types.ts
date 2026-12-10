@@ -44,10 +44,20 @@ export type Item = {
   back_path: string | null;
   back_original_path: string | null;
   facing?: string | null; // avatar add-on: shoes, which way the toes point
+  fit?: HijabFit | null; // avatar add-on: a hijab's reference points (found by AI, saved once)
   wear_count: number;
   last_worn: string | null;
   prev_worn?: string | null; // for undoing "I wore this"
   created_at: string;
+};
+
+/** Points on a hijab picture, as fractions (0-1) of its width and height. */
+export type HijabFit = {
+  path: string; // the picture they were found on (a new picture needs new points)
+  ls: [number, number]; // [x, y] shoulder on the image's left
+  rs: [number, number]; // [x, y] shoulder on the image's right
+  chin?: [number, number] | null;
+  crown?: [number, number] | null;
 };
 
 export type Link = {

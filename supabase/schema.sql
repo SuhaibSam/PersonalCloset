@@ -568,3 +568,8 @@ $$;
 grant execute on function public.unmark_worn(uuid[], date) to authenticated;
 
 notify pgrst, 'reload schema';
+
+-- ── Hijab reference points (avatar add-on) ─────────────────────────────────────
+-- Shoulders and chin on a hijab's picture, found once by AI, so it sits exactly on the
+-- mannequin's shoulders. Cleared automatically in the app when the picture changes.
+alter table public.items add column if not exists fit jsonb;

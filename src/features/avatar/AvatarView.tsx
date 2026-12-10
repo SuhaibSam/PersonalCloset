@@ -6,7 +6,7 @@ import { CX, WIDTH, type OutfitAvatarOptions } from "./config";
 import { measure, type Measure } from "./measure";
 import { buildLook, type Draw } from "./rules";
 import { useWearerShape } from "./shape";
-import { useWarped } from "./warp";
+import { useHijabFits } from "./landmarks";
 
 type Props = {
   items: Item[]; // in the order they were added to the outfit
@@ -43,7 +43,8 @@ export function AvatarView({ items, urls, pathOf, options = {}, onOptions, compa
     return () => { alive = false; };
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const look = useMemo(() => buildLook(items, measures, options, shape), [items, measures, options, shape]);
+  const fits = useHijabFits(items, urls, pathOf); // a hijab's shoulders and chin, found by AI once
+  const look = useMemo(() => buildLook(items, measures, options, shape, fits), [items, measures, options, shape, fits]);
 
   // Nothing could be placed on the mannequin (an unusual picture): show the pieces as they are
   // rather than an empty frame.
@@ -121,10 +122,8 @@ export function AvatarView({ items, urls, pathOf, options = {}, onOptions, compa
   );
 }
 
-function Piece({ d, url: original, id, shadow }: { d: Draw; url: string; id: string; shadow: string }) {
-  const url = useWarped(original, d.warp);
+function Piece({ d, url, id, shadow }: { d: Draw; url: string; id: string; shadow: string }) {
   const { x, y, w, h } = d.rect;
-  if (!url) return null;
   const flip = d.flip ? `translate(${2 * (x + w / 2)} 0) scale(-1 1)` : undefined;
   return (
     <g filter={`url(#${shadow})`}>
