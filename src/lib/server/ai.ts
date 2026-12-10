@@ -118,7 +118,7 @@ export async function guard(req: Request, reserve: number) {
   }
   const spent = await spentThisMonth();
   if (spent + reserve > MONTHLY_LIMIT) {
-    return { error: json({ error: "This month's AI budget is used up. Hangtag will use the free on-device method until next month.", code: "budget" }, 402) };
+    return { error: json({ error: "This month's AI budget is used up. HangTag will use the free on-device method until next month.", code: "budget" }, 402) };
   }
   return { user };
 }

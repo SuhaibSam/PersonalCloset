@@ -345,7 +345,7 @@ export default function AddPage() {
             {active !== pref && (
               <div className="mt-3 flex flex-wrap items-center gap-3 text-sm text-mute">
                 <span>
-                  {pref === "full" ? "Best" : "Lighter"} detection didn't work on this device, so Hangtag is{" "}
+                  {pref === "full" ? "Best" : "Lighter"} detection didn't work on this device, so HangTag is{" "}
                   {active === "light" ? "using Lighter detection" : "splitting photos by separate shapes instead"}.
                 </span>
                 <button type="button" className="font-medium text-cobalt underline-offset-4 hover:underline" onClick={() => { resetDetector(); setActive(detectorMode()); }}>Try again</button>

@@ -40,7 +40,7 @@ function Join() {
       <Link href="/"><Wordmark /></Link>
       {from ? (
         <>
-          <h1 className="mt-10 text-4xl font-extrabold">{from} invited you to Hangtag</h1>
+          <h1 className="mt-10 text-4xl font-extrabold">{from} invited you to HangTag</h1>
           <p className="mt-4 text-mute">Keep your clothes in your pocket, plan outfits and share your closet with friends. You&apos;ll be friends with {from} as soon as you join.</p>
           <p className="mt-4 text-sm text-mute">Your invite code is <b className="tracking-widest text-ink">{code}</b>. If you open the confirmation email on another phone, enter it there.</p>
           <div className="mt-8 flex flex-wrap gap-3">
@@ -52,7 +52,7 @@ function Join() {
         <>
           <h1 className="mt-10 text-4xl font-extrabold">This invite doesn&apos;t work</h1>
           <p className="mt-4 text-mute">{code ? "It has already been used or has run out (invites last 14 days)." : "The link is missing its code."} Ask your friend to send you a new one.</p>
-          <Link href="/" className="btn btn-ghost mt-8">Go to Hangtag</Link>
+          <Link href="/" className="btn btn-ghost mt-8">Go to HangTag</Link>
         </>
       )}
     </main>

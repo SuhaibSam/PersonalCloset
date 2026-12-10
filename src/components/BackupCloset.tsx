@@ -74,13 +74,13 @@ export function BackupCloset() {
       const csv = [["photo folder", ...cols].join(","), ...list.map((it) => [folders.get(it.id), ...cols.map((c) => it[c])].map(csvCell).join(","))].join("\n");
       files["closet.csv"] = strToU8("﻿" + csv); // BOM so Excel reads Arabic and accents correctly
       files["closet.json"] = strToU8(JSON.stringify({
-        exported_at: new Date().toISOString(), app: "Hangtag",
+        exported_at: new Date().toISOString(), app: "HangTag",
         profile: { username: profile?.username, display_name: profile?.display_name },
         items: list.map((it) => ({ ...it, photo_folder: folders.get(it.id) })),
         outfits: (outfits ?? []) as Outfit[],
       }, null, 2));
       files["READ ME.txt"] = strToU8([
-        `Hangtag closet backup for ${profile?.display_name || profile?.username}, made ${new Date().toLocaleString()}.`,
+        `HangTag closet backup for ${profile?.display_name || profile?.username}, made ${new Date().toLocaleString()}.`,
         "", `${list.length} pieces and ${(outfits ?? []).length} outfits.`,
         "", "closet.csv  - all your pieces in a spreadsheet (opens in Excel, Numbers or Google Sheets)",
         "closet.json - everything, including outfits, in a format apps can read",
@@ -90,7 +90,7 @@ export function BackupCloset() {
 
       const data = await new Promise<Uint8Array>((res, rej) => zip(files, { level: 6 }, (err, out) => (err ? rej(err) : res(out))));
       const blob = new Blob([data as BlobPart], { type: "application/zip" });
-      const zipName = `Hangtag closet ${new Date().toISOString().slice(0, 10)}.zip`;
+      const zipName = `HangTag closet ${new Date().toISOString().slice(0, 10)}.zip`;
       if (isNativeApp()) {
         // Android app: the share sheet lets you save it to Files or Google Drive, or send it
         await shareFileNative(blob, zipName, "Save your HangTag backup");
@@ -99,7 +99,7 @@ export function BackupCloset() {
       }
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
-      a.download = `Hangtag closet ${new Date().toISOString().slice(0, 10)}.zip`;
+      a.download = `HangTag closet ${new Date().toISOString().slice(0, 10)}.zip`;
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
       setDone(`Downloaded ${list.length} pieces (${(blob.size / 1e6).toFixed(1)} MB)${failed.length ? `. ${failed.length} photo(s) couldn't be included.` : "."}`);

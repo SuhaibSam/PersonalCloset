@@ -6,7 +6,7 @@ import { clearInvite, savedInvite } from "@/lib/invite";
 import { supabase } from "@/lib/supabase";
 import { ErrorNote, Wordmark } from "./ui";
 
-/** Shown to people who signed up without an invite. Hangtag is for friends: an invite lets you in. */
+/** Shown to people who signed up without an invite. HangTag is for friends: an invite lets you in. */
 export function JoinWithInvite() {
   const { refresh } = useAuth();
   const [code, setCode] = useState("");
@@ -39,7 +39,7 @@ export function JoinWithInvite() {
     <main className="mx-auto max-w-sm px-5 py-14">
       <Wordmark />
       <h1 className="mt-10 text-4xl font-extrabold">Enter your invite code</h1>
-      <p className="mt-3 text-mute">Hangtag is invite-only. Ask Suhaib for an invite link or code.</p>
+      <p className="mt-3 text-mute">HangTag is invite-only. Ask Suhaib for an invite link or code.</p>
       <form onSubmit={(e) => { e.preventDefault(); redeem(code); }} className="mt-8 space-y-4">
         <label className="block">
           <span className="mb-1 block text-sm font-medium">Invite code</span>

@@ -26,7 +26,7 @@ export default function PersonClosetPage() {
   }, [username]);
 
   if (person === undefined) return <Spinner label="Loading…" />;
-  if (!person) return <Empty title="No one by that name" body={`There's no Hangtag user called @${username}.`} href="/friends" cta="Back to friends" />;
+  if (!person) return <Empty title="No one by that name" body={`There's no HangTag user called @${username}.`} href="/friends" cta="Back to friends" />;
   if (person.id === session?.user.id) return <Empty title="That's you" body="This is how your closet looks to friends." href="/closet" cta="Go to your closet" />;
 
   const isPartner = partner?.id === person.id;

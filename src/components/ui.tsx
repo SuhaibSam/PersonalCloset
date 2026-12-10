@@ -6,7 +6,7 @@ export function Wordmark({ className = "" }: { className?: string }) {
   return (
     <span className={`inline-flex items-center gap-2 font-display text-[1.35rem] font-extrabold tracking-tight ${className}`}>
       <TagIcon className="h-5 w-5 text-manila-dark" />
-      hangtag
+      HangTag
     </span>
   );
 }

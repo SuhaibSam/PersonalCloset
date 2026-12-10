@@ -6,7 +6,7 @@ export function SetupNotice() {
       <Wordmark />
       <h1 className="mt-8 text-3xl font-bold">Almost ready</h1>
       <p className="mt-3 text-mute">
-        Hangtag needs a Supabase project to store accounts and photos. Add these environment variables
+        HangTag needs a Supabase project to store accounts and photos. Add these environment variables
         (in Vercel: Project → Settings → Environment Variables), then redeploy:
       </p>
       <pre className="mt-5 overflow-x-auto rounded-xl bg-ink p-4 text-sm text-white">

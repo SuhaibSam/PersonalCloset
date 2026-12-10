@@ -39,7 +39,7 @@ export default function Home() {
         <div>
           <h1 className="max-w-[14ch] text-5xl font-extrabold leading-[0.98] sm:text-7xl">Every piece you own, on one rail.</h1>
           <p className="mt-6 max-w-[46ch] text-lg text-mute">
-            Take a photo of your clothes — one piece or a whole bed full. Hangtag finds each item, cuts it out,
+            Take a photo of your clothes — one piece or a whole bed full. HangTag finds each item, cuts it out,
             straightens it and hangs it in your closet. Then plan outfits, share with friends, and dress each other.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
