@@ -829,3 +829,21 @@ revoke all on function public.readable_photos(text[]) from public, anon;
 grant execute on function public.readable_photos(text[]) to authenticated;
 
 notify pgrst, 'reload schema';
+
+-- ── Server access (December 2026) ─────────────────────────────────────────────
+-- The website's server uses Supabase's secret key (the "service_role" role) for things only
+-- the server may do: recording AI usage and allowances, sending notifications, saving hijab
+-- points, moving photos. Newer Supabase projects don't give that role access to tables
+-- automatically, so give it here. (Signed-in people are still limited by the privacy rules:
+-- this only affects the server, which never runs anything people send it as SQL.)
+
+grant usage on schema public to service_role;
+grant all on all tables in schema public to service_role;
+grant all on all sequences in schema public to service_role;
+grant execute on all functions in schema public to service_role;
+-- and the same for tables added later
+alter default privileges in schema public grant all on tables to service_role;
+alter default privileges in schema public grant all on sequences to service_role;
+alter default privileges in schema public grant execute on functions to service_role;
+
+notify pgrst, 'reload schema';

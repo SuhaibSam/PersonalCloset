@@ -89,6 +89,9 @@ export async function serviceKeyWorks(): Promise<string | null> {
     ? `an older-style key (starts "eyJ…", ${SERVICE_KEY.length} characters)`
     : `a key starting "${SERVICE_KEY.slice(0, 12)}…" (${SERVICE_KEY.length} characters)`;
   const why = [status, error.code, error.message, error.hint].filter(Boolean).join(", ");
+  if (error.code === "42501") {
+    return "The secret key is right, but the database hasn't given the server access to its tables yet. Run server_access.sql (or the latest supabase/schema.sql) in Supabase → SQL Editor, then tap Check again.";
+  }
   const tip = /legacy/i.test(why)
     ? "This project has the older-style keys switched off: use the new secret key (starts sb_secret_) from Supabase → Project Settings → API Keys."
     : `Copy the secret key from this project${ref ? ` (${ref})` : ""}: Supabase → Project Settings → API Keys. Paste it into SUPABASE_SERVICE_ROLE_KEY in Vercel for the Production environment, with no quotes, and redeploy.`;
