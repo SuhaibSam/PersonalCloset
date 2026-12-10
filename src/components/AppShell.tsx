@@ -40,6 +40,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const introDone = useIntroDone(); // let the opening animation finish on launch
 
+  // Get every tab ready in the background as soon as the app starts (during the opening
+  // animation), so tapping one switches instantly instead of waiting for it to download.
+  useEffect(() => {
+    for (const href of [...NAV.map((n) => n.href), "/today", "/tryon", "/outfits/edit"]) router.prefetch(href);
+  }, [router]);
+
+  // The tab you tap lights up straight away, even before its page is ready.
+  const [tapped, setTapped] = useState<string | null>(null);
+  useEffect(() => { setTapped(null); }, [path]);
+  useEffect(() => { // never stay dimmed if a page couldn't open (e.g. offline)
+    if (!tapped) return;
+    const t = setTimeout(() => setTapped(null), 10_000);
+    return () => clearTimeout(t);
+  }, [tapped]);
+
   useEffect(() => { if (session) aiStatus(); }, [session]);
   useEffect(() => { rememberAppVersion(); }, []);
   // notifications (Android app): ask once, then a tap opens the right page
@@ -66,7 +81,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   if (profile && profile.approved === false) return <JoinWithInvite />;
   if (profile && profile.username_confirmed === false) return <ChooseUsername />;
 
-  const active = (href: string) => path === href || path.startsWith(href + "/");
+  const here = (href: string) => path === href || path.startsWith(href + "/");
+  const active = (href: string) => (tapped ? tapped === href : here(href));
+  const tap = (href: string) => () => { if (!here(href)) setTapped(href); };
+  const switching = tapped !== null && !here(tapped);
 
   return (
     <div className="min-h-dvh pb-24 md:pb-10">
@@ -78,6 +96,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <Link
                 key={n.href}
                 href={n.href}
+                onClick={tap(n.href)}
                 className={`relative rounded-full px-3.5 py-1.5 text-sm font-medium ${n.primary ? "bg-ink text-white hover:bg-cobalt" : active(n.href) ? "bg-paper shadow-[inset_0_0_0_1px_var(--color-line)]" : "text-mute hover:text-ink"}`}
               >
                 {n.primary ? "+ Add clothes" : n.label}
@@ -90,12 +109,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl px-4 pt-6">{children}</main>
+      {switching && <div className="fixed inset-x-0 top-[env(safe-area-inset-top,0px)] z-40 h-0.5 animate-pulse bg-cobalt" aria-hidden="true" />}
+      <main className={`mx-auto max-w-6xl px-4 pt-6 transition-opacity duration-150 ${switching ? "pointer-events-none opacity-40" : ""}`}>{children}</main>
 
       <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-paper/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden" aria-label="Main">
         <div className="mx-auto grid max-w-md grid-cols-5">
           {NAV.map((n) => (
-            <Link key={n.href} href={n.href} className={`relative flex flex-col items-center gap-0.5 py-2 text-[11px] ${active(n.href) ? "text-ink" : "text-mute"}`}>
+            <Link key={n.href} href={n.href} onClick={tap(n.href)} className={`relative flex flex-col items-center gap-0.5 py-2 text-[11px] ${active(n.href) ? "text-ink" : "text-mute"}`}>
               {n.primary ? (
                 <span className="-mt-5 grid h-12 w-12 place-items-center rounded-full bg-ink text-white shadow-lg"><Icon d={n.icon} /></span>
               ) : (
