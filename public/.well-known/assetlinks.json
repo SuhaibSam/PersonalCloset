@@ -1,0 +1,10 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "app.hangtag.twa",
+      "sha256_cert_fingerprints": ["93:21:EF:CD:87:DC:C9:33:4C:39:73:02:90:4A:F5:8C:51:11:46:CF:12:1C:5F:C3:09:4E:BB:CC:BD:07:ED:56"]
+    }
+  }
+]
