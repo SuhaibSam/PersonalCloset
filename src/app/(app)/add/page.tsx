@@ -1,6 +1,7 @@
 "use client";
 
-import { takeHandOff } from "@/lib/handoff";
+import { takeHandOffWith } from "@/lib/handoff";
+import { canPickNatively, pickNatively } from "@/lib/appVersion";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -62,7 +63,11 @@ export default function AddPage() {
 
   // photos shared from another app (Share → HangTag → Add to my closet): start once we know whether AI is on
   const [shared, setShared] = useState<File[]>([]);
-  useEffect(() => { setShared(takeHandOff("/add")); }, []);
+  useEffect(() => {
+    const h = takeHandOffWith("/add");
+    if (h.mode === "laid" || h.mode === "worn") setMode(h.mode);
+    setShared(h.files);
+  }, []);
   useEffect(() => { if (shared.length && aiKnown) { run(shared); setShared([]); } }, [shared, aiKnown]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function run(files: File[]) {
@@ -303,7 +308,7 @@ export default function AddPage() {
         </fieldset>
         <div className="flex flex-wrap gap-3">
           <button className="btn btn-primary !px-6 !py-3" onClick={() => cameraRef.current?.click()}>Take a photo</button>
-          <button className="btn btn-ghost !px-6 !py-3" onClick={() => filesRef.current?.click()}>Choose photos</button>
+          <button className="btn btn-ghost !px-6 !py-3" onClick={() => (canPickNatively() ? pickNatively("/add", { mode, multiple: true }) : filesRef.current?.click())}>Choose photos</button>
         </div>
         <button className="mt-3 text-sm font-medium text-cobalt" onClick={() => browseRef.current?.click()}>Browse files</button>
         {phase === "pick" && error && <div className="mt-3"><ErrorNote>{error}</ErrorNote></div>}

@@ -49,3 +49,23 @@ export function newer(a: string, b: string) {
   }
   return false;
 }
+
+/** The app version that can open the phone's own gallery app (Choose photos). */
+const NATIVE_PICK_FROM = "1.0.3";
+
+/** True in the Android app when it can open the phone's gallery app itself. */
+export function canPickNatively() {
+  const v = installedAppVersion();
+  return Boolean(v) && !newer(NATIVE_PICK_FROM, v!);
+}
+
+/**
+ * Opens the phone's own gallery app (OnePlus Gallery, Google Photos…) from the Android app.
+ * The chosen photos come back on the page `to` (e.g. "/add").
+ */
+export function pickNatively(to: string, opts: { mode?: string; multiple?: boolean } = {}) {
+  const q = new URLSearchParams({ to });
+  if (opts.mode) q.set("mode", opts.mode);
+  if (opts.multiple) q.set("multiple", "1");
+  location.href = `intent://pick?${q}#Intent;scheme=hangtag;package=app.hangtag.twa;end`;
+}

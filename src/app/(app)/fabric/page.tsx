@@ -7,6 +7,7 @@ import { aiDesign, aiFabric, AiError, aiStatus, type FabricInfo } from "@/lib/ai
 import { useAuth } from "@/lib/auth";
 import { BUCKET } from "@/lib/constants";
 import { categoryFor, GARMENTS, MATERIALS } from "@/lib/designs";
+import { canPickNatively, pickNatively } from "@/lib/appVersion";
 import { takeHandOff } from "@/lib/handoff";
 import { supabase } from "@/lib/supabase";
 import { bodyOf } from "@/lib/types";
@@ -128,7 +129,7 @@ export default function FabricPage() {
       <section className="rounded-2xl bg-paper p-5">
         <h2 className="text-lg font-bold">1. Your fabric</h2>
         <div className="mt-3 grid max-w-sm grid-cols-2 gap-3">
-          <button className="stage grid aspect-square w-full place-items-center overflow-hidden rounded-2xl text-sm text-mute shadow-[inset_0_0_0_1px_var(--color-line)]" onClick={() => fabricRef.current?.click()}>
+          <button className="stage grid aspect-square w-full place-items-center overflow-hidden rounded-2xl text-sm text-mute shadow-[inset_0_0_0_1px_var(--color-line)]" onClick={() => (!fabricPhoto && canPickNatively() ? pickNatively("/fabric") : fabricRef.current?.click())}>
             {fabricUrl ? <img src={fabricUrl} alt="Fabric" className="h-full w-full object-cover" /> : <span className="px-3 text-center"><b className="block text-ink">Add fabric photo</b>Flat, in daylight, filling the frame</span>}
           </button>
           <button className="stage grid aspect-square w-full place-items-center overflow-hidden rounded-2xl text-sm text-mute shadow-[inset_0_0_0_1px_var(--color-line)]" onClick={() => detailRef.current?.click()}>

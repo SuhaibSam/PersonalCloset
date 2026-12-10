@@ -35,6 +35,8 @@ import java.util.ArrayList;
  * page collects them. This doesn't depend on the browser's own share handling.
  */
 public class ShareActivity extends Activity {
+    /** Extra query for the /share page, e.g. "&to=/add&mode=worn" (set by PickActivity). */
+    protected String extraQuery = "";
     private static final int MAX_PHOTOS = 10;
     private static final int MAX_SIDE = 2048;
     private static final int MAX_BYTES = 3_500_000;
@@ -42,7 +44,11 @@ public class ShareActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        Intent in = getIntent();
+        if (savedInstanceState == null) handle(getIntent());
+    }
+
+    /** A share from another app: photos, or a link / some text. */
+    protected void handle(Intent in) {
         final ArrayList<Uri> uris = new ArrayList<>();
         String action = in.getAction();
         if (Intent.ACTION_SEND.equals(action)) {
@@ -67,6 +73,11 @@ public class ShareActivity extends Activity {
             return;
         }
 
+        sendAndOpen(uris);
+    }
+
+    /** Shrinks and sends the photos, then opens HangTag's /share page with them. */
+    protected void sendAndOpen(final ArrayList<Uri> uris) {
         showProgress(Math.min(uris.size(), MAX_PHOTOS));
         new Thread(() -> {
             final String code = newCode();
@@ -85,14 +96,14 @@ public class ShareActivity extends Activity {
                     Toast.makeText(this, "Couldn't send that to HangTag. Check your internet and try again.", Toast.LENGTH_LONG).show();
                     open("/share?failed=1");
                 } else {
-                    open("/share?inbox=" + code);
+                    open("/share?inbox=" + code + extraQuery);
                 }
             });
         }).start();
     }
 
     /** Opens HangTag (the full-screen web app) on a page of the site. */
-    private void open(String path) {
+    protected void open(String path) {
         Uri url = Uri.parse("https://" + getString(R.string.hostName) + path);
         Intent i = new Intent(Intent.ACTION_VIEW, url, this, LauncherActivity.class);
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
@@ -100,7 +111,7 @@ public class ShareActivity extends Activity {
         finish();
     }
 
-    private void showProgress(int count) {
+    protected void showProgress(int count) {
         setFinishOnTouchOutside(false);
         int pad = (int) (24 * getResources().getDisplayMetrics().density);
         LinearLayout box = new LinearLayout(this);
@@ -213,7 +224,7 @@ public class ShareActivity extends Activity {
         return sb.toString();
     }
 
-    private static String encode(String s) {
+    protected static String encode(String s) {
         try {
             return URLEncoder.encode(s, "UTF-8");
         } catch (Exception e) {

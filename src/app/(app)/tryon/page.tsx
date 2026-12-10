@@ -9,6 +9,7 @@ import { useAuth } from "@/lib/auth";
 import { BUCKET, categoryLabel, type CategoryId } from "@/lib/constants";
 import { supabase } from "@/lib/supabase";
 import { displayPath, type Item } from "@/lib/types";
+import { canPickNatively, pickNatively } from "@/lib/appVersion";
 import { takeHandOff } from "@/lib/handoff";
 import { useSignedUrls } from "@/lib/useSignedUrls";
 import type { Candidate } from "@/lib/vision/process";
@@ -166,7 +167,7 @@ export default function TryOnPage() {
               <span className="block font-display text-lg font-bold">Take a photo</span>
               <span className="text-sm text-white/75">Of the piece on its hanger or on a mannequin.</span>
             </button>
-            <button className="rounded-2xl bg-paper p-5 text-left shadow-[inset_0_0_0_1px_var(--color-line)] hover:shadow-[inset_0_0_0_1px_var(--color-ink)]" onClick={() => fileRef.current?.click()}>
+            <button className="rounded-2xl bg-paper p-5 text-left shadow-[inset_0_0_0_1px_var(--color-line)] hover:shadow-[inset_0_0_0_1px_var(--color-ink)]" onClick={() => (canPickNatively() ? pickNatively("/tryon") : fileRef.current?.click())}>
               <span className="block font-display text-lg font-bold">Use a screenshot</span>
               <span className="text-sm text-mute">From a shopping website or app.</span>
             </button>

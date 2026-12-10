@@ -14,6 +14,7 @@ export default function SharePage() {
   const router = useRouter();
   const { session } = useAuth();
   const [inbox, setInbox] = useState("");
+  const [forward, setForward] = useState<{ to: string; mode?: string } | null>(null);
   const [shared, setShared] = useState<Shared | null | undefined>(undefined);
   const [missed, setMissed] = useState(false);
 
@@ -23,6 +24,8 @@ export default function SharePage() {
     (async () => {
       // shared from the HangTag Android app: the photos wait on the server under a one-time code
       const code = q.get("inbox");
+      const to = q.get("to");
+      if (to && /^\/(add|tryon|fabric)$/.test(to)) setForward({ to, mode: q.get("mode") ?? undefined });
       if (code && session) {
         try {
           const r = await fetch(`/api/share-inbox?code=${encodeURIComponent(code)}`, { headers: { authorization: `Bearer ${session.access_token}` } });
@@ -56,15 +59,20 @@ export default function SharePage() {
     })();
   }, [session]);
 
-  function go(to: "/tryon" | "/add" | "/fabric") {
+  // photos picked with "Choose photos" in the app go straight back to that page
+  useEffect(() => {
+    if (forward && shared && shared.files.length) go(forward.to as "/tryon" | "/add" | "/fabric", forward.mode);
+  }, [forward, shared]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  function go(to: "/tryon" | "/add" | "/fabric", mode?: string) {
     if (!shared) return;
-    handOff(to === "/add" ? shared.files : shared.files.slice(0, 1), to);
+    handOff(to === "/add" ? shared.files : shared.files.slice(0, 1), to, mode);
     caches.delete("hangtag-share").catch(() => {});
     if (inbox && session) fetch(`/api/share-inbox?code=${inbox}`, { method: "DELETE", headers: { authorization: `Bearer ${session.access_token}` } }).catch(() => {});
     router.push(to);
   }
 
-  if (shared === undefined) return <Spinner label="Opening what you shared…" />;
+  if (shared === undefined || (forward && shared?.files.length)) return <Spinner label={forward ? "Bringing your photos in…" : "Opening what you shared…"} />;
 
   if (!shared || (!shared.files.length && !shared.link)) {
     return (
