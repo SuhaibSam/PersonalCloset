@@ -46,25 +46,38 @@ export async function signedPut(path: string, type: string, size: number): Promi
   return req.url;
 }
 
+/** Signs and sends one request to R2. The body goes as plain bytes with its length set,
+ *  because Next.js's fetch turns a pre-built Request's body into a stream without a size,
+ *  which R2 refuses (411 MissingContentLength). */
+async function send(url: string, init: { method?: string; body?: Blob | ArrayBuffer; headers?: Record<string, string> } = {}) {
+  const bytes = init.body === undefined ? undefined
+    : new Uint8Array(init.body instanceof Blob ? await init.body.arrayBuffer() : init.body);
+  const method = init.method ?? "GET";
+  const headers: Record<string, string> = { ...init.headers };
+  if (method === "PUT" || method === "POST") headers["content-length"] = String(bytes?.byteLength ?? 0);
+  const signed = await aws().sign(url, { method, headers, body: bytes });
+  return fetch(signed.url, { method, headers: signed.headers, body: bytes, cache: "no-store" });
+}
+
 export async function putObject(path: string, body: Blob | ArrayBuffer, type: string) {
-  const r = await aws().fetch(objectUrl(path), { method: "PUT", body, headers: { "content-type": type } });
+  const r = await send(objectUrl(path), { method: "PUT", body, headers: { "content-type": type } });
   if (!r.ok) throw new Error(`Cloudflare upload failed (${r.status}): ${(await r.text()).slice(0, 200)}`);
 }
 
 export async function getObject(path: string): Promise<Blob | null> {
-  const r = await aws().fetch(objectUrl(path));
+  const r = await send(objectUrl(path));
   if (r.status === 404) return null;
   if (!r.ok) throw new Error(`Cloudflare download failed (${r.status})`);
   return new Blob([await r.arrayBuffer()], { type: r.headers.get("content-type") ?? "application/octet-stream" });
 }
 
 export async function deleteObject(path: string) {
-  const r = await aws().fetch(objectUrl(path), { method: "DELETE" });
+  const r = await send(objectUrl(path), { method: "DELETE" });
   if (!r.ok && r.status !== 404) throw new Error(`Cloudflare delete failed (${r.status})`);
 }
 
 export async function copyObject(from: string, to: string) {
-  const r = await aws().fetch(objectUrl(to), {
+  const r = await send(objectUrl(to), {
     method: "PUT",
     headers: { "x-amz-copy-source": `/${encodeURIComponent(BUCKET_NAME)}/${from.split("/").map(encodeURIComponent).join("/")}` },
   });
@@ -87,7 +100,7 @@ export async function r2Ready(): Promise<boolean> {
 /** Is Cloudflare reachable with these keys? (For the setup check in Me.) */
 export async function r2Check(): Promise<string | null> {
   try {
-    const r = await aws().fetch(`${ENDPOINT}/${encodeURIComponent(BUCKET_NAME)}?list-type=2&max-keys=1`);
+    const r = await send(`${ENDPOINT}/${encodeURIComponent(BUCKET_NAME)}?list-type=2&max-keys=1`);
     if (r.ok) return null;
     const t = await r.text();
     if (r.status === 403) return "Cloudflare refused the keys. Check R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY, and that the token can edit this bucket.";
