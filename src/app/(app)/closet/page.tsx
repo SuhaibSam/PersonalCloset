@@ -129,35 +129,35 @@ export default function ClosetPage() {
       )}
 
       {selecting && (
-        <div className="sticky bottom-20 z-20 mt-8 rounded-2xl bg-ink p-3 pl-5 text-white md:bottom-4">
+        <div className="sticky bottom-20 z-20 mt-8 rounded-2xl bg-ink p-3 pl-5 text-on-ink md:bottom-4">
           {run ? (
             <div className="space-y-2 py-1 pr-2" aria-live="polite">
               <div className="flex items-center justify-between gap-3 text-sm">
                 <span>{run.finished ? `Redrew ${run.ok} of ${run.total}` : `Redrawing ${run.done} of ${run.total}…`}</span>
-                {run.finished && <button className="btn bg-white !py-1.5 text-sm text-ink hover:bg-manila" onClick={stopSelecting}>Done</button>}
+                {run.finished && <button className="btn bg-paper !py-1.5 text-sm text-ink hover:bg-manila hover:text-on-manila" onClick={stopSelecting}>Done</button>}
               </div>
-              <div className="h-1.5 overflow-hidden rounded-full bg-white/20">
-                <div className="h-full bg-white transition-[width]" style={{ width: `${(run.done / Math.max(1, run.total)) * 100}%` }} />
+              <div className="h-1.5 overflow-hidden rounded-full bg-on-ink/20">
+                <div className="h-full bg-on-ink transition-[width]" style={{ width: `${(run.done / Math.max(1, run.total)) * 100}%` }} />
               </div>
-              {run.stopped && <p className="text-sm text-manila">{run.stopped}</p>}
-              {run.failed.map((f) => <p key={f.name} className="text-sm text-white/70">{f.name}: {f.error}</p>)}
+              {run.stopped && <p className="text-sm text-on-ink-warn">{run.stopped}</p>}
+              {run.failed.map((f) => <p key={f.name} className="text-sm text-on-ink/70">{f.name}: {f.error}</p>)}
             </div>
           ) : (
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
                 <span>{count} selected</span>
-                <button className="text-white/80 underline-offset-4 hover:text-white hover:underline" onClick={() => setSelected(new Set(shown.current.map((i) => i.id)))}>Select all</button>
-                {count > 0 && <button className="text-white/80 underline-offset-4 hover:text-white hover:underline" onClick={() => setSelected(new Set())}>Clear</button>}
+                <button className="text-on-ink/80 underline-offset-4 hover:text-on-ink hover:underline" onClick={() => setSelected(new Set(shown.current.map((i) => i.id)))}>Select all</button>
+                {count > 0 && <button className="text-on-ink/80 underline-offset-4 hover:text-on-ink hover:underline" onClick={() => setSelected(new Set())}>Clear</button>}
               </div>
               {ai.enabled ? (
-                <button className="btn bg-white text-ink hover:bg-manila" disabled={!count} onClick={redrawSelected}>
+                <button className="btn bg-paper text-ink hover:bg-manila hover:text-on-manila" disabled={!count} onClick={redrawSelected}>
                   Redraw {count || ""} {count > 0 && <span className="font-normal text-mute">≈ {cost.toFixed(cost < 10 ? 2 : 0)} AED</span>}
                 </button>
               ) : (
-                <span className="text-sm text-white/70">AI redraw isn&apos;t available right now.</span>
+                <span className="text-sm text-on-ink/70">AI redraw isn&apos;t available right now.</span>
               )}
               {left !== null && count > 0 && cost > left && (
-                <p className="w-full text-sm text-manila">That's more than this month's remaining budget (about {left.toFixed(0)} AED). Redrawing stops when it runs out.</p>
+                <p className="w-full text-sm text-on-ink-warn">That's more than this month's remaining budget (about {left.toFixed(0)} AED). Redrawing stops when it runs out.</p>
               )}
             </div>
           )}

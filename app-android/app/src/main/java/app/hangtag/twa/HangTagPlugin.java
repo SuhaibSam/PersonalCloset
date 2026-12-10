@@ -16,6 +16,10 @@ import android.provider.MediaStore;
 import android.provider.Settings;
 import android.util.Base64;
 import android.util.Size;
+import android.view.Window;
+
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
@@ -108,6 +112,19 @@ public class HangTagPlugin extends Plugin {
             sharedText = null;
         }
         call.resolve(out);
+    }
+
+    /** Light or dark status/navigation bar icons, to match HangTag's Light/Dark setting. */
+    @PluginMethod
+    public void setBars(PluginCall call) {
+        final boolean dark = Boolean.TRUE.equals(call.getBoolean("dark", false));
+        getActivity().runOnUiThread(() -> {
+            Window w = getActivity().getWindow();
+            WindowInsetsControllerCompat c = WindowCompat.getInsetsController(w, w.getDecorView());
+            c.setAppearanceLightStatusBars(!dark);
+            c.setAppearanceLightNavigationBars(!dark);
+            call.resolve();
+        });
     }
 
     // ── Gallery permission ───────────────────────────────────────────────────

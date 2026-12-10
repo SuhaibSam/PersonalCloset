@@ -55,7 +55,7 @@ export default function Home() {
               <div key={t.name} className="swing flex flex-col items-center" style={{ ["--rot" as string]: `${t.rot}deg`, animationDelay: `${i * 90}ms` }}>
                 <div className="w-px bg-manila-dark" style={{ height: `${40 + (i % 3) * 26}px` }} />
                 <div className="tag-v">
-                  <span className="h-3 w-3 rounded-full ring-1 ring-black/15" style={{ background: t.color }} />
+                  <span className="h-3 w-3 rounded-full ring-1 ring-black/15 dark:ring-white/25" style={{ background: t.color }} />
                   <span className="whitespace-nowrap text-sm font-medium [writing-mode:vertical-rl]">{t.name}</span>
                 </div>
               </div>

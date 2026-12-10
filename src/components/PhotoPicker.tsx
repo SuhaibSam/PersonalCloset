@@ -128,7 +128,7 @@ export function PhotoPicker({ open, multiple = false, title = "Choose photos", o
       {granted && (
         <>
           {access === "limited" && (
-            <p className="flex items-center gap-2 bg-[#fff6dd] px-4 py-2 text-sm">
+            <p className="flex items-center gap-2 bg-warn-soft px-4 py-2 text-sm">
               <span className="min-w-0 flex-1">HangTag can see only the photos you selected.</span>
               <button className="shrink-0 font-semibold text-cobalt" onClick={ask}>Change</button>
             </p>
@@ -152,7 +152,7 @@ export function PhotoPicker({ open, multiple = false, title = "Choose photos", o
                   <button key={p.id} className="relative aspect-square overflow-hidden bg-line" onClick={() => tap(p.id)} aria-pressed={n >= 0} disabled={opening}>
                     <img src={p.thumb} alt="" className={`h-full w-full object-cover transition-transform ${n >= 0 ? "scale-90 rounded-lg" : ""}`} loading="lazy" />
                     {multiple && (
-                      <span className={`absolute right-1.5 top-1.5 grid h-6 w-6 place-items-center rounded-full border-2 border-white text-xs font-bold shadow ${n >= 0 ? "bg-cobalt text-white" : "bg-black/20"}`}>
+                      <span className={`absolute right-1.5 top-1.5 grid h-6 w-6 place-items-center rounded-full border-2 border-white text-xs font-bold shadow ${n >= 0 ? "bg-cobalt text-on-ink" : "bg-black/20"}`}>
                         {n >= 0 ? n + 1 : ""}
                       </span>
                     )}
@@ -164,7 +164,7 @@ export function PhotoPicker({ open, multiple = false, title = "Choose photos", o
             {loading && <p className="pb-6 text-center text-sm text-mute">Loading photos…</p>}
           </div>
 
-          {error && <p className="bg-paper px-4 py-2 text-sm text-[#b4342d]">{error}</p>}
+          {error && <p className="bg-paper px-4 py-2 text-sm text-err">{error}</p>}
           {(multiple || opening) && (
             <footer className="border-t border-line bg-paper px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
               <button className="btn btn-primary w-full !py-3" disabled={!picked.length || opening} onClick={() => finish(picked)}>

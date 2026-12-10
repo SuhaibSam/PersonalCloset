@@ -9,7 +9,7 @@ export function SetupNotice() {
         HangTag needs a Supabase project to store accounts and photos. Add these environment variables
         (in Vercel: Project → Settings → Environment Variables), then redeploy:
       </p>
-      <pre className="mt-5 overflow-x-auto rounded-xl bg-ink p-4 text-sm text-white">
+      <pre className="mt-5 overflow-x-auto rounded-xl bg-ink p-4 text-sm text-on-ink">
 {`NEXT_PUBLIC_SUPABASE_URL=https://xxxx.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-key`}
       </pre>

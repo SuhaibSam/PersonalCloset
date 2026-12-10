@@ -116,7 +116,7 @@ export default function StatsPage() {
           <div className="flex flex-wrap gap-2">
             {s.byColour.map((c) => (
               <span key={c.name} className="inline-flex items-center gap-2 rounded-full bg-paper px-3 py-1.5 text-sm shadow-[inset_0_0_0_1px_var(--color-line)]">
-                <span className="h-4 w-4 rounded-full shadow-[inset_0_0_0_1px_rgba(0,0,0,.15)]" style={{ background: c.hex }} />
+                <span className="h-4 w-4 rounded-full shadow-[inset_0_0_0_1px_rgba(0,0,0,.15)] dark:shadow-[inset_0_0_0_1px_rgba(255,255,255,.25)]" style={{ background: c.hex }} />
                 {c.name} <span className="text-mute">{c.count}</span>
               </span>
             ))}

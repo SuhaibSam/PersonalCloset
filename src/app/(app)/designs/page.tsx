@@ -96,7 +96,7 @@ function DesignCard({ d, urls, profile, onChange }: { d: Design; urls: Record<st
         {d.fabric_path && urls[d.fabric_path] && (
           <img src={urls[d.fabric_path]} alt="Fabric" className="absolute bottom-3 right-3 h-16 w-16 rounded-xl object-cover shadow-md ring-2 ring-white" />
         )}
-        <span className="absolute left-3 top-3 rounded-full bg-white/90 px-2.5 py-1 text-xs font-medium shadow-sm">{STATUS[d.status]}</span>
+        <span className="absolute left-3 top-3 rounded-full bg-paper/90 px-2.5 py-1 text-xs font-medium shadow-sm">{STATUS[d.status]}</span>
       </div>
       <div className="px-1 pt-3">
         <h3 className="font-display text-lg font-bold leading-tight">{d.title || d.garment}</h3>

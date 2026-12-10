@@ -1,0 +1,46 @@
+// Light / dark appearance (Me → Appearance). Saved on this device; "system" follows the phone.
+
+export type Theme = "light" | "dark" | "system";
+export const THEME_KEY = "hangtag-theme";
+const BG = { light: "#eceef1", dark: "#12151d" };
+
+/** Runs in <head> before the page paints, so a dark page never flashes white first. */
+export const THEME_SCRIPT = `(function(){try{var t=localStorage.getItem("${THEME_KEY}");var d=t==="dark"||(t==="system"&&matchMedia("(prefers-color-scheme: dark)").matches);var h=document.documentElement;if(d)h.classList.add("dark");var c=window.Capacitor;if(c&&c.isNativePlatform&&c.isNativePlatform())h.classList.add("in-app");var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute("content",d?"${BG.dark}":"${BG.light}")}catch(e){}})();`;
+
+export function getTheme(): Theme {
+  try {
+    const t = localStorage.getItem(THEME_KEY);
+    return t === "dark" || t === "system" ? t : "light";
+  } catch { return "light"; }
+}
+
+const systemDark = () => typeof matchMedia !== "undefined" && matchMedia("(prefers-color-scheme: dark)").matches;
+
+/** Puts the saved theme on the page (and the Android status bar, on app 2.2+). */
+export function applyTheme(theme: Theme = getTheme()) {
+  if (typeof document === "undefined") return;
+  const dark = theme === "dark" || (theme === "system" && systemDark());
+  const html = document.documentElement;
+  html.classList.toggle("dark", dark);
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? BG.dark : BG.light);
+  import("./native").then(({ HangTag, isNativeApp }) => {
+    if (!isNativeApp()) return;
+    html.classList.add("in-app");
+    // Older app versions don't have setBars; the status-bar strip then follows the phone (globals.css).
+    HangTag.setBars({ dark }).then(() => html.classList.add("native-bars"), () => html.classList.remove("native-bars"));
+  }).catch(() => {});
+}
+
+export function setTheme(theme: Theme) {
+  try { localStorage.setItem(THEME_KEY, theme); } catch { /* private mode: applies for this visit */ }
+  applyTheme(theme);
+}
+
+/** Keeps "system" in step when the phone switches between light and dark. Returns a cleanup. */
+export function watchSystemTheme(): () => void {
+  if (typeof matchMedia === "undefined") return () => {};
+  const mq = matchMedia("(prefers-color-scheme: dark)");
+  const on = () => { if (getTheme() === "system") applyTheme("system"); };
+  mq.addEventListener("change", on);
+  return () => mq.removeEventListener("change", on);
+}

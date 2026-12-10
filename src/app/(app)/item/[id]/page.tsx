@@ -193,7 +193,7 @@ export default function ItemPage() {
             // eslint-disable-next-line @next/next/no-img-element
             <img src={mainUrl} alt={item.name} className={view === "original" ? "h-full w-full object-contain" : "garment h-full w-full object-contain p-6"} />
           ) : <div className="h-full w-full animate-pulse" />}
-          {studio.preview && <span className="absolute left-3 top-3 rounded-full bg-ink px-3 py-1 text-xs text-white">Studio preview</span>}
+          {studio.preview && <span className="absolute left-3 top-3 rounded-full bg-ink px-3 py-1 text-xs text-on-ink">Studio preview</span>}
         </div>
         <div className="mt-3 flex flex-wrap gap-2">
           {(item.original_path || item.back_path) && (
@@ -258,7 +258,7 @@ export default function ItemPage() {
             <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-paper p-3">
               {item.last_worn === localDay() ? (
                 <>
-                  <span className="inline-flex items-center rounded-full bg-[#e6f4ea] px-3 py-2 text-sm font-medium text-[#1e6b3a]" role="status">✓ Worn today</span>
+                  <span className="inline-flex items-center rounded-full bg-ok-soft px-3 py-2 text-sm font-medium text-ok" role="status">✓ Worn today</span>
                   <button type="button" className="btn btn-ghost !py-1.5 text-sm" onClick={() => wore(true)} disabled={wearBusy}>Undo</button>
                 </>
               ) : (
@@ -286,7 +286,7 @@ export default function ItemPage() {
               <label className="block">
                 <span className="mb-1 block text-sm font-medium">Colour</span>
                 <div className="flex items-center gap-2">
-                  <span className="h-6 w-6 shrink-0 rounded-full ring-1 ring-black/10" style={{ background: item.color_hex ?? "#ccc" }} />
+                  <span className="h-6 w-6 shrink-0 rounded-full ring-1 ring-black/10 dark:ring-white/25" style={{ background: item.color_hex ?? "#ccc" }} />
                   <input className="field" value={draft.color ?? ""} onChange={(e) => set({ color: e.target.value })} />
                 </div>
               </label>

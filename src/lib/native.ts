@@ -19,6 +19,8 @@ interface HangTagNative {
   photos(o: { album?: string; offset?: number; limit?: number }): Promise<{ items: GalleryPhoto[]; total: number }>;
   read(o: { id: string; maxSide?: number }): Promise<{ data: string; mime: string }>;
   takeShared(): Promise<{ ids: string[]; text?: string }>;
+  /** app 2.2+: light or dark status/navigation bar icons to match the app's theme */
+  setBars(o: { dark: boolean }): Promise<void>;
   addListener(event: "shared", fn: () => void): Promise<PluginListenerHandle>;
 }
 

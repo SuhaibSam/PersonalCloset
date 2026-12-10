@@ -146,7 +146,7 @@ export function BodyMeasurements({ bare = false }: { bare?: boolean } = {}) {
                       onChange={(e) => setVals({ ...vals, [f.key]: e.target.value.replace(",", ".").replace(/[^0-9.]/g, "") })} />
                     <span className="shrink-0 text-sm text-mute">{units}</span>
                   </span>
-                  {unusual(f.key) && <span className="mt-1 block text-xs text-[#b4342d]">That looks unusual. Check it, or leave it empty.</span>}
+                  {unusual(f.key) && <span className="mt-1 block text-xs text-err">That looks unusual. Check it, or leave it empty.</span>}
                 </label>
               ))}
             </div>
@@ -165,11 +165,11 @@ export function BodyMeasurements({ bare = false }: { bare?: boolean } = {}) {
 
 /** A simple figure showing where each measurement is taken; the one being filled in is highlighted. */
 function Figure({ active }: { active: MKey }) {
-  const on = (k: MKey) => ({ stroke: k === active ? "var(--color-cobalt)" : "#c3c7d1", strokeWidth: k === active ? 3 : 1.4, strokeDasharray: k === active ? undefined : "3 3", fill: "none" });
+  const on = (k: MKey) => ({ stroke: k === active ? "var(--color-cobalt)" : "var(--fig-mark)", strokeWidth: k === active ? 3 : 1.4, strokeDasharray: k === active ? undefined : "3 3", fill: "none" });
   return (
-    <svg viewBox="0 0 130 270" className="h-56 w-auto shrink-0" aria-hidden="true">
+    <svg viewBox="0 0 130 270" className="h-56 w-auto shrink-0 [--fig-body:#eceef1] [--fig-edge:#9aa0ad] [--fig-mark:#c3c7d1] dark:[--fig-body:#2a3040] dark:[--fig-edge:#6c7387] dark:[--fig-mark:#535a6c]" aria-hidden="true">
       {/* body */}
-      <g fill="#eceef1" stroke="#9aa0ad" strokeWidth="1.5" strokeLinejoin="round">
+      <g fill="var(--fig-body)" stroke="var(--fig-edge)" strokeWidth="1.5" strokeLinejoin="round">
         <circle cx="60" cy="22" r="13" />
         <path d="M54 34 h12 v8 l20 6 q6 2 7 9 l8 78 q1 6 -4 6 h-3 q-4 0 -5 -5 l-8 -62 l-2 34 l4 22 l-3 104 q0 6 -6 6 h-4 q-5 0 -5 -6 l-3 -84 h-2 l-3 84 q0 6 -5 6 h-4 q-6 0 -6 -6 l-3 -104 l4 -22 l-2 -34 l-8 62 q-1 5 -5 5 h-3 q-5 0 -4 -6 l8 -78 q1 -7 7 -9 l20 -6 z" />
       </g>

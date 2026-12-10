@@ -23,7 +23,7 @@ function Sheet({ title, onClose, children, labelledBy }: { title: string; onClos
 
   return createPortal(
     <div className="fixed inset-0 z-[70] flex items-end justify-center md:items-center" role="presentation">
-      <button className="absolute inset-0 bg-ink/40 motion-safe:animate-[sheet-fade_160ms_ease-out]" aria-label="Close" onClick={onClose} tabIndex={-1} />
+      <button className="absolute inset-0 bg-ink/40 dark:bg-black/60 motion-safe:animate-[sheet-fade_160ms_ease-out]" aria-label="Close" onClick={onClose} tabIndex={-1} />
       <div
         ref={panel} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={labelledBy}
         className="relative flex max-h-[min(75dvh,36rem)] w-full flex-col rounded-t-3xl bg-paper pb-[env(safe-area-inset-bottom,0px)] shadow-2xl outline-none motion-safe:animate-[sheet-up_220ms_cubic-bezier(.2,.8,.2,1)] md:max-w-sm md:rounded-3xl md:pb-0"
@@ -69,7 +69,7 @@ export function Picker({ value, options, onChange, label, className = "", displa
   return (
     <>
       <button ref={trigger} type="button" className={`field flex items-center gap-2 text-left ${className}`} aria-haspopup="listbox" aria-expanded={open} aria-label={`${label}: ${current?.label ?? "not set"}`} onClick={() => setOpen(true)}>
-        {current?.swatch && <span className="h-4 w-4 shrink-0 rounded-full ring-1 ring-black/10" style={{ background: current.swatch }} />}
+        {current?.swatch && <span className="h-4 w-4 shrink-0 rounded-full ring-1 ring-black/10 dark:ring-white/25" style={{ background: current.swatch }} />}
         <span className="min-w-0 flex-1 truncate">{display ? display(current) : current?.label ?? "Choose"}</span>
         <Chevron />
       </button>
@@ -82,7 +82,7 @@ export function Picker({ value, options, onChange, label, className = "", displa
                 <li key={o.value}>
                   <button type="button" role="option" aria-selected={on} onClick={() => pick(o.value)}
                     className={`flex w-full items-center gap-3 rounded-2xl px-3 py-3 text-left hover:bg-chalk ${on ? "bg-chalk font-semibold" : ""}`}>
-                    {o.swatch && <span className="h-5 w-5 shrink-0 rounded-full ring-1 ring-black/10" style={{ background: o.swatch }} />}
+                    {o.swatch && <span className="h-5 w-5 shrink-0 rounded-full ring-1 ring-black/10 dark:ring-white/25" style={{ background: o.swatch }} />}
                     <span className="min-w-0 flex-1">
                       <span className="block">{o.label}</span>
                       {o.hint && <span className="block text-sm font-normal text-mute">{o.hint}</span>}
@@ -160,7 +160,7 @@ export function DatePicker({ value, onChange, label, placeholder = "Pick a day",
                 return (
                   <button key={i} type="button" onClick={() => pick(v)} aria-pressed={on}
                     aria-label={d.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}
-                    className={`mx-auto grid h-10 w-10 place-items-center rounded-full text-sm tabular-nums ${on ? "bg-ink font-semibold text-white" : isToday ? "font-semibold text-cobalt ring-1 ring-cobalt/40" : "hover:bg-chalk"}`}>
+                    className={`mx-auto grid h-10 w-10 place-items-center rounded-full text-sm tabular-nums ${on ? "bg-ink font-semibold text-on-ink" : isToday ? "font-semibold text-cobalt ring-1 ring-cobalt/40" : "hover:bg-chalk"}`}>
                     {d.getDate()}
                   </button>
                 );

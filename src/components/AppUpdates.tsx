@@ -49,7 +49,7 @@ export function AppUpdates({ bare = false }: { bare?: boolean } = {}) {
         <>
           <p className="mt-1 text-sm text-mute">You&apos;re using the Android app, version {installed}.</p>
           {update ? (
-            <div className="mt-4 rounded-xl bg-[#e8edff] p-4">
+            <div className="mt-4 rounded-xl bg-info-soft p-4">
               <p className="font-semibold">Version {release!.version} is available</p>
               {release!.notes && <p className="mt-1 line-clamp-4 whitespace-pre-line text-sm">{release!.notes}</p>}
               <a href={release!.apk!} className="btn btn-primary mt-3 inline-flex" rel="noreferrer"
@@ -57,7 +57,7 @@ export function AppUpdates({ bare = false }: { bare?: boolean } = {}) {
               <p className="mt-2 text-xs text-mute">Your phone downloads HangTag.apk. Open it from the notification and tap <b>Update</b>. Your closet and login stay as they are.</p>
             </div>
           ) : checked ? (
-            <p className="mt-3 inline-flex items-center gap-1 rounded-full bg-[#e6f4ea] px-3 py-1.5 text-sm font-medium text-[#1e6b3a]">✓ You have the latest version</p>
+            <p className="mt-3 inline-flex items-center gap-1 rounded-full bg-ok-soft px-3 py-1.5 text-sm font-medium text-ok">✓ You have the latest version</p>
           ) : null}
           <div className="mt-3">
             <button className="btn btn-ghost" onClick={check} disabled={checking}>{checking ? "Checking…" : "Check for updates"}</button>

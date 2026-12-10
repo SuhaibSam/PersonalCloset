@@ -157,7 +157,7 @@ function Tags({ count, at, onPick }: { count: number; at: number; onPick: (n: nu
   return (
     <div className="relative h-[5.6rem] w-full shrink-0" aria-label={`Step ${at + 1} of ${count}`}>
       <svg className="absolute inset-0 h-full w-full overflow-visible" viewBox="0 0 100 90" preserveAspectRatio="none" aria-hidden="true">
-        <path d={`M0 2 Q50 ${2 + 2 * SAG} 100 2`} fill="none" stroke="#1b2130" strokeWidth="1.6" vectorEffect="non-scaling-stroke" strokeLinecap="round" />
+        <path d={`M0 2 Q50 ${2 + 2 * SAG} 100 2`} fill="none" stroke="var(--color-ink)" strokeWidth="1.6" vectorEffect="non-scaling-stroke" strokeLinecap="round" />
       </svg>
       {Array.from({ length: count }, (_, n) => {
         const t = (n + 1) / (count + 1);
@@ -177,10 +177,10 @@ function Tags({ count, at, onPick }: { count: number; at: number; onPick: (n: nu
               style={current ? undefined : { animationDelay: `${-n * 0.55}s` }}
             >
               <svg viewBox="0 0 20 34" className={`transition-all duration-300 ${current ? "h-11 w-[1.6rem]" : "h-8 w-[1.15rem]"}`} aria-hidden="true">
-                <line x1="10" y1="0" x2="10" y2="9" stroke="#1b2130" strokeWidth="1.3" />
+                <line x1="10" y1="0" x2="10" y2="9" stroke="var(--color-ink)" strokeWidth="1.3" />
                 <path d="M10 7 L18.5 14 V31.5 a1.5 1.5 0 0 1 -1.5 1.5 H3 a1.5 1.5 0 0 1 -1.5 -1.5 V14 Z"
                   fill={current || done ? "#ead9b2" : "#ffffff"} stroke={current ? "#1b2130" : "#b99c5e"} strokeWidth="1.3" strokeLinejoin="round" />
-                <circle cx="10" cy="13.5" r="1.9" fill="#eceef1" stroke={current ? "#1b2130" : "#b99c5e"} strokeWidth="1.2" />
+                <circle cx="10" cy="13.5" r="1.9" fill="var(--color-chalk)" stroke={current ? "#1b2130" : "#b99c5e"} strokeWidth="1.2" />
                 {done && <path d="M6.5 23 L9 25.5 L13.5 20.5" fill="none" stroke="#8a7140" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />}
               </svg>
             </span>

@@ -9,6 +9,7 @@ import { InviteFriends } from "@/components/InviteFriends";
 import { AiBudget } from "@/components/AiBudget";
 import { PhotoStorage } from "@/components/PhotoStorage";
 import { HealthCheck } from "@/components/HealthCheck";
+import { Appearance } from "@/components/Appearance";
 import { Avatar, ErrorNote, PageTitle, Panel, RowLink, SwitchRow } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
@@ -137,10 +138,12 @@ export default function SettingsPage() {
         <div role="radiogroup" aria-label="Studio photo shape" className="grid grid-cols-3 rounded-full bg-chalk p-1">
           {([["women", "Women's"], ["men", "Men's"], ["", "Neutral"]] as const).map(([v, label]) => (
             <button key={v || "n"} type="button" role="radio" aria-checked={body === v} onClick={() => setBodyNow(v)}
-              className={`rounded-full px-2 py-2 text-sm font-semibold transition-colors ${body === v ? "bg-ink text-white" : "text-mute hover:text-ink"}`}>{label}</button>
+              className={`rounded-full px-2 py-2 text-sm font-semibold transition-colors ${body === v ? "bg-ink text-on-ink" : "text-mute hover:text-ink"}`}>{label}</button>
           ))}
         </div>
       </section>
+
+      <Appearance />
 
       {(error || msg) && (
         <div className="mt-3">

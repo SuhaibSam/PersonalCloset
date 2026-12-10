@@ -87,10 +87,10 @@ export default function OutfitsPage() {
       </PageTitle>
 
       <div className="mb-8 grid grid-cols-2 gap-3">
-        <Link href="/today" className="rounded-2xl bg-ink p-4 text-white hover:bg-cobalt">
+        <Link href="/today" className="rounded-2xl bg-ink p-4 text-on-ink hover:bg-cobalt">
           <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4" /></svg>
           <span className="mt-2 block font-display font-bold leading-tight">What to wear today</span>
-          <span className="block text-sm text-white/70">For today&apos;s weather ›</span>
+          <span className="block text-sm text-on-ink/70">For today&apos;s weather ›</span>
         </Link>
         <Link href="/tryon" className="rounded-2xl bg-paper p-4 shadow-[inset_0_0_0_1px_var(--color-line)] hover:shadow-[inset_0_0_0_1px_var(--color-ink)]">
           <svg viewBox="0 0 24 24" className="h-6 w-6 text-mute" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 8h14l-1 12H6z" /><path d="M9 8V6a3 3 0 0 1 6 0v2" /></svg>
@@ -233,7 +233,7 @@ function WoreButton({ o, uid, items, onWore }: { o: Outfit; uid: string; items: 
   if (!mine.length) return null;
   return worn ? (
     <span className="inline-flex items-center gap-1.5">
-      <span className="inline-flex items-center gap-1 rounded-full bg-[#e6f4ea] px-3 py-1.5 text-sm font-medium text-[#1e6b3a]" role="status">✓ Worn today</span>
+      <span className="inline-flex items-center gap-1 rounded-full bg-ok-soft px-3 py-1.5 text-sm font-medium text-ok" role="status">✓ Worn today</span>
       <button className="btn btn-ghost !py-1.5 text-sm" onClick={() => go(true)} disabled={busy}>{busy ? "…" : "Undo"}</button>
     </span>
   ) : (

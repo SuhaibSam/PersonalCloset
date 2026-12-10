@@ -304,7 +304,7 @@ export default function AddPage() {
         <div role="radiogroup" aria-label="What's in the photo?" className="grid grid-cols-2 rounded-full bg-paper p-1 shadow-[inset_0_0_0_1px_var(--color-line)]">
           {([["laid", "Laid out or hanging"], ["worn", "Being worn"]] as const).map(([id, label]) => (
             <button key={id} type="button" role="radio" aria-checked={mode === id} onClick={() => setMode(id)}
-              className={`rounded-full px-3 py-2.5 text-sm font-semibold transition-colors ${mode === id ? "bg-ink text-white" : "text-mute hover:text-ink"}`}>
+              className={`rounded-full px-3 py-2.5 text-sm font-semibold transition-colors ${mode === id ? "bg-ink text-on-ink" : "text-mute hover:text-ink"}`}>
               {label}
             </button>
           ))}
@@ -317,7 +317,7 @@ export default function AddPage() {
 
         {/* the two ways in */}
         <div className="mt-6 grid grid-cols-2 gap-3">
-          <button className="flex flex-col items-center gap-2 rounded-2xl bg-ink px-4 py-6 text-white hover:bg-cobalt" onClick={() => cameraRef.current?.click()}>
+          <button className="flex flex-col items-center gap-2 rounded-2xl bg-ink px-4 py-6 text-on-ink hover:bg-cobalt" onClick={() => cameraRef.current?.click()}>
             <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true">
               <path d="M4 8h3l1.5-2h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z" /><circle cx="12" cy="13" r="3.5" />
             </svg>
@@ -344,7 +344,7 @@ export default function AddPage() {
               <span className="block text-sm text-mute">Clean, wrinkle-free photos made by AI{left !== null ? `. ${left} AED ${ai.personal ? "of your allowance " : ""}left this month` : ""}</span>
             </span>
             <input type="checkbox" role="switch" className="peer sr-only" checked={useAi} onChange={(e) => setUseAi(e.target.checked)} />
-            <span aria-hidden="true" className="relative h-7 w-12 shrink-0 rounded-full bg-line transition-colors peer-checked:bg-ink peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-cobalt after:absolute after:left-1 after:top-1 after:h-5 after:w-5 after:rounded-full after:bg-white after:shadow after:transition-transform peer-checked:after:translate-x-5" />
+            <span aria-hidden="true" className="relative h-7 w-12 shrink-0 rounded-full bg-line transition-colors peer-checked:bg-ink peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-cobalt after:absolute after:left-1 after:top-1 after:h-5 after:w-5 after:rounded-full after:bg-white after:shadow dark:peer-checked:after:bg-chalk after:transition-transform peer-checked:after:translate-x-5" />
           </label>
         )}
         {aiKnown && mode === "laid" && !aiOn && (
@@ -435,7 +435,7 @@ export default function AddPage() {
           {step || "Working…"}
         </div>
       )}
-      {aiNote && <p className="mb-4 rounded-xl bg-manila/60 px-4 py-3 text-sm">{aiNote}</p>}
+      {aiNote && <p className="mb-4 rounded-xl bg-manila/60 px-4 dark:bg-warn-soft py-3 text-sm">{aiNote}</p>}
       <p className="mb-5 text-mute">Check the names and categories. Untick anything that isn't right.</p>
       <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
         {cands.map((c) => (
@@ -510,7 +510,7 @@ export default function AddPage() {
                 <Picker label="Category" value={c.category} onChange={(v) => update(c.key, { category: v as Candidate["category"] })}
                   options={CATEGORIES.map((k) => ({ value: k.id, label: k.label }))} />
                 <span className="flex max-w-[45%] shrink-0 items-center gap-1.5 rounded-[10px] border border-line px-2.5 text-sm">
-                  <span className="h-3 w-3 shrink-0 rounded-full ring-1 ring-black/10" style={{ background: c.colorHex }} />
+                  <span className="h-3 w-3 shrink-0 rounded-full ring-1 ring-black/10 dark:ring-white/25" style={{ background: c.colorHex }} />
                   <span className="truncate">{c.color}</span>
                 </span>
               </div>
@@ -527,14 +527,14 @@ export default function AddPage() {
         ))}
       </div>
 
-      <div className="sticky bottom-20 z-20 mt-8 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-ink p-3 pl-5 text-white md:bottom-4">
+      <div className="sticky bottom-20 z-20 mt-8 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-ink p-3 pl-5 text-on-ink md:bottom-4">
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={keepOriginal} onChange={(e) => setKeepOriginal(e.target.checked)} />
           Keep the original photo too
         </label>
         <div className="flex gap-2">
-          <button className="btn !text-white/80 hover:!text-white" onClick={reset}>Start over</button>
-          <button className="btn bg-white text-ink hover:bg-manila" onClick={save} disabled={!count || waiting || busy}>
+          <button className="btn !text-on-ink/80 hover:!text-on-ink" onClick={reset}>Start over</button>
+          <button className="btn bg-paper text-ink hover:bg-manila hover:text-on-manila" onClick={save} disabled={!count || waiting || busy}>
             Add {count} to closet
           </button>
         </div>

@@ -1,7 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import { NativeBridge } from "@/components/NativeBridge";
+import { ThemeWatcher } from "@/components/ThemeWatcher";
 import "./globals.css";
 import { AuthProvider } from "@/lib/auth";
+import { THEME_SCRIPT } from "@/lib/theme";
 
 export const metadata: Metadata = {
   title: "HangTag: your closet, online",
@@ -20,8 +22,9 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
         <link
@@ -32,6 +35,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="min-h-dvh">
         <AuthProvider>
           <NativeBridge />
+          <ThemeWatcher />
           <div className="statusbar-shim" aria-hidden="true" />
           {children}
         </AuthProvider>

@@ -32,13 +32,13 @@ export function HealthCheck() {
     <div className="space-y-3 text-sm">
       {checks && (
         <>
-          <p className={`font-semibold ${problems ? "text-rose" : "text-[#1e6b3a]"}`}>
+          <p className={`font-semibold ${problems ? "text-rose" : "text-ok"}`}>
             {problems ? `${problems} thing${problems === 1 ? "" : "s"} to fix` : "Everything works"}
           </p>
           <ul className="divide-y divide-line/70">
             {checks.map((c) => (
               <li key={c.name} className="flex gap-3 py-2.5">
-                <span aria-hidden="true" className={`mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full text-[11px] font-bold text-white ${c.ok ? "bg-[#1e6b3a]" : c.optional ? "bg-mute" : "bg-rose"}`}>{c.ok ? "✓" : "!"}</span>
+                <span aria-hidden="true" className={`mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full text-[11px] font-bold text-on-ink ${c.ok ? "bg-ok" : c.optional ? "bg-mute" : "bg-rose"}`}>{c.ok ? "✓" : "!"}</span>
                 <span className="min-w-0">
                   <span className="block font-semibold">{c.name}{!c.ok && c.optional && <span className="font-normal text-mute"> (optional)</span>}</span>
                   <span className="block text-mute">{c.detail}</span>

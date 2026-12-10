@@ -170,7 +170,7 @@ export default function TryOnPage() {
         ) : (
           <>
             <div className="mt-6 grid grid-cols-2 gap-3">
-              <button className="flex flex-col items-center gap-2 rounded-2xl bg-ink px-4 py-6 text-white hover:bg-cobalt" onClick={() => camRef.current?.click()}>
+              <button className="flex flex-col items-center gap-2 rounded-2xl bg-ink px-4 py-6 text-on-ink hover:bg-cobalt" onClick={() => camRef.current?.click()}>
                 <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true">
                   <path d="M4 8h3l1.5-2h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z" /><circle cx="12" cy="13" r="3.5" />
                 </svg>

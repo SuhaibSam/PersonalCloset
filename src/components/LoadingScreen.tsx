@@ -49,9 +49,9 @@ export function LoadingScreen({ label = "Opening your closet…" }: { label?: st
           <g className="hg-settle">
             {/* hanger (rises from the bottom) */}
             <g className="hg-hanger">
-              <path d="M93 22 a7 7 0 1 1 7 7 v11" fill="none" stroke="#1b2130" strokeWidth="3.5" strokeLinecap="round" />
+              <path d="M93 22 a7 7 0 1 1 7 7 v11" fill="none" stroke="var(--color-ink)" strokeWidth="3.5" strokeLinecap="round" />
               {/* sized to sit inside the garment's shoulders */}
-              <path d={dress ? "M100 40 L80 58 Q76 62 82 62 L118 62 Q124 62 120 58 Z" : "M100 40 L64 62 Q59 66 66 66 L134 66 Q141 66 136 62 Z"} fill="none" stroke="#1b2130" strokeWidth="3.5" strokeLinejoin="round" />
+              <path d={dress ? "M100 40 L80 58 Q76 62 82 62 L118 62 Q124 62 120 58 Z" : "M100 40 L64 62 Q59 66 66 66 L134 66 Q141 66 136 62 Z"} fill="none" stroke="var(--color-ink)" strokeWidth="3.5" strokeLinejoin="round" />
             </g>
 
             {/* garment (drops from the top, over the hanger) */}

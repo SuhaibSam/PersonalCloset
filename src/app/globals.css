@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* Dark mode is a class on <html> (set from Me → Appearance), not the phone's setting alone. */
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
   --color-chalk: #eceef1;
   --color-paper: #ffffff;
@@ -12,12 +15,62 @@
   --color-rose-soft: #fbe4ec;
   --color-manila: #ead9b2;
   --color-manila-dark: #b99c5e;
+  /* text on solid ink/cobalt/rose surfaces */
+  --color-on-ink: #ffffff;
+  --color-on-ink-warn: #ead9b2;
+  /* text on manila, which looks the same in both themes */
+  --color-on-manila: #1b2130;
+  /* status colours */
+  --color-ok: #1e6b3a;
+  --color-ok-soft: #e6f4ea;
+  --color-warn-soft: #fff6dd;
+  --color-info-soft: #e8edff;
+  --color-err: #b4342d;
+  --color-err-strong: #8a1c43;
 
   --font-display: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
   --font-sans: "Instrument Sans", ui-sans-serif, system-ui, sans-serif;
 }
 
-html { background: var(--color-chalk); color: var(--color-ink); }
+html { background: var(--color-chalk); color: var(--color-ink); color-scheme: light; }
+
+/* Dark theme: the same names, darker values. Manila tags stay manila. */
+html.dark {
+  color-scheme: dark;
+  --color-chalk: #12151d;
+  --color-paper: #1b1f2b;
+  --color-ink: #e9ebf1;
+  --color-mute: #9ba2b4;
+  --color-line: #2f3546;
+  --color-cobalt: #8f9dff;
+  --color-cobalt-soft: #242c55;
+  --color-rose: #f06a98;
+  --color-rose-soft: #3d1e2c;
+  --color-on-ink: #12151d;
+  --color-on-ink-warn: #7a5a14;
+  --color-ok: #74d39c;
+  --color-ok-soft: #17321f;
+  --color-warn-soft: #3a3118;
+  --color-info-soft: #242c55;
+  --color-err: #ff8f96;
+  --color-err-strong: #ff9fbd;
+}
+/* Photo backdrops, the outfit board and the Look stay white in dark mode, with
+   light-theme colours for anything drawn on them. */
+html.dark .stage {
+  color-scheme: light;
+  color: #1b2130;
+  --color-chalk: #eceef1;
+  --color-paper: #ffffff;
+  --color-ink: #1b2130;
+  --color-mute: #646b80;
+  --color-line: #d6d9e0;
+  --color-cobalt: #2e46d1;
+  --color-cobalt-soft: #e3e7fb;
+  --color-rose: #d93a72;
+  --color-rose-soft: #fbe4ec;
+  --color-on-ink: #ffffff;
+}
 body {
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
@@ -55,7 +108,7 @@ h1, h2, h3, .font-display { font-family: var(--font-display); letter-spacing: -0
 .hangtag {
   position: relative;
   background: var(--color-manila);
-  color: var(--color-ink);
+  color: var(--color-on-manila);
   border-radius: 3px 10px 10px 3px;
   padding: 0.3rem 0.7rem 0.3rem 1.35rem;
   clip-path: polygon(10px 0, 100% 0, 100% 100%, 10px 100%, 0 50%);
@@ -103,19 +156,20 @@ h1, h2, h3, .font-display { font-family: var(--font-display); letter-spacing: -0
   transition: background-color 0.15s, color 0.15s, opacity 0.15s;
 }
 .btn:disabled { opacity: 0.5; cursor: not-allowed; }
-.btn-primary { background: var(--color-ink); color: white; }
+.btn-primary { background: var(--color-ink); color: var(--color-on-ink); }
 .btn-primary:hover:not(:disabled) { background: var(--color-cobalt); }
 .btn-ghost { background: transparent; color: var(--color-ink); box-shadow: inset 0 0 0 1px var(--color-line); }
-.btn-ghost:hover:not(:disabled) { background: white; }
-.btn-rose { background: var(--color-rose); color: white; }
+.btn-ghost:hover:not(:disabled) { background: var(--color-paper); }
+.btn-rose { background: var(--color-rose); color: var(--color-on-ink); }
 .btn-danger { background: transparent; color: #b42318; box-shadow: inset 0 0 0 1px #f0c4bf; }
+.dark .btn-danger { color: #ff8f96; box-shadow: inset 0 0 0 1px #5a2a30; }
 
 .chip {
   flex-shrink: 0; /* chips keep their size; a row of them scrolls sideways or wraps */
   border-radius: 999px; padding: 0.35rem 0.8rem; font-size: 0.85rem;
   box-shadow: inset 0 0 0 1px var(--color-line); background: transparent; white-space: nowrap;
 }
-.chip[aria-pressed="true"] { background: var(--color-ink); color: white; box-shadow: none; }
+.chip[aria-pressed="true"] { background: var(--color-ink); color: var(--color-on-ink); box-shadow: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -131,6 +185,11 @@ h1, h2, h3, .font-display { font-family: var(--font-display); letter-spacing: -0
   position: fixed; top: 0; left: 0; right: 0; z-index: 40; pointer-events: none;
   height: env(safe-area-inset-top, 0px); background: var(--color-chalk);
 }
+/* In the Android app the status-bar icons follow the phone's light/dark setting unless the app
+   can set them (app version 2.2+, which adds "native-bars"). Until then the strip behind them
+   follows the phone too, so the clock and battery always stay readable. */
+html.in-app:not(.native-bars) .statusbar-shim { background: #eceef1; }
+@media (prefers-color-scheme: dark) { html.in-app:not(.native-bars) .statusbar-shim { background: #12151d; } }
 
 /* The welcome tour (components/Guide.tsx) */
 @keyframes guide-in { from { opacity: 0; transform: translateX(var(--from, 16px)); } to { opacity: 1; transform: none; } }

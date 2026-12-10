@@ -154,7 +154,7 @@ export default function FabricPage() {
             <div className="mt-2 flex flex-wrap gap-2">
               {info.colors.map((c) => (
                 <span key={c.name + c.hex} className="inline-flex items-center gap-2 rounded-full bg-chalk px-3 py-1 text-sm">
-                  <span className="h-4 w-4 rounded-full shadow-[inset_0_0_0_1px_rgba(0,0,0,.15)]" style={{ background: c.hex }} />{c.name}
+                  <span className="h-4 w-4 rounded-full shadow-[inset_0_0_0_1px_rgba(0,0,0,.15)] dark:shadow-[inset_0_0_0_1px_rgba(255,255,255,.25)]" style={{ background: c.hex }} />{c.name}
                 </span>
               ))}
             </div>

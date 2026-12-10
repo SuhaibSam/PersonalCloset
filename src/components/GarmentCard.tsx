@@ -25,16 +25,16 @@ export function GarmentCard({ item, url, href, onClick, selected, compact, selec
           <div className="h-full w-full animate-pulse bg-chalk/60" />
         )}
         {item.favorite && <span className="absolute right-2 top-2 text-rose" aria-label="Favourite">♥</span>}
-        {item.is_private && !selectable && <span className="absolute left-2 top-2 rounded-full bg-ink/80 px-2 py-0.5 text-[11px] text-white">Only me</span>}
+        {item.is_private && !selectable && <span className="absolute left-2 top-2 rounded-full bg-ink/80 px-2 py-0.5 text-[11px] text-on-ink">Only me</span>}
         {selectable && (
-          <span className={`absolute left-2 top-2 grid h-6 w-6 place-items-center rounded-full border-2 text-xs font-bold ${selected ? "border-cobalt bg-cobalt text-white" : "border-white bg-paper/80 text-transparent shadow-sm"}`} aria-hidden="true">✓</span>
+          <span className={`absolute left-2 top-2 grid h-6 w-6 place-items-center rounded-full border-2 text-xs font-bold ${selected ? "border-cobalt bg-cobalt text-on-ink" : "border-white bg-paper/80 text-transparent shadow-sm"}`} aria-hidden="true">✓</span>
         )}
         {item.back_path && !compact && <span className="absolute bottom-2 right-2 rounded-full bg-paper/90 px-2 py-0.5 text-[11px] text-mute shadow-sm">+ back</span>}
       </div>
       {!compact && (
         <div className="mt-2 flex">
           <span className="hangtag inline-flex max-w-full items-center gap-1.5 text-[0.82rem] font-medium">
-            {item.color_hex && <span className="h-2.5 w-2.5 shrink-0 rounded-full ring-1 ring-black/10" style={{ background: item.color_hex }} />}
+            {item.color_hex && <span className="h-2.5 w-2.5 shrink-0 rounded-full ring-1 ring-black/10 dark:ring-white/25" style={{ background: item.color_hex }} />}
             <span className="truncate">{item.name || "Untitled"}</span>
           </span>
         </div>

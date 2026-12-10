@@ -101,11 +101,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 key={n.href}
                 href={n.href}
                 onClick={tap(n.href)}
-                className={`relative rounded-full px-3.5 py-1.5 text-sm font-medium ${n.primary ? "bg-ink text-white hover:bg-cobalt" : active(n.href) ? "bg-paper shadow-[inset_0_0_0_1px_var(--color-line)]" : "text-mute hover:text-ink"}`}
+                className={`relative rounded-full px-3.5 py-1.5 text-sm font-medium ${n.primary ? "bg-ink text-on-ink hover:bg-cobalt" : active(n.href) ? "bg-paper shadow-[inset_0_0_0_1px_var(--color-line)]" : "text-mute hover:text-ink"}`}
               >
                 {n.primary ? "+ Add clothes" : n.label}
                 {n.badge && badges[n.badge] > 0 && (
-                  <span className="ml-1.5 rounded-full bg-rose px-1.5 text-[11px] font-semibold text-white">{n.badge === "me" ? "Update" : badges[n.badge]}</span>
+                  <span className="ml-1.5 rounded-full bg-rose px-1.5 text-[11px] font-semibold text-on-ink">{n.badge === "me" ? "Update" : badges[n.badge]}</span>
                 )}
               </Link>
             ))}
@@ -121,7 +121,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {NAV.map((n) => (
             <Link key={n.href} href={n.href} onClick={tap(n.href)} className={`relative flex flex-col items-center gap-0.5 py-2 text-[11px] ${active(n.href) ? "text-ink" : "text-mute"}`}>
               {n.primary ? (
-                <span className="-mt-5 grid h-12 w-12 place-items-center rounded-full bg-ink text-white shadow-lg"><Icon d={n.icon} /></span>
+                <span className="-mt-5 grid h-12 w-12 place-items-center rounded-full bg-ink text-on-ink shadow-lg"><Icon d={n.icon} /></span>
               ) : (
                 <Icon d={n.icon} />
               )}

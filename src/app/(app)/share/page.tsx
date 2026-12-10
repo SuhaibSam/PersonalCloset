@@ -136,9 +136,9 @@ export default function SharePage() {
 
 function Choice({ title, body, onClick, strong }: { title: string; body: string; onClick: () => void; strong?: boolean }) {
   return (
-    <button onClick={onClick} className={`rounded-2xl p-4 text-left ${strong ? "bg-ink text-white hover:bg-cobalt" : "bg-paper shadow-[inset_0_0_0_1px_var(--color-line)] hover:shadow-[inset_0_0_0_1px_var(--color-ink)]"}`}>
+    <button onClick={onClick} className={`rounded-2xl p-4 text-left ${strong ? "bg-ink text-on-ink hover:bg-cobalt" : "bg-paper shadow-[inset_0_0_0_1px_var(--color-line)] hover:shadow-[inset_0_0_0_1px_var(--color-ink)]"}`}>
       <span className="block font-display text-lg font-bold">{title}</span>
-      <span className={`text-sm ${strong ? "text-white/75" : "text-mute"}`}>{body}</span>
+      <span className={`text-sm ${strong ? "text-on-ink/75" : "text-mute"}`}>{body}</span>
     </button>
   );
 }

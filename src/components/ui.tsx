@@ -65,7 +65,7 @@ export function Avatar({ name, size = 36, rose = false }: { name: string; size?:
 
 export function ErrorNote({ children }: { children: React.ReactNode }) {
   if (!children) return null;
-  return <p className="rounded-lg bg-rose-soft px-3 py-2 text-sm text-[#8a1c43]" role="alert">{children}</p>;
+  return <p className="rounded-lg bg-rose-soft px-3 py-2 text-sm text-err-strong" role="alert">{children}</p>;
 }
 
 /** An on/off switch row: a title, one line of explanation, and the switch on the right. */
@@ -77,7 +77,7 @@ export function SwitchRow({ title, hint, checked, onChange, disabled }: { title:
         {hint && <span className="block text-sm text-mute">{hint}</span>}
       </span>
       <input type="checkbox" role="switch" className="peer sr-only" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
-      <span aria-hidden="true" className="relative h-7 w-12 shrink-0 rounded-full bg-line transition-colors peer-checked:bg-ink peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-cobalt after:absolute after:left-1 after:top-1 after:h-5 after:w-5 after:rounded-full after:bg-white after:shadow after:transition-transform peer-checked:after:translate-x-5" />
+      <span aria-hidden="true" className="relative h-7 w-12 shrink-0 rounded-full bg-line transition-colors peer-checked:bg-ink peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-cobalt after:absolute after:left-1 after:top-1 after:h-5 after:w-5 after:rounded-full after:bg-white after:shadow dark:peer-checked:after:bg-chalk after:transition-transform peer-checked:after:translate-x-5" />
     </label>
   );
 }
@@ -88,7 +88,7 @@ export function Panel({ title, hint, children, open, badge }: { title: string; h
     <details className="group border-t border-line/70 first:border-t-0" open={open}>
       <summary className="flex cursor-pointer list-none items-center gap-3 py-3.5 [&::-webkit-details-marker]:hidden">
         <span className="min-w-0 flex-1">
-          <span className="block font-semibold">{title}{badge && <span className="ml-2 rounded-full bg-rose px-2 py-0.5 align-middle text-[11px] font-semibold text-white">{badge}</span>}</span>
+          <span className="block font-semibold">{title}{badge && <span className="ml-2 rounded-full bg-rose px-2 py-0.5 align-middle text-[11px] font-semibold text-on-ink">{badge}</span>}</span>
           {hint && <span className="block text-sm text-mute">{hint}</span>}
         </span>
         <span className="text-xl text-mute transition-transform group-open:rotate-90" aria-hidden="true">›</span>
