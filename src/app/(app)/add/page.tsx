@@ -340,7 +340,7 @@ export default function AddPage() {
           <label className="mt-6 flex cursor-pointer items-center gap-4 rounded-2xl bg-paper px-4 py-3.5">
             <span className="min-w-0 flex-1">
               <span className="block font-semibold">Studio photos</span>
-              <span className="block text-sm text-mute">Clean, wrinkle-free photos made by AI{left !== null ? `. ${left} AED left this month` : ""}</span>
+              <span className="block text-sm text-mute">Clean, wrinkle-free photos made by AI{left !== null ? `. ${left} AED ${ai.personal ? "of your allowance " : ""}left this month` : ""}</span>
             </span>
             <input type="checkbox" role="switch" className="peer sr-only" checked={useAi} onChange={(e) => setUseAi(e.target.checked)} />
             <span aria-hidden="true" className="relative h-7 w-12 shrink-0 rounded-full bg-line transition-colors peer-checked:bg-ink peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-cobalt after:absolute after:left-1 after:top-1 after:h-5 after:w-5 after:rounded-full after:bg-white after:shadow after:transition-transform peer-checked:after:translate-x-5" />

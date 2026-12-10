@@ -6,6 +6,7 @@ import { AppUpdates } from "@/components/AppUpdates";
 import { BackupCloset } from "@/components/BackupCloset";
 import { BodyMeasurements } from "@/components/BodyMeasurements";
 import { InviteFriends } from "@/components/InviteFriends";
+import { AiBudget } from "@/components/AiBudget";
 import { Avatar, ErrorNote, PageTitle, Panel, RowLink, SwitchRow } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
@@ -154,6 +155,11 @@ export default function SettingsPage() {
         {profile.can_invite && (
           <Panel title="Invite a friend" hint="Only you can invite people.">
             <InviteFriends bare />
+          </Panel>
+        )}
+        {profile.can_invite && (
+          <Panel title="AI budget" hint="The monthly budget, and how much each person can use.">
+            <AiBudget />
           </Panel>
         )}
         <RowLink title="Wear stats" hint="Most worn, never worn, and more." href="/stats" />

@@ -718,3 +718,89 @@ create policy "wardrobe read" on storage.objects for select to authenticated usi
 );
 
 notify pgrst, 'reload schema';
+
+-- ── AI allowance per person (December 2026) ───────────────────────────────────
+-- The site owner (the person who can invite) sets how much of the monthly AI budget each
+-- person may use: a default for everyone, and per person an amount or "no limit".
+-- Only the owner can see or change these; the server reads them with its own key.
+
+create table if not exists public.ai_limits (
+  user_id uuid primary key references public.profiles (id) on delete cascade,
+  limit_usd numeric(10, 4),            -- their own monthly amount (null with unlimited = no limit)
+  unlimited boolean not null default false,
+  updated_at timestamptz not null default now()
+);
+alter table public.ai_limits enable row level security; -- no policies: only through the functions below
+
+create table if not exists public.ai_settings (
+  id boolean primary key default true check (id),  -- a single row
+  default_limit_usd numeric(10, 4)                  -- everyone without their own setting (null = no limit)
+);
+insert into public.ai_settings (id) values (true) on conflict (id) do nothing;
+alter table public.ai_settings enable row level security;
+
+create or replace function public.is_site_owner()
+returns boolean language sql stable security definer set search_path = public as $$
+  select coalesce((select can_invite from profiles where id = auth.uid()), false);
+$$;
+
+-- Everyone (members), what they've used this month and their allowance. Owner only.
+create or replace function public.ai_admin_overview()
+returns table (user_id uuid, name text, username text, spent_usd numeric, limit_usd numeric, unlimited boolean, is_owner boolean)
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not public.is_site_owner() then raise exception 'Only the site owner can see this.'; end if;
+  return query
+    select p.id, coalesce(nullif(p.display_name, ''), p.username), p.username,
+           coalesce((select sum(u.cost_usd) from ai_usage u
+                     where u.user_id = p.id
+                       and u.created_at >= (date_trunc('month', now() at time zone 'utc') at time zone 'utc')), 0)::numeric,
+           l.limit_usd, coalesce(l.unlimited, false), p.can_invite
+      from profiles p
+      left join ai_limits l on l.user_id = p.id
+     where p.approved
+     order by p.can_invite desc, 4 desc, 2;
+end $$;
+
+-- Set one person's allowance: an amount, "no limit" (unlimited), or back to the default (both empty).
+create or replace function public.set_ai_limit(uid uuid, lim numeric, unl boolean)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_site_owner() then raise exception 'Only the site owner can change allowances.'; end if;
+  if lim is not null and (lim < 0 or lim > 10000) then raise exception 'That amount is out of range.'; end if;
+  if lim is null and not coalesce(unl, false) then
+    delete from ai_limits where user_id = uid;
+  else
+    insert into ai_limits (user_id, limit_usd, unlimited, updated_at)
+    values (uid, case when coalesce(unl, false) then null else lim end, coalesce(unl, false), now())
+    on conflict (user_id) do update set limit_usd = excluded.limit_usd, unlimited = excluded.unlimited, updated_at = now();
+  end if;
+end $$;
+
+create or replace function public.ai_default_limit()
+returns numeric language plpgsql stable security definer set search_path = public as $$
+begin
+  if not public.is_site_owner() then raise exception 'Only the site owner can see this.'; end if;
+  return (select default_limit_usd from ai_settings where id);
+end $$;
+
+create or replace function public.set_ai_default(lim numeric)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_site_owner() then raise exception 'Only the site owner can change allowances.'; end if;
+  if lim is not null and (lim < 0 or lim > 10000) then raise exception 'That amount is out of range.'; end if;
+  update ai_settings set default_limit_usd = lim where id;
+end $$;
+
+revoke all on function public.is_site_owner() from public, anon;
+revoke all on function public.ai_admin_overview() from public, anon;
+revoke all on function public.set_ai_limit(uuid, numeric, boolean) from public, anon;
+revoke all on function public.ai_default_limit() from public, anon;
+revoke all on function public.set_ai_default(numeric) from public, anon;
+grant execute on function public.is_site_owner() to authenticated;
+grant execute on function public.ai_admin_overview() to authenticated;
+grant execute on function public.set_ai_limit(uuid, numeric, boolean) to authenticated;
+grant execute on function public.ai_default_limit() to authenticated;
+grant execute on function public.set_ai_default(numeric) to authenticated;
+
+notify pgrst, 'reload schema';

@@ -106,6 +106,33 @@ export async function readImage(req: Request) {
   return { form, base64, mimeType: image.type || "image/jpeg" };
 }
 
+const monthStart = () => { const n = new Date(); return new Date(Date.UTC(n.getUTCFullYear(), n.getUTCMonth(), 1)).toISOString(); };
+
+/** What this person has used this month (USD). */
+export async function spentThisMonthBy(userId: string): Promise<number> {
+  const { data, error } = await admin().from("ai_usage").select("cost_usd").eq("user_id", userId).gte("created_at", monthStart());
+  if (error) throw new Error(`Couldn't read AI usage: ${error.message}`);
+  return (data ?? []).reduce((s, r: any) => s + Number(r.cost_usd), 0);
+}
+
+/**
+ * This person's monthly allowance in USD, or null for no limit. Set by the site owner in
+ * Me → AI budget: their own amount, "no limit", or the default for everyone. The owner has
+ * no limit unless they give themselves one. (Before the allowance tables exist: no limit.)
+ */
+export async function allowanceFor(userId: string): Promise<number | null> {
+  const db = admin();
+  const [{ data: own, error: e1 }, { data: me }] = await Promise.all([
+    db.from("ai_limits").select("limit_usd, unlimited").eq("user_id", userId).maybeSingle(),
+    db.from("profiles").select("can_invite").eq("id", userId).maybeSingle(),
+  ]);
+  if (e1) return null;
+  if (own) return own.unlimited ? null : own.limit_usd === null ? null : Number(own.limit_usd);
+  if ((me as { can_invite?: boolean } | null)?.can_invite) return null;
+  const { data: d } = await db.from("ai_settings").select("default_limit_usd").maybeSingle();
+  return d?.default_limit_usd === null || d?.default_limit_usd === undefined ? null : Number(d.default_limit_usd);
+}
+
 /** Common checks for AI routes. Returns an error Response, or the user. */
 export async function guard(req: Request, reserve: number) {
   if (!aiConfigured()) return { error: json({ error: "AI isn't set up on this site." }, 501) };
@@ -119,6 +146,11 @@ export async function guard(req: Request, reserve: number) {
   const spent = await spentThisMonth();
   if (spent + reserve > MONTHLY_LIMIT) {
     return { error: json({ error: "This month's AI budget is used up. HangTag will use the free on-device method until next month.", code: "budget" }, 402) };
+  }
+  // their own allowance, if the site owner set one
+  const allowance = await allowanceFor(user.id);
+  if (allowance !== null && (await spentThisMonthBy(user.id)) + reserve > allowance) {
+    return { error: json({ error: "You've used your AI allowance for this month. HangTag will use the free on-device method until next month.", code: "budget" }, 402) };
   }
   return { user };
 }

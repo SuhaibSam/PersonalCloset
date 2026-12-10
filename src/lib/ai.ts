@@ -1,5 +1,7 @@
 "use client";
 
+import { supabase } from "./supabase";
+
 export type AiItem = {
   name: string;
   category: string;
@@ -22,7 +24,11 @@ export type AiItem = {
 
 export type LabelInfo = { brand?: string | null; size?: string | null; material?: string | null; care?: string | null; made_in?: string | null };
 
-export type AiStatus = { enabled: boolean; spent?: number; limit?: number };
+export type AiStatus = {
+  enabled: boolean; spent?: number; limit?: number;
+  personal?: boolean; // the numbers are your own allowance (set by the site owner), not the site's budget
+  site?: { spent: number; limit: number }; // the whole monthly budget (site owner only)
+};
 
 export class AiError extends Error {
   constructor(message: string, public code?: string) { super(message); }
@@ -42,7 +48,9 @@ export function cachedAiStatus(): AiStatus | null {
 
 export async function aiStatus(): Promise<AiStatus> {
   try {
-    const r = await fetch("/api/ai", { cache: "no-store" });
+    const { data: { session } } = await supabase().auth.getSession();
+    if (!session) return cachedAiStatus() ?? { enabled: false };
+    const r = await fetch("/api/ai", { cache: "no-store", headers: { authorization: `Bearer ${session.access_token}` } });
     const s: AiStatus = await r.json();
     try { localStorage.setItem(CACHE_KEY, JSON.stringify(s)); } catch {}
     return s;

@@ -37,7 +37,11 @@ export async function POST(req: Request) {
       const msg = asking
         ? { title: partner ? "Partner request" : "Friend request", body: partner ? `${who} wants to link with you as partners.` : `${who} sent you a friend request.`, url: "/friends" }
         : { title: partner ? "You're linked as partners" : "Friend request accepted", body: partner ? `${who} accepted. You can now see each other's closets and make outfits for each other.` : `${who} accepted your friend request.`, url: "/friends" };
-      return json({ sent: await notify([to], msg, `${event}:${id}`) });
+      // A request notifies at most once a day per pair, so cancelling and re-sending a request
+      // can't be used to flood someone with notifications. (Acceptances: once per request.)
+      const day = new Date().toISOString().slice(0, 10);
+      const once = asking ? `${event}:${me.id}:${to}:${day}` : `${event}:${id}`;
+      return json({ sent: await notify([to], msg, once) });
     }
 
     if (event === "outfit_for_you") {

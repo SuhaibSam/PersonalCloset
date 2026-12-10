@@ -33,26 +33,26 @@ export function useHijabFits(items: Item[], urls: Record<string, string>, pathOf
 }
 
 async function find(item: Item, path: string, url: string): Promise<HijabFit | null> {
-  if (!(await aiStatus()).enabled) return null;
-  const db = supabase();
-  const { data: { session } } = await db.auth.getSession();
+  const { data: { session } } = await supabase().auth.getSession();
   if (!session) return null;
 
   const form = new FormData();
-  form.append("image", await (await fetch(url)).blob(), "hijab.png");
+  const saved = !path.startsWith("try:") && !item.id.startsWith("try-");
+  // (a saved hijab may already have points on the server, free, so ask even when AI is off;
+  // a try-on piece always needs the AI)
+  if (!saved && !(await aiStatus()).enabled) return null;
+  if (saved) {
+    // a hijab in a closet (yours or a friend's): the server finds the points once and keeps them
+    // with the item, so nobody pays for them twice
+    form.append("item_id", item.id);
+    form.append("path", path);
+  } else {
+    // a piece you're only trying on: nothing to save it to
+    form.append("image", await (await fetch(url)).blob(), "hijab.png");
+    form.append("path", path);
+  }
   const r = await fetch("/api/ai/landmarks", { method: "POST", headers: { authorization: `Bearer ${session.access_token}` }, body: form });
   if (!r.ok) return null;
-  const j = await r.json();
-  const pt = (v: unknown): [number, number] | null =>
-    Array.isArray(v) && v.length === 2 && v.every((n) => typeof n === "number" && n >= 0 && n <= 1000) ? [v[1] / 1000, v[0] / 1000] : null; // [y,x] → [x,y]
-  let ls = pt(j.left_shoulder), rs = pt(j.right_shoulder);
-  if (!j.worn || !ls || !rs) return null;
-  if (ls[0] > rs[0]) [ls, rs] = [rs, ls];
-  const fit: HijabFit = { path, ls, rs, chin: pt(j.chin), crown: pt(j.crown) };
-
-  // keep them with the item (only your own, real items: not a piece you're just trying on)
-  if (item.owner_id === session.user.id && !path.startsWith("try:") && !item.id.startsWith("try-")) {
-    await db.from("items").update({ fit }).eq("id", item.id);
-  }
-  return fit;
+  const { fit } = (await r.json()) as { fit?: HijabFit | null };
+  return fit && Array.isArray(fit.ls) && Array.isArray(fit.rs) ? { ...fit, path } : null;
 }
