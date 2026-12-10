@@ -88,8 +88,9 @@ export function BodyMeasurements({ bare = false }: { bare?: boolean } = {}) {
   async function remove() {
     if (!profile || !confirm("Remove your measurements? Outfits go back to an average build.")) return;
     setBusy(true);
-    await supabase().from("body_profiles").delete().eq("user_id", profile.id);
+    const { error } = await supabase().from("body_profiles").delete().eq("user_id", profile.id);
     setBusy(false);
+    if (error) { setNote(`Couldn't remove them: ${error.message}`); return; }
     setSaved({}); setBuild(""); setVals({}); setDefaultBuild(""); forgetShape(profile.id);
     setOpen(false); setNote("Removed. Outfits use an average build again.");
   }

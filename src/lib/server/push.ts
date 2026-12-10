@@ -19,6 +19,14 @@ function account(): Account | null {
 
 export const pushConfigured = () => account() !== null;
 
+/** Can we sign in to Firebase with the key in Vercel? (For the health check.) Returns what's wrong, or null. */
+export async function pushCheck(): Promise<string | null> {
+  if (!process.env.FIREBASE_SERVICE_ACCOUNT?.trim()) return "FIREBASE_SERVICE_ACCOUNT isn't set in Vercel, so no notifications are sent.";
+  const a = account();
+  if (!a) return "FIREBASE_SERVICE_ACCOUNT isn't a valid Firebase service account key (paste the whole JSON file).";
+  try { await accessToken(a); return null; } catch (e) { return (e as Error).message; }
+}
+
 const b64url = (b: Buffer | string) => Buffer.from(b).toString("base64url");
 let cached: { token: string; until: number } | null = null;
 
@@ -56,14 +64,16 @@ export async function notify(userIds: string[] | "everyone", msg: Push, once?: s
   const db = admin();
   if (once) {
     const { error } = await db.from("push_sent").insert({ key: once.slice(0, 300) });
-    if (error) return 0; // already sent
+    if (error?.code === "23505") return 0; // already sent
+    if (error) throw new Error(`Couldn't note the notification: ${error.message}`);
   }
   let q = db.from("push_tokens").select("token");
   if (userIds !== "everyone") {
     if (!userIds.length) return 0;
     q = q.in("user_id", userIds);
   }
-  const { data } = await q;
+  const { data, error: tokErr } = await q;
+  if (tokErr) throw new Error(`Couldn't read notification addresses: ${tokErr.message}`);
   const tokens = (data ?? []).map((r) => r.token as string);
   if (!tokens.length) return 0;
 

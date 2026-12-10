@@ -75,12 +75,15 @@ function DesignCard({ d, urls, profile, onChange }: { d: Design; urls: Record<st
       ai_description: [d.garment, d.notes, f.name].filter(Boolean).join(". "), tags: ["tailor-made"],
     });
     if (error) throw error;
-    await db.from("designs").update({ status: "made", item_id: id }).eq("id", d.id);
+    const { error: e2 } = await db.from("designs").update({ status: "made", item_id: id }).eq("id", d.id);
+    if (e2) throw e2;
     onChange();
   });
 
   const remove = () => { if (confirm("Delete this design?")) run("Deleting…", async () => {
-    await db.from("designs").delete().eq("id", d.id);
+    // the design first: if that fails, its pictures are left alone
+    const { error } = await db.from("designs").delete().eq("id", d.id);
+    if (error) throw error;
     await removePhotos([d.image_path, d.fabric_path, d.detail_path]);
     onChange();
   }); };

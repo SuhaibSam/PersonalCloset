@@ -8,6 +8,7 @@ import { BodyMeasurements } from "@/components/BodyMeasurements";
 import { InviteFriends } from "@/components/InviteFriends";
 import { AiBudget } from "@/components/AiBudget";
 import { PhotoStorage } from "@/components/PhotoStorage";
+import { HealthCheck } from "@/components/HealthCheck";
 import { Avatar, ErrorNote, PageTitle, Panel, RowLink, SwitchRow } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
@@ -166,6 +167,11 @@ export default function SettingsPage() {
         {profile.can_invite && (
           <Panel title="Photo storage" hint="Where everyone's photos are kept.">
             <PhotoStorage />
+          </Panel>
+        )}
+        {profile.can_invite && (
+          <Panel title="Health check" hint="Tests the setup: database, AI, photos, notifications.">
+            <HealthCheck />
           </Panel>
         )}
         <RowLink title="Wear stats" hint="Most worn, never worn, and more." href="/stats" />

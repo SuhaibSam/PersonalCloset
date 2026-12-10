@@ -50,7 +50,8 @@ export default function OutfitsPage() {
   }, [outfits, uid]);
 
   async function respond(o: Outfit, status: "accepted" | "declined", reply: string) {
-    await supabase().from("outfits").update({ status, reply }).eq("id", o.id);
+    const { error } = await supabase().from("outfits").update({ status, reply }).eq("id", o.id);
+    if (error) alert(`Couldn't save your answer: ${error.message}`);
     await load(); await refresh();
   }
   async function wore(o: Outfit, undo = false) {
@@ -61,7 +62,8 @@ export default function OutfitsPage() {
   }
   async function remove(o: Outfit) {
     if (!confirm(`Delete “${o.title}”?`)) return;
-    await supabase().from("outfits").delete().eq("id", o.id);
+    const { error } = await supabase().from("outfits").delete().eq("id", o.id);
+    if (error) alert(`Couldn't delete it: ${error.message}`);
     await load(); await refresh();
   }
 

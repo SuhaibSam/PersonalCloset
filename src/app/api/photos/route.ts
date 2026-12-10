@@ -40,8 +40,11 @@ export async function POST(req: Request) {
         if (!/^image\/(jpeg|png|webp|gif|avif|heic|heif)$/.test(type) || !Number.isInteger(size) || size <= 0 || size > MAX) return json({ error: "Send a photo under 15 MB." }, 400);
         const { data: me } = await admin().from("profiles").select("approved").eq("id", user.id).maybeSingle();
         if (me && (me as { approved?: boolean }).approved === false) return json({ error: "Join with an invite code first." }, 403);
+        // note where it lives BEFORE handing out the upload link: a photo in Cloudflare that
+        // isn't noted here would be looked for in Supabase and show as broken
+        const { error: noted } = await admin().from("photos_r2").upsert({ path });
+        if (noted) throw new Error(`Couldn't save where the photo lives: ${noted.message}`);
         const url = await signedPut(path, type, size);
-        await admin().from("photos_r2").upsert({ path });
         return json({ url });
       }
 
@@ -50,7 +53,10 @@ export async function POST(req: Request) {
         if (paths.some((p) => !ownPath(user.id, p))) return json({ error: "Not allowed" }, 403);
         const there = await inR2(paths);
         await Promise.all([...there].map((p) => deleteObject(p)));
-        if (there.size) await admin().from("photos_r2").delete().in("path", [...there]);
+        if (there.size) {
+          const { error: gone } = await admin().from("photos_r2").delete().in("path", [...there]);
+          if (gone) console.error("photos_r2 delete", gone.message);
+        }
         if (paths.length) await admin().storage.from(BUCKET).remove(paths);
         return json({ ok: true });
       }
@@ -68,7 +74,8 @@ export async function POST(req: Request) {
           if (error || !data) return json({ error: "Couldn't open the picture." }, 404);
           await putObject(to, data, data.type || "image/png");
         }
-        await admin().from("photos_r2").upsert({ path: to });
+        const { error: noted } = await admin().from("photos_r2").upsert({ path: to });
+        if (noted) throw new Error(`Couldn't save where the photo lives: ${noted.message}`);
         return json({ ok: true });
       }
     }

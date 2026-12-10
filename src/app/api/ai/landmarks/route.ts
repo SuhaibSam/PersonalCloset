@@ -84,7 +84,10 @@ export async function POST(req: Request) {
       if (blob.size > 6_000_000) return json({ error: "Picture too large." }, 400);
       const fit = toFit(await ask(Buffer.from(await blob.arrayBuffer()).toString("base64"), blob.type || "image/png", g.user.id), path);
       // saved by the server (only this one column), whoever's closet it is
-      if (fit) await admin().from("items").update({ fit }).eq("id", itemId);
+      if (fit) {
+        const { error: saveErr } = await admin().from("items").update({ fit }).eq("id", itemId);
+        if (saveErr) console.error("Hijab points not saved:", saveErr.message); // still returned, used this time
+      }
       return json({ fit });
     } catch (err) {
       console.error(err);

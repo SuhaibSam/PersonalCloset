@@ -16,7 +16,9 @@ export async function inR2(paths: string[]): Promise<Set<string>> {
   if (!paths.length || !r2Configured()) return new Set();
   const out = new Set<string>();
   for (let i = 0; i < paths.length; i += 200) {
-    const { data } = await admin().from("photos_r2").select("path").in("path", paths.slice(i, i + 200));
+    const { data, error } = await admin().from("photos_r2").select("path").in("path", paths.slice(i, i + 200));
+    // guessing "not moved" would hand out links to the wrong place: stop instead
+    if (error) throw new Error(`Couldn't check where photos live: ${error.message}`);
     (data ?? []).forEach((r) => out.add(r.path as string));
   }
   return out;

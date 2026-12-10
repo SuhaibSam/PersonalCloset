@@ -69,12 +69,14 @@ export async function POST(req: Request) {
           // the record points to a photo that doesn't exist anywhere (it was already missing):
           // note it as done, so it doesn't hold up the move
           missing.push(p);
-          await admin().from("photos_r2").upsert({ path: p, supabase_deleted: true });
+          const { error: noted } = await admin().from("photos_r2").upsert({ path: p, supabase_deleted: true });
+          if (noted) throw new Error(`Couldn't save progress: ${noted.message}`);
           done.set(p, true);
           continue;
         }
         await putObject(p, data, data.type || "application/octet-stream");
-        await admin().from("photos_r2").upsert({ path: p, supabase_deleted: false });
+        const { error: noted } = await admin().from("photos_r2").upsert({ path: p, supabase_deleted: false });
+        if (noted) throw new Error(`Couldn't save progress: ${noted.message}`);
         done.set(p, false); n++;
       }
       return json({ configured: true, copied: n, missing: missing.length, ...counts(paths, done, []) });
@@ -88,8 +90,10 @@ export async function POST(req: Request) {
       let n = 0;
       for (let i = 0; i < old.length && Date.now() - started < 40_000; i += 100) {
         const batch = old.slice(i, i + 100);
-        await admin().storage.from(BUCKET).remove(batch);
-        await admin().from("photos_r2").update({ supabase_deleted: true }).in("path", batch);
+        const { error: rm } = await admin().storage.from(BUCKET).remove(batch);
+        if (rm) throw new Error(`Couldn't delete the old copies: ${rm.message}`);
+        const { error: noted } = await admin().from("photos_r2").update({ supabase_deleted: true }).in("path", batch);
+        if (noted) throw new Error(`Couldn't save progress: ${noted.message}`);
         batch.forEach((p) => done.set(p, true)); n += batch.length;
       }
       return json({ configured: true, cleaned: n, ...counts(paths, done, []) });

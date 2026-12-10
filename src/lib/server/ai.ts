@@ -128,7 +128,9 @@ export async function spentThisMonth(): Promise<number> {
 }
 
 export async function recordUsage(userId: string, kind: string, cost: number) {
-  await admin().from("ai_usage").insert({ user_id: userId, kind, cost_usd: Math.round(cost * 1e5) / 1e5 });
+  const { error } = await admin().from("ai_usage").insert({ user_id: userId, kind, cost_usd: Math.round(cost * 1e5) / 1e5 });
+  // the AI work is done and paid for either way; make a failed record visible in Vercel's logs
+  if (error) console.error("AI usage not recorded:", error.message);
 }
 
 type Usage = {
@@ -183,7 +185,7 @@ export async function allowanceFor(userId: string): Promise<number | null> {
     db.from("ai_limits").select("limit_usd, unlimited").eq("user_id", userId).maybeSingle(),
     db.from("profiles").select("can_invite").eq("id", userId).maybeSingle(),
   ]);
-  if (e1) return null;
+  if (e1) { if (!/ai_limits/.test(e1.message)) console.error("Allowance check:", e1.message); return null; }
   if (own) return own.unlimited ? null : own.limit_usd === null ? null : Number(own.limit_usd);
   if ((me as { can_invite?: boolean } | null)?.can_invite) return null;
   const { data: d } = await db.from("ai_settings").select("default_limit_usd").maybeSingle();
@@ -197,6 +199,7 @@ export async function guard(req: Request, reserve: number) {
   if (!user) return { error: json({ error: "Sign in first." }, 401) };
   // Only members who joined with an invite can use AI (it's billed to the site owner).
   const { data: me, error: meErr } = await admin().from("profiles").select("approved").eq("id", user.id).maybeSingle();
+  if (meErr) console.error("Member check:", meErr.message);
   if (!meErr && me && (me as { approved?: boolean }).approved === false) {
     return { error: json({ error: "Join with an invite code to use AI.", code: "invite" }, 403) };
   }

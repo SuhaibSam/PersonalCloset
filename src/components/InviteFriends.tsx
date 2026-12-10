@@ -53,7 +53,8 @@ export function InviteFriends({ bare = false }: { bare?: boolean } = {}) {
   }
 
   async function cancel(code: string) {
-    await supabase().from("invites").delete().eq("code", code);
+    const { error } = await supabase().from("invites").delete().eq("code", code);
+    if (error) alert(`Couldn't cancel the invite: ${error.message}`);
     load();
   }
 
