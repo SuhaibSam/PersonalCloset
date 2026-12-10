@@ -1,5 +1,6 @@
 "use client";
 
+import { removePhotos, uploadPhoto } from "@/lib/photos";
 import { Picker } from "@/components/Picker";
 import { localDay, markWorn, unmarkWorn } from "@/lib/wear";
 import Link from "next/link";
@@ -7,8 +8,8 @@ import { useParams, useRouter } from "next/navigation";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { ErrorNote, Panel, Spinner, SwitchRow } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
-import { BUCKET, CATEGORIES, FORMALITY, SEASONS, categoryLabel } from "@/lib/constants";
-import { forgetUrl, supabase } from "@/lib/supabase";
+import { CATEGORIES, FORMALITY, SEASONS, categoryLabel } from "@/lib/constants";
+import { supabase } from "@/lib/supabase";
 import { displayPath, personName, type Item, type Profile } from "@/lib/types";
 import { useSignedUrls } from "@/lib/useSignedUrls";
 import { aiReadLabel, aiStatus } from "@/lib/ai";
@@ -101,19 +102,18 @@ export default function ItemPage() {
         description: item!.ai_description || [item!.name, item!.color, item!.pattern, item!.material].filter(Boolean).join(", "),
         color: item!.color ?? "", category: item!.category,
       }, studioEnabled ? session.access_token : undefined);
-      const db = supabase().storage.from(BUCKET);
       const ext = back.cutout.type === "image/webp" ? "webp" : "png";
       const stamp = Date.now();
       const back_path = `${item!.owner_id}/items/${item!.id}-back-${stamp}.${ext}`;
-      const up = await db.upload(back_path, back.cutout, { contentType: back.cutout.type });
+      const up = await uploadPhoto(back_path, back.cutout);
       if (up.error) throw up.error;
       const back_original_path = `${item!.owner_id}/originals/${item!.id}-back-${stamp}.jpg`;
-      const up2 = await db.upload(back_original_path, back.original, { contentType: "image/jpeg" });
+      const up2 = await uploadPhoto(back_original_path, back.original);
       const old = [item!.back_path, item!.back_original_path].filter(Boolean) as string[];
       const patch = { back_path, back_original_path: up2.error ? null : back_original_path };
       const { error } = await supabase().from("items").update(patch).eq("id", item!.id);
       if (error) throw error;
-      if (old.length) { await db.remove(old); old.forEach(forgetUrl); }
+      if (old.length) await removePhotos(old);
       URL.revokeObjectURL(back.url);
       setItem({ ...item!, ...patch });
       setDraft({ ...draft!, ...patch });
@@ -153,7 +153,7 @@ export default function ItemPage() {
     const { error } = await db.from("items").delete().eq("id", item!.id);
     if (error) return setError(error.message);
     const paths = [item!.image_path, item!.original_path, item!.studio_path, item!.back_path, item!.back_original_path].filter(Boolean) as string[];
-    await db.storage.from(BUCKET).remove(paths);
+    await removePhotos(paths);
     router.replace("/closet");
   }
 
@@ -180,7 +180,6 @@ export default function ItemPage() {
       setError(e?.message ?? String(e));
     }
   }
-
 
   const mainUrl = view === "original" && item.original_path ? urls[item.original_path]
     : view === "back" && item.back_path ? urls[item.back_path]

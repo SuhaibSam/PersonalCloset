@@ -804,3 +804,28 @@ grant execute on function public.ai_default_limit() to authenticated;
 grant execute on function public.set_ai_default(numeric) to authenticated;
 
 notify pgrst, 'reload schema';
+
+-- ── Photos on Cloudflare R2 (December 2026) ───────────────────────────────────
+-- Which photos have moved to Cloudflare (the rest are still in Supabase Storage), and the
+-- check the app server uses before handing out a link to a photo. Only the server reads these.
+
+create table if not exists public.photos_r2 (
+  path text primary key,
+  supabase_deleted boolean not null default false, -- Supabase's old copy has been removed
+  created_at timestamptz not null default now()
+);
+alter table public.photos_r2 enable row level security; -- no policies: server only
+
+-- Of these photos, the ones the signed-in person may open: their own, or shared pieces of
+-- friends (with sharing on) and their partner. "Only me" pieces, designs and fabric photos
+-- stay private. Same rule as Supabase Storage uses (can_read_photo).
+create or replace function public.readable_photos(paths text[])
+returns setof text language sql stable security definer set search_path = public as $$
+  select p from unnest(paths) as p
+   where auth.uid() is not null
+     and (split_part(p, '/', 1) = auth.uid()::text or public.can_read_photo(auth.uid(), p));
+$$;
+revoke all on function public.readable_photos(text[]) from public, anon;
+grant execute on function public.readable_photos(text[]) to authenticated;
+
+notify pgrst, 'reload schema';

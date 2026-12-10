@@ -1,6 +1,7 @@
+import { readPhoto } from "@/lib/server/photos";
 import { Type } from "@google/genai";
 import { createClient } from "@supabase/supabase-js";
-import { BUCKET } from "@/lib/constants";
+
 import { SUPABASE_KEY, SUPABASE_URL } from "@/lib/env";
 import { admin, friendlyGeminiError, generate, guard, json, recordUsage, requestUser, VISION_MODEL, visionCallCost } from "@/lib/server/ai";
 import type { HijabFit } from "@/lib/types";
@@ -78,8 +79,8 @@ export async function POST(req: Request) {
     const g = await guard(req, 0.01);
     if ("error" in g) return g.error;
     try {
-      const { data: blob, error } = await admin().storage.from(BUCKET).download(path);
-      if (error || !blob) return json({ error: "Couldn't open the picture." }, 404);
+      const blob = await readPhoto(path);
+      if (!blob) return json({ error: "Couldn't open the picture." }, 404);
       if (blob.size > 6_000_000) return json({ error: "Picture too large." }, 400);
       const fit = toFit(await ask(Buffer.from(await blob.arrayBuffer()).toString("base64"), blob.type || "image/png", g.user.id), path);
       // saved by the server (only this one column), whoever's closet it is

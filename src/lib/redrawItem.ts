@@ -1,8 +1,9 @@
 "use client";
 
+import { downloadPhoto, removePhotos, uploadPhoto } from "./photos";
 import { aiRedraw, AiError } from "./ai";
-import { BUCKET, categoryLabel } from "./constants";
-import { forgetUrl, supabase } from "./supabase";
+import { categoryLabel } from "./constants";
+import { supabase } from "./supabase";
 import { bodyOf, type Item, type Profile } from "./types";
 
 /** What we tell the AI the item is (its saved AI description, or details from the item). */
@@ -15,11 +16,10 @@ export function describeItem(item: Item) {
 /** Make a new AI studio photo of an existing item (from its original photo if kept). Returns the new cut-out. */
 export async function makeStudioCutout(item: Item, token: string): Promise<Blob> {
   const { onWhite, cutoutFromStudio } = await import("./vision/process");
-  const store = supabase().storage.from(BUCKET);
   let photo: Blob | null = null;
-  if (item.original_path) photo = (await store.download(item.original_path)).data;
+  if (item.original_path) photo = await downloadPhoto(item.original_path);
   if (!photo) {
-    const { data } = await store.download(item.image_path);
+    const data = await downloadPhoto(item.image_path);
     if (!data) throw new Error("Couldn't load the photo.");
     photo = await onWhite(data);
   }
@@ -36,14 +36,13 @@ export async function makeStudioCutout(item: Item, token: string): Promise<Blob>
 /** Save a studio cut-out as the item's picture (keeps the clean cut-out to switch back to). */
 export async function saveStudioCutout(item: Item, cutout: Blob): Promise<Item> {
   const db = supabase();
-  const store = db.storage.from(BUCKET);
   const ext = cutout.type === "image/webp" ? "webp" : "png";
   const path = `${item.owner_id}/items/${item.id}-studio-${Date.now()}.${ext}`;
-  const up = await store.upload(path, cutout, { contentType: cutout.type });
+  const up = await uploadPhoto(path, cutout);
   if (up.error) throw up.error;
   const { error } = await db.from("items").update({ studio_path: path, use_studio: true }).eq("id", item.id);
   if (error) throw error;
-  if (item.studio_path) { await store.remove([item.studio_path]); forgetUrl(item.studio_path); }
+  if (item.studio_path) await removePhotos([item.studio_path]);
   return { ...item, studio_path: path, use_studio: true };
 }
 

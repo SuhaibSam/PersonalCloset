@@ -1,5 +1,6 @@
 "use client";
 
+import { uploadPhoto } from "@/lib/photos";
 import { Picker } from "@/components/Picker";
 import { takeHandOffWith } from "@/lib/handoff";
 import { canPickNatively, pickNatively } from "@/lib/appVersion";
@@ -10,7 +11,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { ErrorNote, PageTitle } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
-import { BUCKET, CATEGORIES, SEASONS } from "@/lib/constants";
+import { CATEGORIES, SEASONS } from "@/lib/constants";
 import { supabase } from "@/lib/supabase";
 import { onModelProgress } from "@/lib/vision/client";
 import { aiReadLabel, aiStatus, cachedAiStatus, AiError, type AiStatus } from "@/lib/ai";
@@ -217,7 +218,7 @@ export default function AddPage() {
           setStep("Saving original photos…");
           const blob = await toBlob(await loadPhoto(photos[idx]), "image/jpeg", 0.85);
           const path = `${uid}/originals/${crypto.randomUUID()}.jpg`;
-          const { error } = await db.storage.from(BUCKET).upload(path, blob, { contentType: "image/jpeg" });
+          const { error } = await uploadPhoto(path, blob);
           if (!error) originals[idx] = path;
         }
       }
@@ -228,17 +229,17 @@ export default function AddPage() {
         const ext = c.cutout.type === "image/webp" ? "webp" : "png";
         const id = crypto.randomUUID();
         const path = `${uid}/items/${id}.${ext}`;
-        const { error } = await db.storage.from(BUCKET).upload(path, c.cutout, { contentType: c.cutout.type });
+        const { error } = await uploadPhoto(path, c.cutout);
         if (error) throw error;
         let back_path: string | null = null, back_original_path: string | null = null;
         if (c.back) {
           const bext = c.back.cutout.type === "image/webp" ? "webp" : "png";
           back_path = `${uid}/items/${id}-back.${bext}`;
-          const r1 = await db.storage.from(BUCKET).upload(back_path, c.back.cutout, { contentType: c.back.cutout.type });
+          const r1 = await uploadPhoto(back_path, c.back.cutout);
           if (r1.error) throw r1.error;
           if (keepOriginal) {
             back_original_path = `${uid}/originals/${id}-back.jpg`;
-            const r2 = await db.storage.from(BUCKET).upload(back_original_path, c.back.original, { contentType: "image/jpeg" });
+            const r2 = await uploadPhoto(back_original_path, c.back.original);
             if (r2.error) back_original_path = null;
           }
         }

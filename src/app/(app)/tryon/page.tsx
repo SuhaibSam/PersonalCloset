@@ -1,12 +1,13 @@
 "use client";
 
+import { uploadPhoto } from "@/lib/photos";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ShareLookButton } from "@/components/ShareLookButton";
 import { ErrorNote, PageTitle, Spinner } from "@/components/ui";
 import { AiError, aiStatus } from "@/lib/ai";
 import { useAuth } from "@/lib/auth";
-import { BUCKET, categoryLabel, type CategoryId } from "@/lib/constants";
+import { categoryLabel, type CategoryId } from "@/lib/constants";
 import { supabase } from "@/lib/supabase";
 import { displayPath, type Item } from "@/lib/types";
 import { canPickNatively, pickNatively } from "@/lib/appVersion";
@@ -130,7 +131,7 @@ export default function TryOnPage() {
       const id = crypto.randomUUID();
       const ext = p.cutout.type === "image/webp" ? "webp" : "png";
       const path = `${uid}/items/${id}.${ext}`;
-      const up = await db.storage.from(BUCKET).upload(path, p.cutout, { contentType: p.cutout.type });
+      const up = await uploadPhoto(path, p.cutout);
       if (up.error) throw up.error;
       const { error } = await db.from("items").insert({
         id, owner_id: uid, name: p.name.trim() || "New piece", category: p.category, color: p.color, color_hex: p.colorHex,

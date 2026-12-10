@@ -1,11 +1,12 @@
 "use client";
 
+import { uploadPhoto } from "@/lib/photos";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { ErrorNote, PageTitle, Spinner } from "@/components/ui";
 import { aiDesign, aiFabric, AiError, aiStatus, type FabricInfo } from "@/lib/ai";
 import { useAuth } from "@/lib/auth";
-import { BUCKET } from "@/lib/constants";
+
 import { categoryFor, GARMENTS, MATERIALS } from "@/lib/designs";
 import { canPickNatively, pickNatively } from "@/lib/appVersion";
 import { isNativeApp } from "@/lib/native";
@@ -90,8 +91,7 @@ export default function FabricPage() {
     setBusy("Saving your design…"); setError("");
     try {
       const db = supabase(), uid = session.user.id, id = crypto.randomUUID();
-      const store = db.storage.from(BUCKET);
-      const up = async (path: string, blob: Blob) => { const r = await store.upload(path, blob, { contentType: blob.type || "image/jpeg" }); if (r.error) throw r.error; return path; };
+      const up = async (path: string, blob: Blob) => { const r = await uploadPhoto(path, blob); if (r.error) throw r.error; return path; };
       const ext = v.cutout.type === "image/webp" ? "webp" : "png";
       const image_path = await up(`${uid}/designs/${id}.${ext}`, v.cutout);
       const fabric_path = await up(`${uid}/designs/${id}-fabric.jpg`, fabricPhoto);

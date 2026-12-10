@@ -1,8 +1,9 @@
 "use client";
 
+import { downloadPhoto } from "./photos";
 import type { Profile } from "./types";
 import { bodyOf } from "./types";
-import { BUCKET } from "./constants";
+
 import { sharePicture } from "./shareOutfit";
 import { supabase } from "./supabase";
 import { tailorCard, type Design } from "./designs";
@@ -11,8 +12,7 @@ import { tailorCard, type Design } from "./designs";
 export async function shareTailorCard(profile: Profile, design?: Design) {
   const db = supabase();
   const { data: body } = await db.from("body_profiles").select("units, measurements").eq("user_id", profile.id).maybeSingle();
-  const store = db.storage.from(BUCKET);
-  const get = async (p: string | null) => (p ? (await store.download(p)).data : null);
+  const get = (p: string | null) => downloadPhoto(p);
   const card = await tailorCard({
     person: profile.display_name || `@${profile.username}`,
     kind: bodyOf(profile.avatar),

@@ -1,10 +1,11 @@
 "use client";
 
+import { copyPhoto, removePhotos } from "@/lib/photos";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { Empty, ErrorNote, PageTitle, Spinner } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
-import { BUCKET } from "@/lib/constants";
+
 import type { Design } from "@/lib/designs";
 import { supabase } from "@/lib/supabase";
 import { shareTailorCard } from "@/lib/tailor";
@@ -64,7 +65,7 @@ function DesignCard({ d, urls, profile, onChange }: { d: Design; urls: Record<st
     const ext = d.image_path.split(".").pop() ?? "png";
     const path = `${d.owner_id}/items/${id}.${ext}`;
     // the closet gets its own copy of the picture, so the design and the item stay independent
-    const cp = await db.storage.from(BUCKET).copy(d.image_path, path);
+    const cp = await copyPhoto(d.image_path, path);
     if (cp.error) throw cp.error;
     const f = d.fabric;
     const { error } = await db.from("items").insert({
@@ -80,7 +81,7 @@ function DesignCard({ d, urls, profile, onChange }: { d: Design; urls: Record<st
 
   const remove = () => { if (confirm("Delete this design?")) run("Deleting…", async () => {
     await db.from("designs").delete().eq("id", d.id);
-    await db.storage.from(BUCKET).remove([d.image_path, d.fabric_path, d.detail_path].filter(Boolean) as string[]);
+    await removePhotos([d.image_path, d.fabric_path, d.detail_path]);
     onChange();
   }); };
 
