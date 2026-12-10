@@ -51,8 +51,28 @@ export async function aiStatus(): Promise<AiStatus> {
   }
 }
 
+/** Resolves when the page is on screen (phones pause the network for apps in the background). */
+function onScreen(): Promise<void> {
+  if (typeof document === "undefined" || document.visibilityState === "visible") return Promise.resolve();
+  return new Promise((res) => {
+    const on = () => { if (document.visibilityState === "visible") { document.removeEventListener("visibilitychange", on); res(); } };
+    document.addEventListener("visibilitychange", on);
+  });
+}
+
 async function post(path: string, token: string, form: FormData) {
-  const r = await fetch(path, { method: "POST", headers: { authorization: `Bearer ${token}` }, body: form });
+  // A dropped connection ("Failed to fetch") usually means the phone switched apps, locked the
+  // screen or lost signal mid-request: wait until we're back on screen and try again (twice).
+  let r: Response | undefined;
+  for (let attempt = 0; !r; attempt++) {
+    try {
+      r = await fetch(path, { method: "POST", headers: { authorization: `Bearer ${token}` }, body: form });
+    } catch {
+      if (attempt >= 2) throw new AiError("The connection dropped while the AI was working. Keep HangTag open (and the screen on) until it's done, then tap Redraw.", "network");
+      await onScreen();
+      await new Promise((res) => setTimeout(res, 1500 * (attempt + 1)));
+    }
+  }
   if (!r.ok) {
     const j = await r.json().catch(() => ({}));
     throw new AiError(j.error ?? `AI request failed (${r.status})`, j.code);

@@ -563,6 +563,14 @@ async function cutFromBox(src: Canvas, box: number[]): Promise<Canvas | null> {
   return cutWithMask(src, region, alpha);
 }
 
+function boxOnly(src: Canvas, box?: number[] | null): Canvas | null {
+  if (!box || box.length !== 4) return null;
+  const W = src.width, H = src.height;
+  const [y0, x0, y1, x1] = box.map((v) => v / 1000);
+  const region: Box = { xmin: Math.max(0, Math.floor(x0 * W)), ymin: Math.max(0, Math.floor(y0 * H)), xmax: Math.min(W, Math.ceil(x1 * W)), ymax: Math.min(H, Math.ceil(y1 * H)) };
+  return region.xmax - region.xmin < 8 || region.ymax - region.ymin < 8 ? null : crop(src, region);
+}
+
 const capFirst = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /**
@@ -625,7 +633,8 @@ export async function processPhotoAI(file: Blob, mode: Mode, photoIndex: number,
       cand = { ...base, cutout, url, colorHex: hex, redo };
     } catch (err) {
       // Budget used up or the redraw failed: cut it from the original photo instead.
-      const cut = await cutFromBox(src, item.box_2d).catch(() => null);
+      // (if even the background remover can't load, at least crop to the piece, not the whole photo)
+      const cut = await cutFromBox(src, item.box_2d).catch(() => null) ?? boxOnly(src, item.box_2d);
       const { canvas, color } = finishItem(cut ?? src, { straighten: Boolean(cut) });
       const cutout = await encodeCutout(canvas);
       cand = {

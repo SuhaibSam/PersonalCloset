@@ -21,7 +21,23 @@ export const gemini = () => new GoogleGenAI({ apiKey: GEMINI_KEY });
  * Call Gemini with a low thinking level (much faster, cheaper). If a model doesn't
  * accept that setting, retry once with the model's default.
  */
+/** Gemini is busy (several people at once, or a short-term rate limit): worth another go. */
+const busy = (err: unknown) => /429|RESOURCE_EXHAUSTED|503|UNAVAILABLE|overloaded|500|INTERNAL/i.test(String((err as any)?.message ?? err));
+
 export async function generate(params: GenerateContentParameters, level: "MINIMAL" | "LOW") {
+  // up to 2 retries, a few seconds apart, when Google says it's busy
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await generateOnce(params, level);
+    } catch (err) {
+      if (attempt >= 2 || !busy(err)) throw err;
+      console.warn(`Gemini busy, retrying (${attempt + 1})`, err);
+      await new Promise((res) => setTimeout(res, 3000 * (attempt + 1) + Math.random() * 1500));
+    }
+  }
+}
+
+async function generateOnce(params: GenerateContentParameters, level: "MINIMAL" | "LOW") {
   const client = gemini();
   try {
     return await client.models.generateContent({
