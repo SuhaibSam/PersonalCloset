@@ -1,9 +1,19 @@
+# Builds the HangTag Android app (HangTag.apk) and attaches it to a GitHub release.
+#
+# To release: GitHub → Releases → Draft a new release → new tag like v2.0.1 → Publish.
+# A few minutes later HangTag.apk appears under the release's Assets.
+#
+# Needs these repository secrets (Settings → Secrets and variables → Actions):
+#   HANGTAG_KEYSTORE_BASE64   the signing key file, base64-encoded
+#   HANGTAG_KEYSTORE_PASSWORD its password
+#   GOOGLE_SERVICES_JSON      Firebase's google-services.json (whole file) — for notifications
+#   NOTIFY_SECRET             same value as in Vercel — tells everyone about the new version
 name: Android app
 
 on:
   release:
     types: [published]
-  workflow_dispatch:
+  workflow_dispatch: # "Run workflow" button: builds a test APK you can download from the run
 
 permissions:
   contents: write
@@ -38,6 +48,17 @@ jobs:
           NAME="${TAG#v}"
           echo "name=$NAME" >> "$GITHUB_OUTPUT"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "Building HangTag $NAME (code $((100 + ${{ github.run_number }})))"
+
+      - name: Add Firebase (notifications)
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -z "$GOOGLE_SERVICES_JSON" ]; then
+            echo "::warning::GOOGLE_SERVICES_JSON secret is missing: this APK won't get notifications."
+          else
+            printf '%s' "$GOOGLE_SERVICES_JSON" > app-android/app/google-services.json
+          fi
 
       - name: Unpack the signing key
         env:
@@ -63,12 +84,23 @@ jobs:
           APK=$(find app-android/app/build/outputs/apk/release -name "*.apk" | head -1)
           if [ -z "$APK" ]; then echo "::error::No APK was built."; exit 1; fi
           cp "$APK" HangTag.apk
+          ls -l HangTag.apk
 
       - name: Attach to the release
         if: github.event_name == 'release'
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release upload "${{ steps.version.outputs.tag }}" HangTag.apk --clobber
+
+      - name: Tell everyone there's an update
+        if: github.event_name == 'release'
+        env:
+          NOTIFY_SECRET: ${{ secrets.NOTIFY_SECRET }}
+        run: |
+          if [ -z "$NOTIFY_SECRET" ]; then echo "::warning::NOTIFY_SECRET is missing: no update notification sent."; exit 0; fi
+          curl -sS -X POST "https://personalcloset.vercel.app/api/notify/release" \
+            -H "x-notify-secret: $NOTIFY_SECRET" -H "content-type: application/json" \
+            -d '{"version":"${{ steps.version.outputs.name }}"}' || echo "::warning::Couldn't send the update notification."
 
       - name: Keep it as a download on this run
         uses: actions/upload-artifact@v4
