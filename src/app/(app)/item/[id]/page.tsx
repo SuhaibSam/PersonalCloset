@@ -1,5 +1,6 @@
 "use client";
 
+import { Picker } from "@/components/Picker";
 import { localDay, markWorn, unmarkWorn } from "@/lib/wear";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
@@ -280,9 +281,8 @@ export default function ItemPage() {
             <div className="grid grid-cols-2 gap-3">
               <label className="block">
                 <span className="mb-1 block text-sm font-medium">Category</span>
-                <select className="field" value={draft.category} onChange={(e) => set({ category: e.target.value })}>
-                  {CATEGORIES.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
-                </select>
+                <Picker label="Category" value={draft.category} onChange={(v) => set({ category: v })}
+                  options={CATEGORIES.map((c) => ({ value: c.id, label: c.label }))} />
               </label>
               <label className="block">
                 <span className="mb-1 block text-sm font-medium">Colour</span>
@@ -333,10 +333,8 @@ export default function ItemPage() {
                   </div>
                   <label className="block">
                     <span className="mb-1 block text-sm font-medium">Style</span>
-                    <select className="field" value={draft.formality ?? ""} onChange={(e) => set({ formality: e.target.value || null })}>
-                      <option value="">Not set</option>
-                      {FORMALITY.map((f) => <option key={f} value={f}>{f[0].toUpperCase() + f.slice(1)}</option>)}
-                    </select>
+                    <Picker label="Style" value={draft.formality ?? ""} onChange={(v) => set({ formality: v || null })}
+                      options={[{ value: "", label: "Not set" }, ...FORMALITY.map((f) => ({ value: f, label: f[0].toUpperCase() + f.slice(1) }))]} />
                   </label>
                   <div>
                     <span className="mb-1 block text-sm font-medium">Seasons</span>

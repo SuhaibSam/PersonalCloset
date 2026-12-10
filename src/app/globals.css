@@ -140,3 +140,7 @@ h1, h2, h3, .font-display { font-family: var(--font-display); letter-spacing: -0
   0% { transform: rotate(24deg) scale(.85); } 30% { transform: rotate(-14deg) scale(1.05); }
   55% { transform: rotate(8deg); } 75% { transform: rotate(-4deg); } 100% { transform: rotate(0); }
 }
+
+/* Our own pickers (components/Picker.tsx) */
+@keyframes sheet-up { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes sheet-fade { from { opacity: 0; } to { opacity: 1; } }

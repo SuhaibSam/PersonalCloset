@@ -1,5 +1,6 @@
 "use client";
 
+import { Picker } from "./Picker";
 import { useEffect, useMemo, useState } from "react";
 import { CATEGORIES, SEASONS } from "@/lib/constants";
 import { displayPath, type Item } from "@/lib/types";
@@ -76,14 +77,11 @@ export function ClosetBrowser({ items, linkToItem = true, onPick, selectedIds, d
             ))}
           </div>
           <div className="grid grid-cols-2 gap-2">
-            <select className="field !py-2" value={sort} onChange={(e) => setSort(e.target.value as keyof typeof SORTS)} aria-label="Sort">
-              {Object.entries(SORTS).map(([k, v]) => <option key={k} value={k}>Sort: {v.label}</option>)}
-            </select>
+            <Picker className="!py-2" label="Sort by" value={sort} onChange={(v) => setSort(v as keyof typeof SORTS)}
+              options={Object.entries(SORTS).map(([k, v]) => ({ value: k, label: v.label }))} display={(o) => `Sort: ${o?.label ?? ""}`} />
             {brands.length > 0 ? (
-              <select className="field !py-2" value={brand} onChange={(e) => setBrand(e.target.value)} aria-label="Brand">
-                <option value="all">Any brand</option>
-                {brands.map((b) => <option key={b} value={b}>{b}</option>)}
-              </select>
+              <Picker className="!py-2" label="Brand" value={brand} onChange={setBrand}
+                options={[{ value: "all", label: "Any brand" }, ...brands.map((b) => ({ value: b, label: b }))]} />
             ) : <span />}
           </div>
           {active > 0 && (

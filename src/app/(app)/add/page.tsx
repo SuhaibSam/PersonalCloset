@@ -1,5 +1,6 @@
 "use client";
 
+import { Picker } from "@/components/Picker";
 import { takeHandOffWith } from "@/lib/handoff";
 import { canPickNatively, pickNatively } from "@/lib/appVersion";
 import { isNativeApp } from "@/lib/native";
@@ -505,9 +506,8 @@ export default function AddPage() {
                 </div>
               )}
               <div className="flex gap-2">
-                <select className="field" value={c.category} onChange={(e) => update(c.key, { category: e.target.value as Candidate["category"] })} aria-label="Category">
-                  {CATEGORIES.map((k) => <option key={k.id} value={k.id}>{k.label}</option>)}
-                </select>
+                <Picker label="Category" value={c.category} onChange={(v) => update(c.key, { category: v as Candidate["category"] })}
+                  options={CATEGORIES.map((k) => ({ value: k.id, label: k.label }))} />
                 <span className="flex max-w-[45%] shrink-0 items-center gap-1.5 rounded-[10px] border border-line px-2.5 text-sm">
                   <span className="h-3 w-3 shrink-0 rounded-full ring-1 ring-black/10" style={{ background: c.colorHex }} />
                   <span className="truncate">{c.color}</span>

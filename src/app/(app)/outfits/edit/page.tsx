@@ -1,5 +1,6 @@
 "use client";
 
+import { DatePicker } from "@/components/Picker";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { ClosetBrowser } from "@/components/ClosetBrowser";
@@ -157,7 +158,7 @@ function Editor() {
           <input className="field" placeholder="Name it, e.g. Friday dinner" value={meta.title} onChange={(e) => setMeta({ ...meta, title: e.target.value })} aria-label="Outfit name" />
           <div className={`grid gap-3 ${idea ? "grid-cols-1" : "grid-cols-2"}`}>
             <input className="field" placeholder="Occasion" value={meta.occasion} onChange={(e) => setMeta({ ...meta, occasion: e.target.value })} aria-label="Occasion" />
-            {!idea && <input className="field" type="date" value={meta.planned_for} onChange={(e) => setMeta({ ...meta, planned_for: e.target.value })} aria-label="Date to wear it" />}
+            {!idea && <DatePicker label="When to wear it" placeholder="Date (optional)" value={meta.planned_for} onChange={(v) => setMeta({ ...meta, planned_for: v })} />}
           </div>
           <textarea className="field min-h-20" placeholder={forPartner ? `A note for ${first}` : "Notes"} value={meta.note} onChange={(e) => setMeta({ ...meta, note: e.target.value })} aria-label="Note" />
           <ErrorNote>{error}</ErrorNote>
