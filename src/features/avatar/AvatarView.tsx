@@ -24,6 +24,7 @@ export function AvatarView({ items, urls, pathOf, options = {}, onOptions, compa
   const raw = useId();
   const id = "lk" + raw.replace(/[^a-zA-Z0-9]/g, "");
   const [measures, setMeasures] = useState<Map<string, Measure>>(new Map());
+  const [measuredKey, setMeasuredKey] = useState("");
 
   const key = items.map((i) => i.id + (urls[pathOf(i)] ? "1" : "0")).join(",");
   useEffect(() => {
@@ -36,12 +37,23 @@ export function AvatarView({ items, urls, pathOf, options = {}, onOptions, compa
         const mm = await measure(pathOf(it), url);
         if (mm) next.set(it.id, mm);
       }));
-      if (alive) setMeasures(next);
+      if (alive) { setMeasures(next); setMeasuredKey(key); }
     })();
     return () => { alive = false; };
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const look = useMemo(() => buildLook(items, measures, options, shape), [items, measures, options, shape]);
+
+  // Nothing could be placed on the mannequin (an unusual picture): show the pieces as they are
+  // rather than an empty frame.
+  if (measuredKey === key && !look.draws.length && !look.tiles.length) {
+    const shown = items.filter((i) => urls[pathOf(i)]);
+    if (shown.length) return (
+      <div className={`flex flex-wrap items-center justify-center gap-3 ${className}`}>
+        {shown.map((i) => <img key={i.id} src={urls[pathOf(i)]} alt={i.name} className="garment max-h-64 max-w-[45%] object-contain" />)}
+      </div>
+    );
+  }
 
   // Frame: the outfit's own height, with tiles stacked beside it.
   const pad = 30;

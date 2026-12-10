@@ -27,8 +27,10 @@ export type Measure = {
 const cache = new Map<string, Promise<Measure | null>>();
 
 export function measure(key: string, url: string): Promise<Measure | null> {
-  if (!cache.has(key)) cache.set(key, load(url).catch(() => null));
-  return cache.get(key)!;
+  // try-on pieces reuse names like "try:0" from one try to the next: key those by the picture too
+  const k = key.startsWith("try:") ? `${key}|${url}` : key;
+  if (!cache.has(k)) cache.set(k, load(url).catch(() => null));
+  return cache.get(k)!;
 }
 
 async function load(url: string): Promise<Measure | null> {

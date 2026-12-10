@@ -47,7 +47,7 @@ export async function POST(req: Request) {
         parts: [
           { inlineData: { data: base64, mimeType } },
           { text: PROMPT + (worn ? "\nThe photo shows a person wearing an outfit: list each piece they are wearing." : "")
-            + (shop ? "\nThe photo was taken while shopping: in a store (on a hanger, a rack, a shelf or a mannequin) or a screenshot of an online shop (possibly worn by a model). List only the piece(s) being shown for sale as the main subject. Ignore hangers, racks, price tags, background products, the model's other clothes if one piece is clearly the product, and any website text or buttons." : "") },
+            + (shop ? "\nThe photo was taken while shopping: in a store (on a hanger, a rack, a shelf or a mannequin) or a screenshot of an online shop (possibly worn by a model). List the piece(s) being shown for sale as the main subject. If a model is wearing it, ALSO list the other main clothes the model wears that can be seen well (e.g. the abaya, dress, top or trousers worn with a hijab), so the product can be tried on the way it is styled. Ignore hangers, racks, price tags, background products, small accessories that aren't the product, and any website text or buttons." : "") },
         ],
       }],
       config: {
