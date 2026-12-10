@@ -1,5 +1,6 @@
 "use client";
 
+import { safePath } from "@/lib/safePath";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
@@ -12,7 +13,7 @@ import { isConfigured, supabase } from "@/lib/supabase";
 function LoginForm() {
   const router = useRouter();
   const params = useSearchParams();
-  const next = params.get("next") || "/closet";
+  const next = safePath(params.get("next"));
   const { session } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -21,7 +22,7 @@ function LoginForm() {
   const [sent, setSent] = useState(false);
 
   useEffect(() => {
-    if (session) router.replace(next.startsWith("/") ? next : "/closet");
+    if (session) router.replace(next);
   }, [session, router, next]);
 
   async function submit(e: React.FormEvent) {

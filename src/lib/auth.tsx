@@ -68,16 +68,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // Signing in with Google can finish in a browser tab outside the installed app.
     // When the app comes back to the front, pick up a session that appeared meanwhile.
     let current: string | null = null;
+    let last = Date.now();
     db.auth.getSession().then(({ data }) => { current = data.session?.access_token ?? null; });
     const recheck = async () => {
       if (document.visibilityState !== "visible") return;
       const { data } = await db.auth.getSession();
       const token = data.session?.access_token ?? null;
-      if (token !== current) {
+      const changed = token !== current;
+      if (changed) {
         current = token;
         setSession(data.session);
       }
-      // new requests may have come in meanwhile: refresh the badges
+      // new requests may have come in meanwhile: refresh the badges (at most every 20 seconds,
+      // as switching windows on a computer fires this a lot)
+      if (!changed && Date.now() - last < 20_000) return;
+      last = Date.now();
       await load(data.session).catch(console.error);
     };
     const tick = setInterval(() => { if (document.visibilityState === "visible") recheck(); }, 120_000);

@@ -1,5 +1,6 @@
 "use client";
 
+import { safePath } from "@/lib/safePath";
 import { useState } from "react";
 import { isNativeApp, openInBrowser } from "@/lib/native";
 import { supabase } from "@/lib/supabase";
@@ -22,7 +23,7 @@ export function GoogleButton({ next = "/closet", onError }: { next?: string; onE
     }
     const { error } = await supabase().auth.signInWithOAuth({
       provider: "google",
-      options: { redirectTo: `${location.origin}${next.startsWith("/") ? next : "/closet"}`, queryParams: { prompt: "select_account" } },
+      options: { redirectTo: `${location.origin}${safePath(next)}`, queryParams: { prompt: "select_account" } },
     });
     if (error) {
       setBusy(false);

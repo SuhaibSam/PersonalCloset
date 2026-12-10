@@ -3,6 +3,7 @@
 // Notifications on the Android app (friend and partner requests, outfits made for you,
 // app updates). On the website this does nothing.
 
+import { safePath } from "./safePath";
 import { isNativeApp } from "./native";
 import { supabase } from "./supabase";
 
@@ -15,7 +16,13 @@ let started = false;
  * when a notification is tapped; `arrived` when one comes in while the app is open.
  */
 export async function startPush(open: (url: string) => void, arrived: () => void) {
-  if (!isNativeApp() || started) return;
+  if (!isNativeApp()) return;
+  if (started) {
+    // already set up on this phone (e.g. someone else just signed in): move the notifications
+    // to whoever is signed in now
+    if (token) await supabase().rpc("register_push", { tok: token, plat: "android" }).then(() => {}, () => {});
+    return;
+  }
   started = true;
   try {
     const { PushNotifications } = await import("@capacitor/push-notifications");
@@ -26,7 +33,7 @@ export async function startPush(open: (url: string) => void, arrived: () => void
     await PushNotifications.addListener("registrationError", (e) => console.warn("Notifications unavailable", e));
     await PushNotifications.addListener("pushNotificationActionPerformed", ({ notification }) => {
       const url = (notification.data as { url?: string } | undefined)?.url;
-      if (url && url.startsWith("/")) open(url);
+      if (url && safePath(url, "") === url) open(url);
     });
     await PushNotifications.addListener("pushNotificationReceived", () => arrived());
 

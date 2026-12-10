@@ -29,9 +29,9 @@ export default function SettingsPage() {
 
   useEffect(() => {
     if (!profile) return;
-    setName(profile.display_name);
-    setUsername(profile.username);
-    setShare(profile.share_with_friends);
+    setName(profile.display_name ?? "");
+    setUsername(profile.username ?? "");
+    setShare(profile.share_with_friends !== false);
     setIdeas(profile.friend_ideas !== false);
     setBody(bodyOf(profile.avatar));
     const db = supabase();

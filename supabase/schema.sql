@@ -689,3 +689,32 @@ create trigger outfits_guard before insert or update on public.outfits
   for each row execute function public.outfits_guard();
 
 notify pgrst, 'reload schema';
+
+-- ── Security fixes (December 2026) ────────────────────────────────────────────
+-- Photos: friends and your partner could read EVERY file in your storage folder (including
+-- photos of "Only me" pieces, design pictures and fabric photos) by listing it directly.
+-- Now they can only open the photos of pieces they're allowed to see.
+
+create or replace function public.can_read_photo(viewer uuid, path text)
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (
+    select 1 from items i
+    where i.owner_id::text = split_part(path, '/', 1)
+      and not i.is_private
+      and path in (i.image_path, i.original_path, i.studio_path, i.back_path, i.back_original_path)
+      and public.can_view_closet(viewer, i.owner_id)
+  );
+$$;
+revoke all on function public.can_read_photo(uuid, text) from public, anon;
+grant execute on function public.can_read_photo(uuid, text) to authenticated;
+
+drop policy if exists "wardrobe read" on storage.objects;
+create policy "wardrobe read" on storage.objects for select to authenticated using (
+  bucket_id = 'wardrobe'
+  and (
+    (storage.foldername(name))[1] = auth.uid()::text
+    or public.can_read_photo(auth.uid(), name)
+  )
+);
+
+notify pgrst, 'reload schema';
