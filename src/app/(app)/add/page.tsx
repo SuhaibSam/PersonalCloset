@@ -32,6 +32,7 @@ export default function AddPage() {
   const [busy, setBusy] = useState(false); // still working on photos while the review screen is open
   const cameraRef = useRef<HTMLInputElement>(null);
   const filesRef = useRef<HTMLInputElement>(null);
+  const browseRef = useRef<HTMLInputElement>(null);
 
   const [pref, setPref] = useState<DetectorPref>("full");
   const [active, setActive] = useState<DetectorPref | null>("full");
@@ -256,8 +257,10 @@ export default function AddPage() {
   }
 
   const onFiles = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(e.target.files ?? []).filter((f) => f.type.startsWith("image/") || /\.(heic|heif)$/i.test(f.name));
+    const all = Array.from(e.target.files ?? []);
+    const files = all.filter((f) => (f.type.startsWith("image/") || /\.(heic|heif|jpe?g|png|webp|gif|avif)$/i.test(f.name)));
     e.target.value = "";
+    if (all.length && !files.length) { setError("Those aren't photos. Choose image files (JPG, PNG, HEIC…)."); return; }
     run(files);
   };
 
@@ -270,6 +273,8 @@ export default function AddPage() {
     <>
       <input ref={cameraRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={onFiles} />
       <input ref={filesRef} type="file" accept="image/*" multiple className="hidden" onChange={onFiles} />
+      {/* no "accept": Android shows its full chooser (Files, gallery apps…) instead of the photo picker */}
+      <input ref={browseRef} type="file" multiple className="hidden" onChange={onFiles} />
       <input ref={labelRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={onLabelPhoto} />
       <input ref={backRef} type="file" accept="image/*" className="hidden" onChange={onBackPhoto} />
     </>
@@ -300,6 +305,8 @@ export default function AddPage() {
           <button className="btn btn-primary !px-6 !py-3" onClick={() => cameraRef.current?.click()}>Take a photo</button>
           <button className="btn btn-ghost !px-6 !py-3" onClick={() => filesRef.current?.click()}>Choose photos</button>
         </div>
+        <button className="mt-3 text-sm font-medium text-cobalt" onClick={() => browseRef.current?.click()}>Browse files or another gallery app</button>
+        {phase === "pick" && error && <div className="mt-3"><ErrorNote>{error}</ErrorNote></div>}
         {!aiKnown && <div className="mt-8 h-24 max-w-xl rounded-2xl bg-paper/60" aria-hidden="true" />}
         {aiKnown && ai.enabled && (
           <div className="mt-8 max-w-xl rounded-2xl bg-paper p-4">

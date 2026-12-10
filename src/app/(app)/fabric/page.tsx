@@ -36,6 +36,7 @@ export default function FabricPage() {
   const [savedDesigns, setSavedDesigns] = useState(0);
   const fabricRef = useRef<HTMLInputElement>(null);
   const detailRef = useRef<HTMLInputElement>(null);
+  const browseRef = useRef<HTMLInputElement>(null);
   const resultRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => { aiStatus().then((s) => setAiOff(!s.enabled)); }, []);
@@ -43,6 +44,7 @@ export default function FabricPage() {
 
   async function pick(file: File | undefined, which: "fabric" | "detail") {
     if (!file) return;
+    if (!(file.type.startsWith("image/") || /\.(heic|heif|jpe?g|png|webp|gif|avif)$/i.test(file.name))) { setError("That isn't a photo. Choose an image (JPG, PNG, HEIC…)."); return; }
     const { loadPhoto, toBlob } = await import("@/lib/vision/process");
     const blob = await toBlob(await loadPhoto(file, 1600), "image/jpeg", 0.9);
     const url = URL.createObjectURL(blob);
@@ -107,6 +109,7 @@ export default function FabricPage() {
     <>
       <input ref={fabricRef} type="file" accept="image/*" className="hidden" onChange={(e) => { pick(e.target.files?.[0], "fabric"); e.target.value = ""; }} />
       <input ref={detailRef} type="file" accept="image/*" className="hidden" onChange={(e) => { pick(e.target.files?.[0], "detail"); e.target.value = ""; }} />
+      <input ref={browseRef} type="file" className="hidden" onChange={(e) => { pick(e.target.files?.[0], fabricPhoto ? "detail" : "fabric"); e.target.value = ""; }} />
     </>
   );
 
@@ -132,6 +135,8 @@ export default function FabricPage() {
             {detailUrl ? <img src={detailUrl} alt="Detail" className="h-full w-full object-cover" /> : <span className="px-3 text-center"><b className="block text-ink">Close-up (optional)</b>Embroidery, border or pallu</span>}
           </button>
         </div>
+        {!info && <button className="mt-3 block text-sm font-medium text-cobalt" onClick={() => browseRef.current?.click()}>
+          {fabricPhoto ? "Add the close-up from files or another gallery app" : "Browse files or another gallery app"}</button>}
         {fabricPhoto && !info && (
           <button className="btn btn-primary mt-4" onClick={read} disabled={!!busy || aiOff}>{busy || "Read the fabric"}</button>
         )}

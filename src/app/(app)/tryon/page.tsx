@@ -48,6 +48,7 @@ export default function TryOnPage() {
   const [saving, setSaving] = useState(false);
   const camRef = useRef<HTMLInputElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const browseRef = useRef<HTMLInputElement>(null);
   const look = useRef<HTMLDivElement>(null);
 
   useEffect(() => { aiStatus().then((s) => setAiOff(!s.enabled)); }, []);
@@ -65,6 +66,7 @@ export default function TryOnPage() {
 
   async function start(file: File | undefined) {
     if (!file || !session) return;
+    if (!(file.type.startsWith("image/") || /\.(heic|heif|jpe?g|png|webp|gif|avif)$/i.test(file.name))) { setError("That isn't a photo. Choose an image (JPG, PNG, HEIC…)."); return; }
     setError(""); setPhase("working"); setStep("Opening photo…");
     try {
       const { processPhotoAI } = await import("@/lib/vision/process");
@@ -146,6 +148,7 @@ export default function TryOnPage() {
     <>
       <input ref={camRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => start(e.target.files?.[0])} />
       <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => start(e.target.files?.[0])} />
+      <input ref={browseRef} type="file" className="hidden" onChange={(e) => { start(e.target.files?.[0]); e.target.value = ""; }} />
     </>
   );
 
@@ -169,6 +172,7 @@ export default function TryOnPage() {
             </button>
           </div>
         )}
+        {!aiOff && <button className="mt-3 text-sm font-medium text-cobalt" onClick={() => browseRef.current?.click()}>Browse files or another gallery app</button>}
         <ErrorNote>{error}</ErrorNote>
         <p className="mt-6 text-sm text-mute">
           It&apos;s shown as a good fit on your body{" "}
