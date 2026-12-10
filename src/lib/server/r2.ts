@@ -71,6 +71,19 @@ export async function copyObject(from: string, to: string) {
   if (!r.ok) throw new Error(`Cloudflare copy failed (${r.status})`);
 }
 
+/**
+ * Set up AND actually working right now. Until Cloudflare answers properly (e.g. a new account
+ * whose address isn't ready yet), the app keeps using Supabase, so nothing breaks.
+ * Checked at most every 5 minutes per server.
+ */
+let health: { ok: boolean; at: number } | null = null;
+export async function r2Ready(): Promise<boolean> {
+  if (!r2Configured()) return false;
+  if (health && Date.now() - health.at < (health.ok ? 600_000 : 300_000)) return health.ok;
+  health = { ok: (await r2Check()) === null, at: Date.now() };
+  return health.ok;
+}
+
 /** Is Cloudflare reachable with these keys? (For the setup check in Me.) */
 export async function r2Check(): Promise<string | null> {
   try {

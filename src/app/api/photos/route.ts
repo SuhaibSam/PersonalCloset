@@ -1,7 +1,7 @@
 import { BUCKET } from "@/lib/constants";
 import { admin, json, requestUser } from "@/lib/server/ai";
 import { inR2, ownPath, readable, signUrls } from "@/lib/server/photos";
-import { copyObject, deleteObject, putObject, r2Configured, signedPut } from "@/lib/server/r2";
+import { copyObject, deleteObject, putObject, r2Ready, signedPut } from "@/lib/server/r2";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -13,9 +13,9 @@ export const maxDuration = 60;
 const DAY = 86_400;
 const MAX = 15_000_000;
 
-/** Is Cloudflare set up? (The app uses Supabase directly until it is.) */
+/** Is Cloudflare set up and working? (The app uses Supabase directly until it is.) */
 export async function GET() {
-  return json({ r2: r2Configured() });
+  return json({ r2: await r2Ready() });
 }
 
 export async function POST(req: Request) {
@@ -34,7 +34,7 @@ export async function POST(req: Request) {
       }
 
       case "upload": {
-        if (!r2Configured()) return json({ error: "Not set up" }, 409);
+        if (!(await r2Ready())) return json({ error: "Cloudflare isn't working right now." }, 409);
         const path = String(body.path ?? ""), type = String(body.type ?? ""), size = Number(body.size);
         if (!ownPath(user.id, path)) return json({ error: "Not allowed" }, 403);
         if (!/^image\/(jpeg|png|webp|gif|avif|heic|heif)$/.test(type) || !Number.isInteger(size) || size <= 0 || size > MAX) return json({ error: "Send a photo under 15 MB." }, 400);
@@ -58,7 +58,7 @@ export async function POST(req: Request) {
       case "copy": {
         const from = String(body.from ?? ""), to = String(body.to ?? "");
         if (!ownPath(user.id, from) || !ownPath(user.id, to)) return json({ error: "Not allowed" }, 403);
-        if (!r2Configured()) {
+        if (!(await r2Ready())) {
           const { error } = await admin().storage.from(BUCKET).copy(from, to);
           return error ? json({ error: error.message }, 500) : json({ ok: true });
         }
