@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { NativeBridge } from "@/components/NativeBridge";
 import "./globals.css";
 import { AuthProvider } from "@/lib/auth";
 
@@ -29,7 +30,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         />
       </head>
       <body className="min-h-dvh">
-        <AuthProvider>{children}</AuthProvider>
+        <AuthProvider>
+          <NativeBridge />
+          {children}
+        </AuthProvider>
       </body>
     </html>
   );

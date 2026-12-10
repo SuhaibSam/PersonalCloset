@@ -1,5 +1,7 @@
 "use client";
 
+import { isNativeApp, shareFileNative } from "./native";
+
 // Turn an outfit "look" (the SVG on screen) into a picture to share on WhatsApp, Instagram…
 
 const blobToDataUrl = (b: Blob) => new Promise<string>((res, rej) => {
@@ -77,6 +79,7 @@ export async function outfitPicture(svg: SVGSVGElement, title: string, subtitle 
 
 /** Open the phone's share sheet with the picture, or download it where sharing files isn't supported. */
 export async function sharePicture(blob: Blob, name: string) {
+  if (isNativeApp()) return shareFileNative(blob, `${name}.png`, name); // Android app: its share sheet
   const file = new File([blob], `${name.replace(/[^\p{L}\p{N} _-]/gu, "").trim() || "outfit"}.png`, { type: "image/png" });
   if (navigator.canShare?.({ files: [file] })) {
     try { await navigator.share({ files: [file], title: name }); } catch { /* closed the share sheet */ }

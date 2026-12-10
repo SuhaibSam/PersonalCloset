@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { isNativeApp, openInBrowser } from "@/lib/native";
 import { supabase } from "@/lib/supabase";
 
 /** "Continue with Google" — Supabase OAuth. Comes back to `next` after sign-in. */
@@ -8,6 +9,17 @@ export function GoogleButton({ next = "/closet", onError }: { next?: string; onE
   const [busy, setBusy] = useState(false);
   async function go() {
     setBusy(true);
+    if (isNativeApp()) {
+      // Google doesn't allow signing in inside apps' web views: sign in in Chrome, then come back
+      const { data, error } = await supabase().auth.signInWithOAuth({
+        provider: "google",
+        options: { redirectTo: "app.hangtag.twa://auth", skipBrowserRedirect: true, queryParams: { prompt: "select_account" } },
+      });
+      if (data?.url) await openInBrowser(data.url);
+      setBusy(false);
+      if (error) onError?.(error.message);
+      return;
+    }
     const { error } = await supabase().auth.signInWithOAuth({
       provider: "google",
       options: { redirectTo: `${location.origin}${next.startsWith("/") ? next : "/closet"}`, queryParams: { prompt: "select_account" } },

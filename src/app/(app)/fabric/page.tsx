@@ -8,6 +8,8 @@ import { useAuth } from "@/lib/auth";
 import { BUCKET } from "@/lib/constants";
 import { categoryFor, GARMENTS, MATERIALS } from "@/lib/designs";
 import { canPickNatively, pickNatively } from "@/lib/appVersion";
+import { isNativeApp } from "@/lib/native";
+import { PhotoPicker } from "@/components/PhotoPicker";
 import { takeHandOff } from "@/lib/handoff";
 import { supabase } from "@/lib/supabase";
 import { bodyOf } from "@/lib/types";
@@ -38,6 +40,7 @@ export default function FabricPage() {
   const fabricRef = useRef<HTMLInputElement>(null);
   const detailRef = useRef<HTMLInputElement>(null);
   const browseRef = useRef<HTMLInputElement>(null);
+  const [gallery, setGallery] = useState<"fabric" | "detail" | null>(null); // the app's own gallery (Android app)
   const resultRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => { aiStatus().then((s) => setAiOff(!s.enabled)); }, []);
@@ -111,6 +114,8 @@ export default function FabricPage() {
       <input ref={fabricRef} type="file" accept="image/*" className="hidden" onChange={(e) => { pick(e.target.files?.[0], "fabric"); e.target.value = ""; }} />
       <input ref={detailRef} type="file" accept="image/*" className="hidden" onChange={(e) => { pick(e.target.files?.[0], "detail"); e.target.value = ""; }} />
       <input ref={browseRef} type="file" className="hidden" onChange={(e) => { pick(e.target.files?.[0], fabricPhoto ? "detail" : "fabric"); e.target.value = ""; }} />
+      <PhotoPicker open={gallery !== null} title={gallery === "detail" ? "Choose the close-up" : "Choose the fabric photo"} onClose={() => setGallery(null)}
+        onOtherApps={() => (gallery === "detail" ? detailRef : fabricRef).current?.click()} onPick={(files) => pick(files[0], gallery ?? "fabric")} />
     </>
   );
 
@@ -129,10 +134,10 @@ export default function FabricPage() {
       <section className="rounded-2xl bg-paper p-5">
         <h2 className="text-lg font-bold">1. Your fabric</h2>
         <div className="mt-3 grid max-w-sm grid-cols-2 gap-3">
-          <button className="stage grid aspect-square w-full place-items-center overflow-hidden rounded-2xl text-sm text-mute shadow-[inset_0_0_0_1px_var(--color-line)]" onClick={() => (!fabricPhoto && canPickNatively() ? pickNatively("/fabric") : fabricRef.current?.click())}>
+          <button className="stage grid aspect-square w-full place-items-center overflow-hidden rounded-2xl text-sm text-mute shadow-[inset_0_0_0_1px_var(--color-line)]" onClick={() => (isNativeApp() ? setGallery("fabric") : !fabricPhoto && canPickNatively() ? pickNatively("/fabric") : fabricRef.current?.click())}>
             {fabricUrl ? <img src={fabricUrl} alt="Fabric" className="h-full w-full object-cover" /> : <span className="px-3 text-center"><b className="block text-ink">Add fabric photo</b>Flat, in daylight, filling the frame</span>}
           </button>
-          <button className="stage grid aspect-square w-full place-items-center overflow-hidden rounded-2xl text-sm text-mute shadow-[inset_0_0_0_1px_var(--color-line)]" onClick={() => detailRef.current?.click()}>
+          <button className="stage grid aspect-square w-full place-items-center overflow-hidden rounded-2xl text-sm text-mute shadow-[inset_0_0_0_1px_var(--color-line)]" onClick={() => (isNativeApp() ? setGallery("detail") : detailRef.current?.click())}>
             {detailUrl ? <img src={detailUrl} alt="Detail" className="h-full w-full object-cover" /> : <span className="px-3 text-center"><b className="block text-ink">Close-up (optional)</b>Embroidery, border or pallu</span>}
           </button>
         </div>

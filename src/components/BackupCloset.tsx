@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useAuth } from "@/lib/auth";
 import { signedUrls, supabase } from "@/lib/supabase";
 import type { Item, Outfit } from "@/lib/types";
+import { isNativeApp, shareFileNative } from "@/lib/native";
 import { ErrorNote } from "./ui";
 
 const AT_ONCE = 6;
@@ -89,6 +90,13 @@ export function BackupCloset() {
 
       const data = await new Promise<Uint8Array>((res, rej) => zip(files, { level: 6 }, (err, out) => (err ? rej(err) : res(out))));
       const blob = new Blob([data as BlobPart], { type: "application/zip" });
+      const zipName = `Hangtag closet ${new Date().toISOString().slice(0, 10)}.zip`;
+      if (isNativeApp()) {
+        // Android app: the share sheet lets you save it to Files or Google Drive, or send it
+        await shareFileNative(blob, zipName, "Save your HangTag backup");
+        setDone(`Ready: ${list.length} pieces (${(blob.size / 1e6).toFixed(1)} MB). Choose where to save it.`);
+        return;
+      }
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
       a.download = `Hangtag closet ${new Date().toISOString().slice(0, 10)}.zip`;

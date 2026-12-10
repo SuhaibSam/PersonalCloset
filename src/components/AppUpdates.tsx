@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { installedAppVersion, isAndroid, isIOS, latestRelease, newer, type Release } from "@/lib/appVersion";
+import { isNativeApp, nativeAppVersion, openInBrowser } from "@/lib/native";
 import { ErrorNote } from "./ui";
 
 /** Me → HangTag app: check for a new Android app on GitHub and download it. */
@@ -21,10 +22,12 @@ export function AppUpdates() {
   }, []);
 
   useEffect(() => {
-    const v = installedAppVersion();
-    setInstalled(v);
-    setPlatform(isAndroid() ? "android" : isIOS() ? "ios" : "other");
-    if (v) check(); // in the app: look for an update straight away
+    (async () => {
+      const v = (await nativeAppVersion()) ?? installedAppVersion();
+      setInstalled(v);
+      setPlatform(isAndroid() ? "android" : isIOS() ? "ios" : "other");
+      if (v) check(); // in the app: look for an update straight away
+    })();
   }, [check]);
 
   const update = installed && release && release.apk && newer(release.version, installed);
@@ -40,7 +43,8 @@ export function AppUpdates() {
             <div className="mt-4 rounded-xl bg-[#e8edff] p-4">
               <p className="font-semibold">Version {release!.version} is available</p>
               {release!.notes && <p className="mt-1 line-clamp-4 whitespace-pre-line text-sm">{release!.notes}</p>}
-              <a href={release!.apk!} className="btn btn-primary mt-3 inline-flex" rel="noreferrer">Download update</a>
+              <a href={release!.apk!} className="btn btn-primary mt-3 inline-flex" rel="noreferrer"
+                onClick={(e) => { if (isNativeApp()) { e.preventDefault(); openInBrowser(release!.apk!); } }}>Download update</a>
               <p className="mt-2 text-xs text-mute">Your phone downloads HangTag.apk. Open it from the notification and tap <b>Update</b>. Your closet and login stay as they are.</p>
             </div>
           ) : checked ? (

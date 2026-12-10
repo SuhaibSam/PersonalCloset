@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { PageTitle, Spinner } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { handOff } from "@/lib/handoff";
+import { takeCollectedShare } from "@/lib/native";
 
 type Shared = { files: File[]; urls: string[]; title: string; text: string; link: string };
 
@@ -22,7 +23,14 @@ export default function SharePage() {
     const q = new URLSearchParams(location.search);
     setMissed(q.has("missed") || q.has("failed"));
     (async () => {
-      // shared from the HangTag Android app: the photos wait on the server under a one-time code
+      // shared into the HangTag app (2.0+): already collected from the phone
+      if (q.has("native")) {
+        const { files, text } = takeCollectedShare();
+        if (files.length) { setShared({ files, urls: files.map((f) => URL.createObjectURL(f)), title: "", text: "", link: "" }); return; }
+        if (text) { setShared({ files: [], urls: [], title: "", text, link: text.match(/https?:\/\/\S+/)?.[0] ?? text }); return; }
+        setShared(null); return;
+      }
+      // shared from the HangTag Android app 1.x: the photos wait on the server under a one-time code
       const code = q.get("inbox");
       const to = q.get("to");
       if (to && /^\/(add|tryon|fabric)$/.test(to)) setForward({ to, mode: q.get("mode") ?? undefined });
@@ -58,6 +66,17 @@ export default function SharePage() {
       } catch { setShared(null); }
     })();
   }, [session]);
+
+  // another share arrives while this page is open (Android app)
+  useEffect(() => {
+    const again = () => {
+      const { files, text } = takeCollectedShare();
+      if (files.length) setShared({ files, urls: files.map((f) => URL.createObjectURL(f)), title: "", text: "", link: "" });
+      else if (text) setShared({ files: [], urls: [], title: "", text, link: text.match(/https?:\/\/\S+/)?.[0] ?? text });
+    };
+    window.addEventListener("hangtag-shared", again);
+    return () => window.removeEventListener("hangtag-shared", again);
+  }, []);
 
   // photos picked with "Choose photos" in the app go straight back to that page
   useEffect(() => {

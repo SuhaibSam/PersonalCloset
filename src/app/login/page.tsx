@@ -17,7 +17,7 @@ function LoginForm() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState(params.get("error") ?? ""); // e.g. back from a cancelled Google sign-in in the app
   const [sent, setSent] = useState(false);
 
   useEffect(() => {

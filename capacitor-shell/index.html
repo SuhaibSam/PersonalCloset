@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>HangTag</title>
+  <style>
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #eceef1; color: #1b2130;
+           font: 16px/1.5 system-ui, sans-serif; text-align: center; padding: 24px; box-sizing: border-box; }
+    h1 { font-size: 28px; margin: 16px 0 8px; } p { color: #646b80; margin: 0 0 20px; }
+    button { font: inherit; font-weight: 600; background: #1b2130; color: #fff; border: 0; border-radius: 999px; padding: 12px 24px; }
+  </style>
+</head>
+<body>
+  <div>
+    <svg viewBox="0 0 512 512" width="72" height="72" aria-hidden="true"><path d="M96 256 208 128h196a12 12 0 0 1 12 12v232a12 12 0 0 1-12 12H208z" fill="#ead9b2"/><circle cx="214" cy="256" r="26" fill="#1b2130"/></svg>
+    <h1>You're offline</h1>
+    <p>HangTag needs the internet. Check your connection and try again.</p>
+    <button onclick="location.reload()">Try again</button>
+  </div>
+</body>
+</html>

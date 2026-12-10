@@ -10,6 +10,8 @@ import { BUCKET, categoryLabel, type CategoryId } from "@/lib/constants";
 import { supabase } from "@/lib/supabase";
 import { displayPath, type Item } from "@/lib/types";
 import { canPickNatively, pickNatively } from "@/lib/appVersion";
+import { isNativeApp } from "@/lib/native";
+import { PhotoPicker } from "@/components/PhotoPicker";
 import { takeHandOff } from "@/lib/handoff";
 import { useSignedUrls } from "@/lib/useSignedUrls";
 import type { Candidate } from "@/lib/vision/process";
@@ -50,6 +52,7 @@ export default function TryOnPage() {
   const camRef = useRef<HTMLInputElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const browseRef = useRef<HTMLInputElement>(null);
+  const [gallery, setGallery] = useState(false); // the app's own gallery (Android app)
   const look = useRef<HTMLDivElement>(null);
 
   useEffect(() => { aiStatus().then((s) => setAiOff(!s.enabled)); }, []);
@@ -150,6 +153,8 @@ export default function TryOnPage() {
       <input ref={camRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => start(e.target.files?.[0])} />
       <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => start(e.target.files?.[0])} />
       <input ref={browseRef} type="file" className="hidden" onChange={(e) => { start(e.target.files?.[0]); e.target.value = ""; }} />
+      <PhotoPicker open={gallery} title="Choose the photo or screenshot" onClose={() => setGallery(false)} onOtherApps={() => browseRef.current?.click()}
+        onPick={(files) => start(files[0])} />
     </>
   );
 
@@ -167,7 +172,7 @@ export default function TryOnPage() {
               <span className="block font-display text-lg font-bold">Take a photo</span>
               <span className="text-sm text-white/75">Of the piece on its hanger or on a mannequin.</span>
             </button>
-            <button className="rounded-2xl bg-paper p-5 text-left shadow-[inset_0_0_0_1px_var(--color-line)] hover:shadow-[inset_0_0_0_1px_var(--color-ink)]" onClick={() => (canPickNatively() ? pickNatively("/tryon") : fileRef.current?.click())}>
+            <button className="rounded-2xl bg-paper p-5 text-left shadow-[inset_0_0_0_1px_var(--color-line)] hover:shadow-[inset_0_0_0_1px_var(--color-ink)]" onClick={() => (isNativeApp() ? setGallery(true) : canPickNatively() ? pickNatively("/tryon") : fileRef.current?.click())}>
               <span className="block font-display text-lg font-bold">Use a screenshot</span>
               <span className="text-sm text-mute">From a shopping website or app.</span>
             </button>

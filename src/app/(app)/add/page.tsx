@@ -2,6 +2,8 @@
 
 import { takeHandOffWith } from "@/lib/handoff";
 import { canPickNatively, pickNatively } from "@/lib/appVersion";
+import { isNativeApp } from "@/lib/native";
+import { PhotoPicker } from "@/components/PhotoPicker";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -34,6 +36,8 @@ export default function AddPage() {
   const cameraRef = useRef<HTMLInputElement>(null);
   const filesRef = useRef<HTMLInputElement>(null);
   const browseRef = useRef<HTMLInputElement>(null);
+  const [gallery, setGallery] = useState(false); // the app's own gallery (Android app)
+  const choosePhotos = () => (isNativeApp() ? setGallery(true) : canPickNatively() ? pickNatively("/add", { mode, multiple: true }) : filesRef.current?.click());
 
   const [pref, setPref] = useState<DetectorPref>("full");
   const [active, setActive] = useState<DetectorPref | null>("full");
@@ -280,6 +284,8 @@ export default function AddPage() {
       <input ref={filesRef} type="file" accept="image/*" multiple className="hidden" onChange={onFiles} />
       {/* no "accept": Android shows its full chooser (Files, gallery apps…) instead of the photo picker */}
       <input ref={browseRef} type="file" multiple className="hidden" onChange={onFiles} />
+      <PhotoPicker open={gallery} multiple title="Add clothes" onClose={() => setGallery(false)} onOtherApps={() => browseRef.current?.click()}
+        onPick={(files) => run(files)} />
       <input ref={labelRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={onLabelPhoto} />
       <input ref={backRef} type="file" accept="image/*" className="hidden" onChange={onBackPhoto} />
     </>
@@ -308,7 +314,7 @@ export default function AddPage() {
         </fieldset>
         <div className="flex flex-wrap gap-3">
           <button className="btn btn-primary !px-6 !py-3" onClick={() => cameraRef.current?.click()}>Take a photo</button>
-          <button className="btn btn-ghost !px-6 !py-3" onClick={() => (canPickNatively() ? pickNatively("/add", { mode, multiple: true }) : filesRef.current?.click())}>Choose photos</button>
+          <button className="btn btn-ghost !px-6 !py-3" onClick={choosePhotos}>Choose photos</button>
         </div>
         <button className="mt-3 text-sm font-medium text-cobalt" onClick={() => browseRef.current?.click()}>Browse files</button>
         {phase === "pick" && error && <div className="mt-3"><ErrorNote>{error}</ErrorNote></div>}
@@ -380,7 +386,7 @@ export default function AddPage() {
   return (
     <>
       {inputs}
-      <PageTitle action={<button className="btn btn-ghost" disabled={busy} onClick={() => filesRef.current?.click()}>+ More photos</button>}>
+      <PageTitle action={<button className="btn btn-ghost" disabled={busy} onClick={() => (isNativeApp() ? setGallery(true) : filesRef.current?.click())}>+ More photos</button>}>
         {cands.length ? `Found ${cands.length} item${cands.length === 1 ? "" : "s"}` : "Nothing found yet"}
       </PageTitle>
 

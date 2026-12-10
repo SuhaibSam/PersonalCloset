@@ -1,0 +1,24 @@
+{
+  "appId": "app.hangtag.twa",
+  "appName": "HangTag",
+  "webDir": "capacitor-shell",
+  "server": {
+    "url": "https://personalcloset.vercel.app/closet",
+    "errorPath": "index.html",
+    "androidScheme": "https"
+  },
+  "android": {
+    "path": "app-android",
+    "allowMixedContent": false,
+    "captureInput": false,
+    "webContentsDebuggingEnabled": false,
+    "appendUserAgent": "HangTagApp"
+  },
+  "plugins": {
+    "SystemBars": {
+      "style": "LIGHT",
+      "insetsHandling": "native"
+    }
+  },
+  "backgroundColor": "#eceef1"
+}

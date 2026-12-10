@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">HangTag</string>
+    <string name="title_activity_main">HangTag</string>
+    <string name="package_name">app.hangtag.twa</string>
+    <string name="custom_url_scheme">app.hangtag.twa</string>
+</resources>
