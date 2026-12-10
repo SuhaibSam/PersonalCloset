@@ -6,6 +6,7 @@ import { CX, WIDTH, type OutfitAvatarOptions } from "./config";
 import { measure, type Measure } from "./measure";
 import { buildLook, type Draw } from "./rules";
 import { useWearerShape } from "./shape";
+import { useWarped } from "./warp";
 
 type Props = {
   items: Item[]; // in the order they were added to the outfit
@@ -120,8 +121,10 @@ export function AvatarView({ items, urls, pathOf, options = {}, onOptions, compa
   );
 }
 
-function Piece({ d, url, id, shadow }: { d: Draw; url: string; id: string; shadow: string }) {
+function Piece({ d, url: original, id, shadow }: { d: Draw; url: string; id: string; shadow: string }) {
+  const url = useWarped(original, d.warp);
   const { x, y, w, h } = d.rect;
+  if (!url) return null;
   const flip = d.flip ? `translate(${2 * (x + w / 2)} 0) scale(-1 1)` : undefined;
   return (
     <g filter={`url(#${shadow})`}>

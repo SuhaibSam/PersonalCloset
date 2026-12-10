@@ -28,7 +28,14 @@ export type Draw = {
   clipRect?: Rect; // only show this part (body of an under-layer)
   clipPath?: string; // only show inside this SVG path (a tucked-in top)
   flip?: boolean; // mirror horizontally (shoes all point the same way)
+  warp?: Warp; // a hijab's drape widened to cover the shoulders (the head is left as it is)
 };
+
+/**
+ * Stretch the picture sideways below row `from` (picture px), easing in to `sx` by row `to`,
+ * around column `cx`. The drawn picture is `sx` times as wide as the original.
+ */
+export type Warp = { from: number; to: number; sx: number; cx: number };
 
 /** Accessories shown as tiles beside the outfit (like "shop the look"). */
 export type Tile = { item: Item; big: boolean };
@@ -88,18 +95,17 @@ function place(m: Measure, target: number, measured: number, img: { x: number; y
  * the collar, sized by the width of the head, so the drape falls over the top or dress.
  * A scarf or shayla with no face opening: its narrow head part sits on the head.
  */
-function fitHijab(mm: Measure): { rect: Rect; clipPath?: string } {
+function fitHijab(mm: Measure): { rect: Rect; clipPath?: string; warp?: Warp } {
   const H = mm.box.y1 - mm.box.y0;
-  const FACE = S * 0.3; // the face showing through the opening
-  const HEAD = S * 0.5; // head width with the fabric wrapped around it (a bare head is ≈ 0.37 of the shoulders)
-  const CHIN = COLLAR - S * 0.03; // just above the back of the collar
-  const HEAD_TOP = COLLAR - S * 0.52;
+  const FACE = S * 0.3; // width of the face showing through the opening
+  const HEAD = S * 0.46; // head with the fabric around it (no opening to measure)
+  const CHIN = COLLAR - S * 0.1; // the chin, a neck's length above the collar
 
   // The face opening: rows near the top where the middle is empty (or white) but there's
   // fabric on both sides. Tried see-through first, then counting white as empty.
   const face = (dark: boolean) => {
     const cx = (mm.box.x0 + mm.box.x1) / 2;
-    let top = -1, bottom = -1, widest = 0, hole = 0, mid = cx;
+    let top = -1, bottom = -1, hole = 0, mid = cx;
     for (let i = 0; i <= 80; i++) {
       const y = mm.box.y0 + (H * 0.6 * i) / 80;
       const runs = dark ? mm.darkRunsAt(y) : mm.runsAt(y);
@@ -108,78 +114,65 @@ function fitHijab(mm: Measure): { rect: Rect; clipPath?: string } {
       if (!across && leftOf.length && rightOf.length) {
         if (top < 0) top = y;
         bottom = y;
-        const l = leftOf[0].l, r = rightOf[rightOf.length - 1].r;
         const hl = leftOf[leftOf.length - 1].r, hr = rightOf[0].l;
         if (hr - hl > hole) { hole = hr - hl; mid = (hl + hr) / 2; }
-        if (r - l > widest) widest = r - l;
       } else if (top >= 0) break; // the opening has ended (chin)
     }
-    return top >= 0 && bottom - top > H * 0.05 ? { bottom, widest, hole, mid } : null;
+    return top >= 0 && bottom - top > H * 0.05 ? { bottom, hole, mid } : null;
   };
   const f = face(false) ?? face(true);
 
-  let s: number, rect: Rect, headW = 0;
+  // 1. Scale: by the HEAD only (the face opening, or the head part), so the head is always
+  //    in proportion, however the fabric happens to be arranged below it.
+  let s: number, cx: number, y: number, chin: number, headW = 0;
   if (f) {
-    // Size it by the face opening (a face is ≈ 0.3 of the shoulder width); the fabric
-    // around it can already be spreading into the drape, so it is a poor ruler.
-    s = Math.min(FACE / Math.max(1, f.hole), (S * 0.85) / Math.max(1, f.widest)); // …but no giant heads
-    rect = { x: CX - f.mid * s, y: CHIN - f.bottom * s, w: mm.w * s, h: mm.h * s };
+    s = FACE / Math.max(1, f.hole);
+    cx = f.mid; chin = f.bottom;
+    y = CHIN - f.bottom * s;
   } else {
-    // No face opening: the head is the top part, until the fabric flares out over the shoulders.
-    let head = 0, at = mm.box.y0;
+    // no face opening: the head is the top part, until the fabric flares out over the shoulders
+    let head = 0, at = mm.box.y0, end = mm.box.y0 + H * 0.5;
     for (let i = 1; i <= 50; i++) {
-      const y = mm.box.y0 + (H * 0.5 * i) / 50;
-      const w = mm.rowWidthAt(y);
-      if (i > 6 && head > 0 && w > head * 1.3) break; // the drape starts here
-      if (w > head) { head = w; at = y; }
+      const yy = mm.box.y0 + (H * 0.5 * i) / 50;
+      const w = mm.rowWidthAt(yy);
+      if (i > 6 && head > 0 && w > head * 1.3) { end = yy; break; } // the drape starts here
+      if (w > head) { head = w; at = yy; }
     }
     s = HEAD / Math.max(1, head);
-    headW = head;
-    const run = mm.runAt((at - mm.box.y0) / Math.max(1, H));
-    rect = { x: CX - mid(run) * s, y: HEAD_TOP - mm.box.y0 * s, w: mm.w * s, h: mm.h * s };
+    cx = mid(mm.runAt((at - mm.box.y0) / Math.max(1, H)));
+    chin = end; headW = head;
+    y = CHIN + S * 0.04 - end * s; // where the drape starts ≈ under the chin
+
   }
-  // A worn hijab drapes over the shoulders: if it would end up narrower than them, grow it
-  // (but never make the head more than ~0.6 of the shoulder width). Never absurdly large either.
-  const width = (mm.box.x1 - mm.box.x0) * s;
-  let k = width < S * 0.98 ? Math.min((S * 0.98) / width, 1.4) : width > S * 1.9 ? (S * 1.9) / width : 1;
-  if (k !== 1) {
-    const ax = CX, ay = f ? CHIN : HEAD_TOP; // scale around the anchor point
-    rect = { x: ax - (ax - rect.x) * k, y: ay - (ay - rect.y) * k, w: rect.w * k, h: rect.h * k };
-  }
-  // The drape has to cover the shoulders: at the shoulder line it should be at least as wide
-  // as them. If it only gets that wide lower down, lift it (a little: the head mustn't float).
-  let lift = 0;
-  {
-    // tops are drawn a bit wider than the shoulders (the sleeve caps): aim past them
-    const want = S * 1.18, full = (mm.box.x1 - mm.box.x0) * (rect.w / mm.w);
-    if (full < want) {
-      const g = Math.min(want / full, 1.3), ax = CX, ay = f ? CHIN : HEAD_TOP;
-      rect = { x: ax - (ax - rect.x) * g, y: ay - (ay - rect.y) * g, w: rect.w * g, h: rect.h * g };
-      k *= g;
-    }
-    const sc = rect.w / mm.w, need = Math.min(S * 1.12, (mm.box.x1 - mm.box.x0) * sc * 0.95);
-    const imgY = (ly: number) => (ly - rect.y) / sc;
-    if (mm.rowWidthAt(imgY(SHOULDER)) * sc < need) {
-      const step = Math.max(1, (mm.box.y1 - mm.box.y0) / 160);
-      for (let y = Math.max(mm.box.y0, imgY(COLLAR)); y <= mm.box.y1; y += step) {
-        if (mm.rowWidthAt(y) * sc >= need) { lift = Math.max(0, Math.min(rect.y + y * sc - SHOULDER, S * 0.22)); break; }
-      }
-      rect = { ...rect, y: rect.y - lift };
-    }
-  }
-  if (f || !headW) return { rect };
+  // never absurd: a mis-read opening mustn't make a giant (or a doll-sized) hijab
+  const whole = (mm.box.x1 - mm.box.x0) * s;
+  if (whole > S * 2) { s *= (S * 2) / whole; y = f ? CHIN - f.bottom * s : CHIN + S * 0.04 - chin * s; }
+
+  // 2. The drape must cover the shoulders (and the sleeve caps of whatever is under it).
+  //    If the fabric there is narrower, widen ONLY the drape: rows below the chin are
+  //    stretched sideways, easing in from the chin, so the head keeps its size.
+  const need = S * 1.16;
+  const toY = Math.max(chin + 1, (SHOULDER - y) / s); // image row at the shoulder line
+  let there = 0;
+  for (let i = 0; i <= 8; i++) there = Math.max(there, mm.rowWidthAt(toY + (i * S * 0.12) / 8 / s));
+  const sx = there * s >= need ? 1 : Math.min(need / Math.max(1, there * s), 1.8);
+
+  const rect: Rect = { x: CX - cx * sx * s, y, w: mm.w * sx * s, h: mm.h * s };
+  const warp: Warp | undefined = sx > 1.01 ? { from: chin, to: toY, sx, cx } : undefined;
+  if (f) return { rect, warp };
+
   // No opening in the photo (the inside of the hijab fills the face, as on an invisible
   // mannequin): cut an oval where the face would show, so it reads as worn, not as a hood.
-  const hw = headW * s * k;
-  const top = HEAD_TOP - lift + hw * 0.12;
+  const hw = headW * s;
+  const top = y + mm.box.y0 * s + hw * 0.12;
   // the chin stays above the collar, so the neckline underneath never shows through
   const fh = Math.min(hw * 0.58 * 1.38, COLLAR - S * 0.03 - top), fw = fh / 1.38;
-  if (fh < S * 0.12) return { rect };
-  const fx = CX, fy = top + fh / 2;
+  if (fh < S * 0.12) return { rect, warp };
+  const fy = top + fh / 2;
   const clipPath =
     `M${rect.x - 5} ${rect.y - 5}H${rect.x + rect.w + 5}V${rect.y + rect.h + 5}H${rect.x - 5}Z ` +
-    `M${fx - fw / 2} ${fy}a${fw / 2} ${fh / 2} 0 1 0 ${fw} 0a${fw / 2} ${fh / 2} 0 1 0 ${-fw} 0Z`;
-  return { rect, clipPath };
+    `M${CX - fw / 2} ${fy}a${fw / 2} ${fh / 2} 0 1 0 ${fw} 0a${fw / 2} ${fh / 2} 0 1 0 ${-fw} 0Z`;
+  return { rect, clipPath, warp };
 }
 
 /** Where the item itself (not the transparent margin) ends up. */
