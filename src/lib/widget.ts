@@ -5,6 +5,7 @@ import { supabase } from "./supabase";
 import { downloadPhoto } from "./photos";
 import { localDay } from "./wear";
 import { displayPath, type Item, type Outfit } from "./types";
+import { signedUrls } from "./supabase";
 
 // The Android home-screen widget (app 2.3+): today's and tomorrow's planned outfits.
 // Sent to the app when HangTag opens, comes back to the front, or outfits change. The widget
@@ -27,7 +28,7 @@ const loadImage = (blob: Blob) => new Promise<HTMLImageElement>((res, rej) => {
   img.src = URL.createObjectURL(blob);
 });
 
-/** The outfit's board (pieces where they were placed), on white, 480×640. */
+/** The outfit's board (pieces where they were placed), on white, 480×640. Used if the look can't be drawn. */
 async function boardPicture(o: Outfit, items: Record<string, Item>): Promise<string> {
   const W = 480, H = 640;
   const c = document.createElement("canvas");
@@ -47,6 +48,71 @@ async function boardPicture(o: Outfit, items: Record<string, Item>): Promise<str
     URL.revokeObjectURL(img.src);
   });
   return toBase64(await new Promise<Blob>((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error("no picture"))), "image/png")));
+}
+
+const toDataUrl = (blob: Blob) => new Promise<string>((res, rej) => {
+  const r = new FileReader();
+  r.onload = () => res(String(r.result));
+  r.onerror = () => rej(r.error);
+  r.readAsDataURL(blob);
+});
+
+/**
+ * The outfit on the mannequin, exactly like its card on Outfits: the same view is drawn off-screen,
+ * and once every piece is in place, turned into a 480×640 picture.
+ */
+async function lookPicture(o: Outfit, items: Record<string, Item>): Promise<string> {
+  const [{ createRoot }, { createElement }, { AvatarView, AVATAR_ENABLED }] = await Promise.all([
+    import("react-dom/client"), import("react"), import("@/features/avatar"),
+  ]);
+  if (!AVATAR_ENABLED) throw new Error("no look");
+  const pieces = o.layout.map((l) => items[l.item_id]).filter(Boolean);
+  const urls = await signedUrls(pieces.map(displayPath));
+  const host = document.createElement("div");
+  host.className = "stage";
+  host.setAttribute("aria-hidden", "true");
+  host.style.cssText = "position:fixed;left:-10000px;top:0;width:480px;height:640px;display:grid;place-items:center;pointer-events:none";
+  document.body.appendChild(host);
+  const root = createRoot(host);
+  try {
+    root.render(createElement(AvatarView, { compact: true, className: "max-h-full w-full", items: pieces, urls, pathOf: displayPath, options: o.avatar ?? {}, wearer: o.owner_id }));
+    // wait until the pieces stop changing (each is measured and placed), up to 10 s
+    let last = -1, steady = 0;
+    for (let t = 0; t < 100 && steady < 6; t++) {
+      await new Promise((r) => setTimeout(r, 100));
+      const n = host.querySelectorAll("svg image").length;
+      steady = n > 0 && n === last ? steady + 1 : 0;
+      last = n;
+    }
+    const svg = host.querySelector("svg");
+    if (!svg || !last) throw new Error("no look");
+    const clone = svg.cloneNode(true) as SVGSVGElement;
+    await Promise.all([...clone.querySelectorAll("image")].map(async (im) => {
+      const href = im.getAttribute("href");
+      if (!href || href.startsWith("data:")) return;
+      const b = await (await fetch(href)).blob();
+      im.setAttribute("href", await toDataUrl(b));
+    }));
+    const vb = svg.viewBox.baseVal;
+    const W = 480, H = 640, pad = 16;
+    const scale = Math.min((W - pad * 2) / vb.width, (H - pad * 2) / vb.height);
+    const dw = vb.width * scale, dh = vb.height * scale;
+    clone.setAttribute("width", String(Math.round(dw)));
+    clone.setAttribute("height", String(Math.round(dh)));
+    clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+    const img = new Image();
+    img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(new XMLSerializer().serializeToString(clone));
+    await img.decode();
+    const c = document.createElement("canvas");
+    c.width = W; c.height = H;
+    const ctx = c.getContext("2d")!;
+    ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, W, H);
+    ctx.drawImage(img, (W - dw) / 2, (H - dh) / 2, dw, dh);
+    return toBase64(await new Promise<Blob>((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error("no picture"))), "image/png")));
+  } finally {
+    root.unmount();
+    host.remove();
+  }
 }
 
 /** Send today's and tomorrow's outfits to the widget (no-op on the website or older app versions). */
@@ -73,7 +139,8 @@ export function updateWidget(force = false): Promise<void> {
         date: o.planned_for!,
         title: o.title,
         subtitle: [o.event || o.occasion, (o.people ?? []).length ? `with ${(o.people ?? []).join(", ")}` : ""].filter(Boolean).join(", "),
-        image: await boardPicture(o, items).catch(() => ""),
+        // on the mannequin, like its card; the board if that can't be drawn
+        image: await lookPicture(o, items).catch(() => boardPicture(o, items)).catch(() => ""),
       })));
       await HangTag.setWidget({ days, signedIn: true });
     } catch { /* an older app without the widget, or offline: nothing to do */ }

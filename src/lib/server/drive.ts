@@ -149,6 +149,27 @@ class Drive {
     if (!r.ok) throw new Error(`Couldn't update the backup in Google Drive (${r.status})`);
     return true;
   }
+  /** Every file HangTag made in this Drive (drive.file only ever shows those). */
+  async listAll() {
+    const out: { id: string; name: string; mimeType: string; parents?: string[]; modifiedTime?: string }[] = [];
+    let page = "";
+    do {
+      const u = new URL(`${DRIVE}/files`);
+      u.search = new URLSearchParams({ q: "trashed=false", pageSize: "1000", spaces: "drive", fields: "nextPageToken,files(id,name,mimeType,parents,modifiedTime)", ...(page ? { pageToken: page } : {}) }).toString();
+      const r = await this.call(u.toString());
+      if (!r.ok) throw new Error(`Couldn't read Google Drive (${r.status})`);
+      const j = await r.json();
+      out.push(...(j.files ?? []));
+      page = j.nextPageToken ?? "";
+    } while (page && out.length < 50_000);
+    return out;
+  }
+  async download(id: string) {
+    const r = await this.call(`${DRIVE}/files/${encodeURIComponent(id)}?alt=media`);
+    if (r.status === 404) return null;
+    if (!r.ok) throw new Error(`Couldn't read from Google Drive (${r.status})`);
+    return { data: Buffer.from(await r.arrayBuffer()), type: r.headers.get("content-type") ?? "application/octet-stream" };
+  }
   /** Move/rename (a piece was renamed, so its folder name changed). */
   async move(id: string, name: string, to: string, from: string) {
     const r = await this.call(`${DRIVE}/files/${encodeURIComponent(id)}?addParents=${encodeURIComponent(to)}&removeParents=${encodeURIComponent(from)}&fields=id`, {
@@ -156,6 +177,69 @@ class Drive {
     });
     return r.ok;
   }
+}
+
+const FOLDER = "application/vnd.google-apps.folder";
+export type Tree = Map<string, { id: string; folder: boolean; parent: string }>; // "photos/Blue shirt 1a2b3c/cut-out.png" → file
+
+/**
+ * The "HangTag backup" folder in this Drive and everything in it, by path. Finds it even when
+ * HangTag doesn't know it (a new account, or after reconnecting): the newest one with closet.json.
+ */
+async function findBackup(drive: Drive, known?: string | null): Promise<{ root: string; tree: Tree } | null> {
+  const all = await drive.listAll();
+  const byId = new Map(all.map((f) => [f.id, f]));
+  const pathOf = (id: string): { root: string; path: string } | null => {
+    const parts: string[] = [];
+    let f = byId.get(id);
+    while (f) {
+      const parent = f.parents?.[0];
+      if (!parent || !byId.has(parent)) return f.mimeType === FOLDER && f.name === "HangTag backup" ? { root: f.id, path: parts.join("/") } : null;
+      parts.unshift(f.name);
+      f = byId.get(parent);
+    }
+    return null;
+  };
+  const trees = new Map<string, Tree>();
+  for (const f of all) {
+    const at = pathOf(f.id);
+    if (!at || !at.path) continue;
+    if (!trees.has(at.root)) trees.set(at.root, new Map());
+    trees.get(at.root)!.set(at.path, { id: f.id, folder: f.mimeType === FOLDER, parent: f.parents![0] });
+  }
+  if (known && byId.has(known)) return { root: known, tree: trees.get(known) ?? new Map() };
+  const withList = [...trees.entries()].filter(([, t]) => t.has("closet.json"))
+    .sort(([a], [b]) => (byId.get(b)!.modifiedTime ?? "").localeCompare(byId.get(a)!.modifiedTime ?? ""));
+  if (withList.length) return { root: withList[0][0], tree: withList[0][1] };
+  return null;
+}
+
+/** Google Drive for this person (their own permission). */
+async function driveFor(userId: string) {
+  const { data: row } = await admin().from("drive_backups").select("*").eq("user_id", userId).maybeSingle<BackupRow>();
+  if (!row) throw new DriveGone("Connect Google Drive first.");
+  const refresh = unseal(row.token);
+  if (!refresh) throw new DriveGone("Connect Google Drive again.");
+  return { drive: new Drive(await accessToken(refresh)), row };
+}
+
+/** For "Restore from Google Drive": the backup's closet.json, and every file in it by path. */
+export async function backupManifest(userId: string) {
+  const { drive, row } = await driveFor(userId);
+  const found = await findBackup(drive, row.folder_id);
+  const list = found?.tree.get("closet.json");
+  if (!found || !list) return null;
+  const json = await drive.download(list.id);
+  if (!json) return null;
+  const files: Record<string, string> = {};
+  for (const [path, f] of found.tree) if (!f.folder && path !== "closet.json") files[path] = f.id;
+  return { json: json.data.toString("utf8"), files };
+}
+
+/** One file of the backup. (drive.file means this can only ever be a file HangTag made in their own Drive.) */
+export async function backupFile(userId: string, id: string) {
+  const { drive } = await driveFor(userId);
+  return drive.download(id);
 }
 
 // ── The backup ───────────────────────────────────────────────────────────────
@@ -186,10 +270,14 @@ export async function runBackup(userId: string, deadline: number): Promise<Progr
     if (!refresh) throw new DriveGone("Connect Google Drive again to keep backing up.");
     const drive = new Drive(await accessToken(refresh));
 
-    // the "HangTag backup" folder (made again if it was deleted)
+    // the "HangTag backup" folder: the known one, else one already in the Drive (from before
+    // reconnecting, or another account), else a new one
     let root = row.folder_id;
+    let adopt: Tree | null = null;
     if (!root || !(await drive.alive(root))) {
-      root = await drive.folder("HangTag backup");
+      const found = await findBackup(drive);
+      root = found?.root ?? await drive.folder("HangTag backup");
+      adopt = found?.tree ?? null;
       state = {};
       await save({ folder_id: root, state });
     }
@@ -212,6 +300,14 @@ export async function runBackup(userId: string, deadline: number): Promise<Progr
       db.from("profiles").select("username, display_name").eq("id", userId).maybeSingle(),
     ]);
     const { jobs, itemFolders, designFolders } = photoJobs((items ?? []) as Item[], (designs ?? []) as Design[], false);
+    if (adopt) {
+      // pick up what's already there, so nothing is copied twice
+      for (const [path, f] of adopt) {
+        if (f.folder) folders[path] = f.id;
+        else if (["closet.json", "closet.csv", "READ ME.txt"].includes(path)) texts[path] = f.id;
+      }
+      for (const j of jobs) { const f = adopt.get(j.name); if (f && !f.folder) files[j.path] = { id: f.id, name: j.name, parent: f.parent }; }
+    }
     const todo = jobs.filter((j) => files[j.path]?.name !== j.name);
     let copied = 0, failed = 0, i = 0, sinceSave = 0;
 
@@ -241,6 +337,12 @@ export async function runBackup(userId: string, deadline: number): Promise<Progr
     if (left > 0) {
       await save({ state, last_error: null });
       return { done: false, copied, total: jobs.length, left, failed };
+    }
+
+    // an empty closet never replaces a backup (e.g. a new account, before restoring from it)
+    if (!(items ?? []).length && !(outfits ?? []).length && !(designs ?? []).length && texts["closet.json"]) {
+      await save({ state, last_done_at: new Date().toISOString(), last_error: null });
+      return { done: true, copied, total: 0, left: 0, failed };
     }
 
     // everything's copied: now the lists (they say which photos belong to which piece)

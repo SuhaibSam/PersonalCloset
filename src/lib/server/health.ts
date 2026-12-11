@@ -11,7 +11,7 @@ export type Check = { name: string; ok: boolean; detail: string; optional?: bool
 
 const TABLES = [
   "profiles", "items", "outfits", "friendships", "partnerships", "invites", "body_profiles", "designs",
-  "ai_usage", "ai_limits", "ai_settings", "ai_wallet", "push_tokens", "push_sent", "photos_r2", "outfit_wears", "drive_backups",
+  "ai_usage", "ai_limits", "ai_settings", "ai_wallet", "push_tokens", "push_sent", "photos_r2", "outfit_wears", "drive_backups", "user_prefs",
 ];
 
 export async function runChecks(): Promise<Check[]> {

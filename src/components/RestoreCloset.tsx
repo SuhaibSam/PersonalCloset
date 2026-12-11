@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
 import { uploadPhoto } from "@/lib/photos";
@@ -20,8 +20,7 @@ const KNOWN = new Set<string>(CATEGORIES.map((c) => c.id));
 
 type Backup = { items: (Item & { photo_folder?: string })[]; outfits: Outfit[]; designs?: (Design & { design_folder?: string })[]; wears?: OutfitWear[] };
 type Plan = {
-  files: Record<string, Uint8Array>;
-  prefix: string; // where closet.json sits inside the zip (in case the zip was re-zipped inside a folder)
+  source: Source; // the zip, or the backup in Google Drive
   newItems: Backup["items"];
   newOutfits: Outfit[];
   newDesigns: NonNullable<Backup["designs"]>;
@@ -30,6 +29,14 @@ type Plan = {
   skipped: number;
   skippedOutfits: number;
 };
+
+/** Where the backup's files come from: a zip on the phone, or the "HangTag backup" folder in Google Drive. */
+type Source = { has: (name: string) => boolean; get: (name: string) => Promise<Uint8Array | null>; where: "zip" | "drive" };
+
+async function driveCall(body: object) {
+  const { data: { session } } = await supabase().auth.getSession();
+  return fetch("/api/drive", { method: "POST", headers: { authorization: `Bearer ${session?.access_token ?? ""}`, "content-type": "application/json" }, body: JSON.stringify(body) });
+}
 
 const str = (v: unknown, max = 500) => (typeof v === "string" ? v.slice(0, max) : null);
 const strs = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string").slice(0, 30).map((x) => x.slice(0, 60)) : []);
@@ -43,7 +50,14 @@ export function RestoreCloset() {
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [error, setError] = useState("");
   const [done, setDone] = useState("");
+  const [drive, setDrive] = useState(false); // Google Drive connected: restore straight from it
+  useEffect(() => {
+    if (!session) return;
+    supabase().auth.getSession().then(({ data }) => fetch("/api/drive", { headers: { authorization: `Bearer ${data.session?.access_token ?? ""}` } }))
+      .then((r) => r.json()).then((j) => setDrive(Boolean(j?.connected))).catch(() => {});
+  }, [session]);
 
+  /** A zip from Download my closet (or a backup folder downloaded from Drive, which Drive zips). */
   async function open(file: File | undefined) {
     if (!file || !session) return;
     setError(""); setDone(""); setPlan(null); setReading(true);
@@ -54,8 +68,54 @@ export function RestoreCloset() {
         .catch(() => { throw new Error("That file isn't a zip. Choose the zip you got from Download my closet."); });
       const json = Object.keys(files).filter((k) => k === "closet.json" || k.endsWith("/closet.json")).sort((a, b) => a.length - b.length)[0];
       if (!json) throw new Error("This zip has no closet.json in it, so it isn't a HangTag backup.");
+      const prefix = json.slice(0, -"closet.json".length); // in case the zip was re-zipped inside a folder
+      await read(strFromU8(files[json]), {
+        where: "zip",
+        has: (name) => Boolean(files[prefix + name]),
+        get: async (name) => files[prefix + name] ?? null,
+      });
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setReading(false);
+      if (input.current) input.current.value = "";
+    }
+  }
+
+  /** The "HangTag backup" folder in your Google Drive, straight from there. */
+  async function openDrive() {
+    if (!session) return;
+    setError(""); setDone(""); setPlan(null); setReading(true);
+    try {
+      const r = await driveCall({ action: "manifest" });
+      const m = (await r.json().catch(() => ({}))) as { json?: string; files?: Record<string, string>; error?: string };
+      if (!r.ok || !m.json) throw new Error(m.error ?? `Couldn't read your Google Drive (${r.status}).`);
+      const ids = m.files ?? {};
+      await read(m.json, {
+        where: "drive",
+        has: (name) => Boolean(ids[name]),
+        get: async (name) => {
+          if (!ids[name]) return null;
+          for (let attempt = 0; attempt < 2; attempt++) {
+            const f = await driveCall({ action: "file", id: ids[name] }).catch(() => null);
+            if (f?.ok) return new Uint8Array(await f.arrayBuffer());
+            if (f && f.status < 500) return null;
+          }
+          return null;
+        },
+      });
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setReading(false);
+    }
+  }
+
+  async function read(text: string, source: Source) {
+    if (!session) return;
+    {
       let backup: Backup;
-      try { backup = JSON.parse(strFromU8(files[json])); } catch { throw new Error("The backup's closet.json is damaged."); }
+      try { backup = JSON.parse(text); } catch { throw new Error("The backup's closet.json is damaged."); }
       if (!Array.isArray(backup?.items)) throw new Error("This doesn't look like a HangTag backup.");
       const outfits = Array.isArray(backup.outfits) ? backup.outfits : [];
 
@@ -85,15 +145,10 @@ export function RestoreCloset() {
       const newDesigns = (Array.isArray(backup.designs) ? backup.designs : [])
         .filter((d) => d && typeof d.id === "string" && !designIds.has(d.id) && !designKeys.has(`${d.title}|${d.created_at}`));
       setPlan({
-        files, prefix: json.slice(0, -"closet.json".length), newItems, newOutfits, newDesigns, have,
+        source, newItems, newOutfits, newDesigns, have,
         wears: Array.isArray(backup.wears) ? backup.wears.filter((w) => w && typeof w.day === "string") : [],
         skipped: backup.items.length - newItems.length, skippedOutfits: outfits.length - newOutfits.length,
       });
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setReading(false);
-      if (input.current) input.current.value = "";
     }
   }
 
@@ -108,10 +163,12 @@ export function RestoreCloset() {
     const total = plan.newItems.length + plan.newDesigns.length + 1;
     setProgress({ done: 0, total });
     try {
-      const photo = (folder: string | undefined, label: string) => {
+      const photo = async (folder: string | undefined, label: string) => {
         if (!folder) return null;
         for (const [ext, type] of Object.entries(TYPES)) {
-          const data = plan.files[`${plan.prefix}${folder}/${label}.${ext}`];
+          const name = `${folder}/${label}.${ext}`;
+          if (!plan.source.has(name)) continue;
+          const data = await plan.source.get(name);
           if (data && data.length <= MAX_PHOTO) return { blob: new Blob([data as BlobPart], { type }), ext: ext === "jpeg" ? "jpg" : ext };
         }
         return null;
@@ -124,13 +181,13 @@ export function RestoreCloset() {
 
       for (const [n, it] of plan.newItems.entries()) {
         const id = crypto.randomUUID();
-        const cut = photo(it.photo_folder, "cut-out");
+        const cut = await photo(it.photo_folder, "cut-out");
         const image_path = await put(cut, `${uid}/items/${id}`);
         if (!image_path) { missing.push(String(it.name ?? "A piece")); setProgress({ done: n + 1, total }); continue; }
-        const studio_path = await put(photo(it.photo_folder, "studio"), `${uid}/items/${id}-studio`);
-        const back_path = await put(photo(it.photo_folder, "back"), `${uid}/items/${id}-back`);
-        const original_path = await put(photo(it.photo_folder, "original photo"), `${uid}/originals/${id}`);
-        const back_original_path = await put(photo(it.photo_folder, "original photo (back)"), `${uid}/originals/${id}-back`);
+        const studio_path = await put(await photo(it.photo_folder, "studio"), `${uid}/items/${id}-studio`);
+        const back_path = await put(await photo(it.photo_folder, "back"), `${uid}/items/${id}-back`);
+        const original_path = await put(await photo(it.photo_folder, "original photo"), `${uid}/originals/${id}`);
+        const back_original_path = await put(await photo(it.photo_folder, "original photo (back)"), `${uid}/originals/${id}-back`);
         // a hijab's or dupatta's saved fitting points belong to one picture: keep them only for that picture
         const fit = it.fit && typeof it.fit === "object"
           ? (it.fit.path === it.image_path ? { ...it.fit, path: image_path } : it.fit.path === it.studio_path && studio_path ? { ...it.fit, path: studio_path } : null)
@@ -158,10 +215,10 @@ export function RestoreCloset() {
       let designsAdded = 0;
       for (const [n, d] of plan.newDesigns.entries()) {
         const id = crypto.randomUUID();
-        const image_path = await put(photo(d.design_folder, "design"), `${uid}/designs/${id}`);
+        const image_path = await put(await photo(d.design_folder, "design"), `${uid}/designs/${id}`);
         if (!image_path) { missing.push(`${d.title || d.garment || "A design"} (design)`); setProgress({ done: plan.newItems.length + n + 1, total }); continue; }
-        const fabric_path = await put(photo(d.design_folder, "fabric"), `${uid}/designs/${id}-fabric`);
-        const detail_path = await put(photo(d.design_folder, "close-up"), `${uid}/designs/${id}-detail`);
+        const fabric_path = await put(await photo(d.design_folder, "fabric"), `${uid}/designs/${id}-fabric`);
+        const detail_path = await put(await photo(d.design_folder, "close-up"), `${uid}/designs/${id}-detail`);
         const { error } = await db.from("designs").insert({
           id, owner_id: uid, image_path, fabric_path, detail_path,
           title: str(d.title, 120) ?? "", garment: str(d.garment, 80) ?? "", notes: str(d.notes, 2000) ?? "", material: str(d.material, 80) ?? "",
@@ -222,12 +279,17 @@ export function RestoreCloset() {
   return (
     <div className="mt-5 border-t border-line/70 pt-4">
       <h3 className="font-semibold">Restore from a backup</h3>
-      <p className="mt-1 text-sm text-mute">Choose a zip from Download my closet to put its pieces, outfits and designs back. Anything already in your closet is skipped, so nothing is doubled.</p>
+      <p className="mt-1 text-sm text-mute">Put pieces, outfits and designs back from a Download my closet zip{drive ? " or your Google Drive backup" : ""}. Anything already in your closet is skipped, so nothing is doubled.</p>
       <input ref={input} type="file" accept=".zip,application/zip,application/x-zip-compressed" className="hidden" onChange={(e) => open(e.target.files?.[0])} />
       {!plan && (
-        <button className="btn btn-ghost mt-4" onClick={() => input.current?.click()} disabled={busy}>
-          {reading ? "Reading the backup…" : "Choose a backup"}
-        </button>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <button className="btn btn-ghost" onClick={() => input.current?.click()} disabled={busy}>
+            {reading ? "Reading the backup…" : "Choose a zip"}
+          </button>
+          {drive && (
+            <button className="btn btn-ghost" onClick={openDrive} disabled={busy}>From Google Drive</button>
+          )}
+        </div>
       )}
       {plan && !progress && (
         <div className="mt-4 rounded-2xl bg-chalk p-4 text-sm">

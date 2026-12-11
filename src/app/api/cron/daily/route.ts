@@ -9,41 +9,64 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-// Every evening (vercel.json: 16:00 UTC, 8 pm in Dubai), run by Vercel with CRON_SECRET:
-//   1. "Did you wear it today?" for outfits planned for today and not ticked off yet
+// Runs every hour (Supabase → hourly_job.sql; vercel.json also runs it once a day as a fallback),
+// with CRON_SECRET. Everything happens at 8 pm in each person's own time zone (saved by the app):
+//   1. "Did you wear it today?" for outfits planned for their today and not ticked off yet
 //   2. a notification to the site owner when something needs a look (setup, AI credit, photos)
-//   3. the weekly Google Drive backups of the people who turned them on
+//   3. the weekly Google Drive backups of the people who turned them on (any hour)
+// Each notification is sent once, so running more often never repeats one.
 
 const ZONE = process.env.APP_TIMEZONE?.trim() || "Asia/Dubai";
-const todayThere = () => new Intl.DateTimeFormat("en-CA", { timeZone: ZONE, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
 const AED = 3.6725;
+/** The evening window: 8 pm, or up to 11 pm if an hourly run was missed. */
+const EVENING = (h: number) => h >= 20 && h < 23;
+
+const validZone = (tz: string | null | undefined) => {
+  if (!tz) return ZONE;
+  try { new Intl.DateTimeFormat("en", { timeZone: tz }); return tz; } catch { return ZONE; }
+};
+/** Today's date and the hour, in a time zone. */
+function localNow(tz: string, now = new Date()) {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat("en-CA", {
+    timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hourCycle: "h23",
+  }).formatToParts(now).map((p) => [p.type, p.value]));
+  return { day: `${parts.year}-${parts.month}-${parts.day}`, hour: Number(parts.hour) % 24 };
+}
 
 export async function GET(req: Request) {
   const secret = process.env.CRON_SECRET?.trim();
   if (!secret || req.headers.get("authorization") !== `Bearer ${secret}`) return json({ error: "Not allowed" }, 401);
   const started = Date.now();
   const deadline = started + 52_000;
-  const day = todayThere();
-  const report: Record<string, unknown> = { day };
+  const report: Record<string, unknown> = { at: new Date().toISOString() };
   const db = admin();
+  const zones = new Map<string, string>();
+  const { data: prefs } = await db.from("user_prefs").select("user_id, tz");
+  (prefs ?? []).forEach((p) => zones.set(p.user_id as string, validZone(p.tz as string | null)));
+  const here = (userId: string) => localNow(zones.get(userId) ?? ZONE);
+  const utc = new Date();
+  const around = [-1, 0, 1].map((d) => new Date(utc.getTime() + d * 86_400_000).toISOString().slice(0, 10));
 
   // 1. did you wear it?
   try {
     let reminded = 0;
     if (pushConfigured()) {
-      const { data: planned } = await db.from("outfits").select("id, owner_id, title, layout")
-        .eq("planned_for", day).in("status", ["saved", "accepted"]);
-      const list = (planned ?? []) as Pick<Outfit, "id" | "owner_id" | "title" | "layout">[];
+      // outfits planned for someone's today, where it's evening for them now
+      const { data: planned } = await db.from("outfits").select("id, owner_id, title, layout, planned_for")
+        .in("planned_for", around).in("status", ["saved", "accepted"]);
+      const list = ((planned ?? []) as Pick<Outfit, "id" | "owner_id" | "title" | "layout" | "planned_for">[])
+        .filter((o) => { const t = here(o.owner_id); return o.planned_for === t.day && EVENING(t.hour); });
       if (list.length) {
         const [{ data: wears }, { data: items }] = await Promise.all([
-          db.from("outfit_wears").select("outfit_id").eq("day", day).in("outfit_id", list.map((o) => o.id)),
+          db.from("outfit_wears").select("outfit_id, day").in("outfit_id", list.map((o) => o.id)).in("day", around),
           db.from("items").select("id, owner_id, last_worn").in("id", [...new Set(list.flatMap((o) => o.layout.map((l) => l.item_id)))]),
         ]);
-        const ticked = new Set((wears ?? []).map((w) => w.outfit_id));
+        const ticked = new Set((wears ?? []).map((w) => `${w.outfit_id}|${w.day}`));
         const byId = new Map(((items ?? []) as Pick<Item, "id" | "owner_id" | "last_worn">[]).map((i) => [i.id, i]));
         for (const o of list) {
           const mine = o.layout.map((l) => byId.get(l.item_id)).filter((i) => i && i.owner_id === o.owner_id);
-          if (ticked.has(o.id) || !mine.length || mine.every((i) => i!.last_worn === day)) continue;
+          const day = o.planned_for!;
+          if (ticked.has(`${o.id}|${day}`) || !mine.length || mine.every((i) => i!.last_worn === day)) continue;
           reminded += await notify([o.owner_id], {
             title: "Did you wear it today?",
             body: `You planned “${o.title}” for today. Tap to tick it off.`,
@@ -55,12 +78,15 @@ export async function GET(req: Request) {
     report.reminded = reminded;
   } catch (e) { report.remindError = (e as Error).message; }
 
-  // 2. anything wrong? (one notification to the site owner a day at most)
+  // 2. anything wrong? (one notification to the site owner a day at most, in their evening)
   try {
+    const { data: ownerRows } = await db.from("profiles").select("id").eq("can_invite", true);
+    const owners = (ownerRows ?? []).map((o) => o.id as string).filter((id) => EVENING(here(id).hour));
     const issues: string[] = [];
-    for (const c of await runChecks()) {
-      const broken = !c.ok && (!c.optional || (c.name.startsWith("Photo storage") && r2Configured()));
-      if (broken) issues.push(`${c.name}: ${c.detail}`);
+    if (owners.length) {
+      for (const c of await runChecks()) {
+        const broken = !c.ok && (!c.optional || (c.name.startsWith("Photo storage") && r2Configured()));
+        if (broken) issues.push(`${c.name}: ${c.detail}`);
     }
     const b = await budgetState().catch(() => null);
     if (b?.mode === "wallet" && b.wallet && b.wallet.balance < 2) issues.push(`AI credit is low: ${(b.wallet.balance * AED).toFixed(1)} AED left. Top up in Google AI Studio, then add it in Me → AI budget.`);
@@ -69,14 +95,16 @@ export async function GET(req: Request) {
       const stuck = await photosNotInCloudflare().catch(() => 0);
       if (stuck) issues.push(`${stuck} photo${stuck === 1 ? " is" : "s are"} still in Supabase. Open Me → Photo storage to move ${stuck === 1 ? "it" : "them"}.`);
     }
-    report.issues = issues;
+    }
+    report.issues = owners.length ? issues : "not evening for the owner";
     if (issues.length && pushConfigured()) {
-      const { data: owners } = await db.from("profiles").select("id").eq("can_invite", true);
-      await notify((owners ?? []).map((o) => o.id as string), {
-        title: "HangTag needs a look",
-        body: issues.length === 1 ? issues[0] : `${issues[0]} (and ${issues.length - 1} more)`,
-        url: "/settings?health=1",
-      }, `owner-alert:${day}`);
+      for (const id of owners) {
+        await notify([id], {
+          title: "HangTag needs a look",
+          body: issues.length === 1 ? issues[0] : `${issues[0]} (and ${issues.length - 1} more)`,
+          url: "/settings?health=1",
+        }, `owner-alert:${id}:${here(id).day}`);
+      }
     }
   } catch (e) { report.alertError = (e as Error).message; }
 
@@ -98,7 +126,7 @@ export async function GET(req: Request) {
             title: "Your Google Drive backup stopped",
             body: (e as Error).message.slice(0, 150),
             url: "/settings?drive=1#backup",
-          }, `drive-error:${r.user_id}:${day}`).catch(() => 0);
+          }, `drive-error:${r.user_id}:${here(r.user_id as string).day}`).catch(() => 0);
         }
       }
     }

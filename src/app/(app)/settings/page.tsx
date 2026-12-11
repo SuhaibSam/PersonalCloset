@@ -186,7 +186,7 @@ export default function SettingsPage() {
           </Panel>
         )}
         <RowLink title="Wear stats" hint="Most worn, never worn, and more." href="/stats" />
-        <RowLink title="Clear out" hint="Pieces you haven't worn in 6 months." href="/clearout" />
+        <RowLink title="Clear out" hint="Let go of pieces you don't wear." href="/clearout" />
         <RowLink title="How HangTag works" hint="A one-minute tour." onClick={openGuide} />
       </section>
 

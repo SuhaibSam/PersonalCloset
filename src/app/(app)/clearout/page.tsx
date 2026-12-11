@@ -12,6 +12,8 @@ import { Empty, ErrorNote, PageTitle, Spinner } from "@/components/ui";
 import { ask } from "@/components/Ask";
 import { listingPicture } from "@/lib/listing";
 import { sharePicture } from "@/lib/shareOutfit";
+import { ClosetBrowser } from "@/components/ClosetBrowser";
+import { Sheet } from "@/components/Picker";
 
 // Me → Clear out: pieces not worn in 6 months, one decision each. Keep (asked again in
 // 6 months), donate, sell or give away. Once a piece has really gone, take it out of the closet.
@@ -20,7 +22,14 @@ const MONTHS = 6;
 type Leaving = NonNullable<Item["leaving"]>;
 const LABEL: Record<Leaving, string> = { donate: "To donate", sell: "To sell", give: "To give away" };
 
-const monthsAgo = (d: string) => Math.max(0, Math.round((Date.now() - new Date(d).getTime()) / (30.4 * 86_400_000)));
+/** "today", "3 days ago", "1 month ago", "7 months ago" */
+const ago = (d: string) => {
+  const days = Math.floor((Date.now() - new Date(d).getTime()) / 86_400_000);
+  if (days < 1) return "today";
+  if (days < 30) return `${days} ${days === 1 ? "day" : "days"} ago`;
+  const m = Math.round(days / 30.4);
+  return `${m} ${m === 1 ? "month" : "months"} ago`;
+};
 const addMonths = (n: number) => { const d = new Date(); d.setMonth(d.getMonth() + n); return localDay(d); };
 
 export default function ClearOutPage() {
@@ -30,6 +39,8 @@ export default function ClearOutPage() {
   const [busy, setBusy] = useState<string | null>(null);
   const [giving, setGiving] = useState<string | null>(null); // the piece being given: asks who to
   const [to, setTo] = useState("");
+  const [picked, setPicked] = useState<Set<string>>(new Set()); // chosen by hand, whatever their age
+  const [choosing, setChoosing] = useState<Set<string> | null>(null); // the picker, open
 
   useEffect(() => {
     if (!session) return;
@@ -38,16 +49,16 @@ export default function ClearOutPage() {
 
   const today = localDay();
   const cutoff = (() => { const d = new Date(); d.setMonth(d.getMonth() - MONTHS); return d.toISOString(); })();
-  const { decide, leaving } = useMemo(() => {
+  const { decide, leaving, others } = useMemo(() => {
     const list = items ?? [];
-    return {
-      decide: list
-        .filter((i) => !i.leaving && (!i.keep_until || i.keep_until <= today))
-        .filter((i) => (i.last_worn ? i.last_worn < cutoff.slice(0, 10) : i.created_at < cutoff))
-        .sort((a, b) => (a.last_worn ?? a.created_at).localeCompare(b.last_worn ?? b.created_at)),
-      leaving: list.filter((i) => i.leaving),
-    };
-  }, [items, today, cutoff]);
+    const old = list
+      .filter((i) => !i.leaving && (!i.keep_until || i.keep_until <= today))
+      .filter((i) => (i.last_worn ? i.last_worn < cutoff.slice(0, 10) : i.created_at < cutoff))
+      .sort((a, b) => (a.last_worn ?? a.created_at).localeCompare(b.last_worn ?? b.created_at));
+    const chosen = list.filter((i) => picked.has(i.id) && !i.leaving && !old.includes(i));
+    const decide = [...chosen, ...old];
+    return { decide, leaving: list.filter((i) => i.leaving), others: list.filter((i) => !i.leaving && !decide.includes(i)) };
+  }, [items, today, cutoff, picked]);
   const urls = useSignedUrls([...decide, ...leaving].map(displayPath));
 
   async function patch(i: Item, p: Partial<Item>) {
@@ -56,6 +67,7 @@ export default function ClearOutPage() {
     setBusy(null);
     if (error) return setError(error.message);
     setItems((list) => list?.map((x) => (x.id === i.id ? { ...x, ...p } : x)) ?? list);
+    setPicked((s) => { const n = new Set(s); n.delete(i.id); return n; }); // decided
   }
 
   async function gone(i: Item) {
@@ -87,14 +99,32 @@ export default function ClearOutPage() {
 
   return (
     <div>
+      {choosing && (
+        <Sheet title="Choose pieces to clear out" onClose={() => setChoosing(null)} labelledBy="clearout-pick">
+          <div className="px-1">
+            <ClosetBrowser items={others} dense selectable selectedIds={choosing} linkToItem={false}
+              onPick={(it) => setChoosing((s) => { const n = new Set(s); if (n.has(it.id)) n.delete(it.id); else n.add(it.id); return n; })} />
+          </div>
+          <div className="sticky bottom-0 flex justify-end gap-2 bg-paper px-1 pt-3">
+            <button className="btn btn-ghost" onClick={() => setChoosing(null)}>Cancel</button>
+            <button className="btn btn-primary" disabled={!choosing.size}
+              onClick={() => { setPicked((s) => new Set([...s, ...choosing])); setChoosing(null); }}>
+              {choosing.size ? `Add ${choosing.size} ${choosing.size === 1 ? "piece" : "pieces"}` : "Add pieces"}
+            </button>
+          </div>
+        </Sheet>
+      )}
       <PageTitle>Clear out</PageTitle>
-      <p className="-mt-2 mb-6 max-w-prose text-mute">Pieces you haven&apos;t worn in {MONTHS} months. Keep them, or let them go to someone who will.</p>
+      <p className="-mt-2 mb-6 max-w-prose text-mute">Pieces you haven&apos;t worn in {MONTHS} months, and any you choose. Keep them, or let them go to someone who will.</p>
       <ErrorNote>{error}</ErrorNote>
 
       <section className="mb-10">
-        <h2 className="mb-3 text-xl font-bold">To decide{decide.length ? ` (${decide.length})` : ""}</h2>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-xl font-bold">To decide{decide.length ? ` (${decide.length})` : ""}</h2>
+          {others.length > 0 && <button className="btn btn-ghost btn-sm" onClick={() => setChoosing(new Set())}>Choose pieces</button>}
+        </div>
         {decide.length === 0 ? (
-          <Empty title="Nothing to clear out" body={`Everything in your closet has been worn in the last ${MONTHS} months, or you chose to keep it.`} />
+          <Empty title="Nothing to clear out" body={`Everything in your closet has been worn in the last ${MONTHS} months, or you chose to keep it. Tap Choose pieces to clear out something else.`} />
         ) : (
           <ul className="space-y-3">
             {decide.map((i) => (
@@ -104,11 +134,12 @@ export default function ClearOutPage() {
                   <div className="min-w-0 flex-1">
                     <p className="font-semibold leading-tight">{i.name}</p>
                     <p className="mt-0.5 text-sm text-mute">
+                      {picked.has(i.id) && "You chose this. "}
                       {i.last_worn
-                        ? `Last worn ${monthsAgo(i.last_worn)} months ago${i.wear_count ? `, ${i.wear_count} ${i.wear_count === 1 ? "wear" : "wears"} in all` : ""}.`
+                        ? `Last worn ${ago(i.last_worn)}${i.wear_count ? `, ${i.wear_count} ${i.wear_count === 1 ? "wear" : "wears"} in all` : ""}.`
                         : i.wear_count
-                          ? `Not worn recently. Added ${monthsAgo(i.created_at)} months ago, ${i.wear_count} ${i.wear_count === 1 ? "wear" : "wears"} in all.`
-                          : `Never worn. Added ${monthsAgo(i.created_at)} months ago.`}
+                          ? `Not worn recently. Added ${ago(i.created_at)}, ${i.wear_count} ${i.wear_count === 1 ? "wear" : "wears"} in all.`
+                          : `Never worn. Added ${ago(i.created_at)}.`}
                     </p>
                   </div>
                 </div>

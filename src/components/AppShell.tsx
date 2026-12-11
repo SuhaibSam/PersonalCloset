@@ -59,6 +59,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   useEffect(() => { if (session) aiStatus(); }, [session]);
   useEffect(() => { rememberAppVersion(); }, []);
+  // your time zone, so evening reminders come at 8 pm where you are (saved when it changes)
+  useEffect(() => {
+    if (!session) return;
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const key = `hangtag-tz:${session.user.id}`;
+    try { if (localStorage.getItem(key) === tz) return; } catch { /* no storage */ }
+    supabase().from("user_prefs").upsert({ user_id: session.user.id, tz, updated_at: new Date().toISOString() })
+      .then(({ error }) => { if (!error) try { localStorage.setItem(key, tz); } catch { /* no storage */ } });
+  }, [session]);
+
   // the home-screen widget: when HangTag opens, and whenever it comes back to the front
   useEffect(() => {
     if (!session) return;
