@@ -193,6 +193,207 @@ export async function allowanceFor(userId: string): Promise<number | null> {
 }
 
 /** Common checks for AI routes. Returns an error Response, or the user. */
+// ── The AI budget ──────────────────────────────────────────────────────────────
+//
+// Two ways, depending on whether the site owner has entered their Google credits:
+//
+// WALLET (Me → AI budget → Add a top-up): the owner enters each Google AI Studio top-up.
+// HangTag counts down from it, oldest top-up first; what's left of a top-up after 12 months
+// expires (like Google's prepaid credits). People with an allowance get it every month and
+// keep what they don't use for up to 12 months; that's set aside for them. Everyone with no
+// limit (the owner, and anyone given "No limit") shares the rest of the wallet.
+//
+// MONTHLY (before any top-up is entered): AI_MONTHLY_LIMIT_USD in Vercel is the month's
+// budget. Allowances are set aside out of it, and they don't carry over.
+
+const MONTHS_KEPT = 12;
+
+type Person = { id: string; can_invite: boolean; created_at?: string };
+type LimitRow = { user_id: string; limit_usd: number | null; unlimited: boolean; updated_at?: string };
+export type WalletEntry = { id: number; amount_usd: number; kind: "topup" | "correction"; created_at: string };
+export type WalletLot = WalletEntry & { left: number; expires_at: string };
+export type Wallet = { balance: number; added: number; used: number; expired: number; entries: WalletLot[] };
+export type PersonBudget = { allowance: number | null; spentMonth: number; available: number | null; carried: number };
+
+export type BudgetState = {
+  mode: "wallet" | "monthly";
+  wallet: Wallet | null;
+  total: number;       // everyone's spending this month
+  reserved: number;    // set aside for people with an allowance (wallet: their savings too)
+  people: Map<string, PersonBudget>;
+  pool: { spent: number; left: number }; // shared by people with no limit
+};
+
+const monthKey = (d: Date) => `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+const addMonths = (d: Date, n: number) => new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + n, d.getUTCDate(), d.getUTCHours(), d.getUTCMinutes()));
+const firstOfMonth = (d: Date) => new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1));
+const monthsBetween = (a: Date, b: Date) => (b.getUTCFullYear() - a.getUTCFullYear()) * 12 + b.getUTCMonth() - a.getUTCMonth();
+
+/** Count the wallet down: top-ups oldest first, each expiring 12 months after it was added. */
+export function walletFrom(entries: WalletEntry[], spendByDay: { day: string; cost: number }[], now = new Date()): Wallet {
+  type Ev = { t: number; order: number; e?: WalletEntry; cost?: number };
+  const evs: Ev[] = [
+    ...entries.map((e) => ({ t: new Date(e.created_at).getTime(), order: 0, e })),
+    // a day's spending counts at the end of that day (after any top-up made that day)
+    ...spendByDay.map((d) => ({ t: new Date(`${d.day}T23:59:59Z`).getTime(), order: 1, cost: Number(d.cost) })),
+  ].sort((x, y) => x.t - y.t || x.order - y.order);
+
+  const lots: WalletLot[] = [];
+  let used = 0, expired = 0, added = 0, owed = 0;
+  const expire = (t: number) => {
+    for (const l of lots) if (l.left > 0 && new Date(l.expires_at).getTime() <= t) { expired += l.left; l.left = 0; }
+  };
+  const take = (amount: number) => {
+    for (const l of lots) {
+      if (amount <= 0) break;
+      const x = Math.min(l.left, amount);
+      l.left -= x; amount -= x;
+    }
+    return amount; // what couldn't be taken
+  };
+  for (const ev of evs) {
+    expire(ev.t);
+    if (ev.e) {
+      const amt = Number(ev.e.amount_usd);
+      if (amt >= 0) {
+        if (ev.e.kind === "topup") added += amt;
+        const lot = { ...ev.e, amount_usd: amt, left: amt, expires_at: addMonths(new Date(ev.e.created_at), MONTHS_KEPT).toISOString() };
+        lots.push(lot);
+        if (owed > 0) { const x = Math.min(owed, lot.left); lot.left -= x; owed -= x; } // spending recorded with nothing left
+      } else {
+        lots.push({ ...ev.e, amount_usd: amt, left: 0, expires_at: ev.e.created_at });
+        owed += take(-amt);
+      }
+    } else if (ev.cost) {
+      used += ev.cost;
+      owed += take(ev.cost);
+    }
+  }
+  expire(now.getTime());
+  const balance = Math.max(0, lots.reduce((s, l) => s + l.left, 0) - owed);
+  return { balance, added, used, expired, entries: lots };
+}
+
+async function spendByPerson(since: Date): Promise<{ user_id: string | null; month: string; cost: number }[]> {
+  const db = admin();
+  const r = await db.rpc("ai_spend_by_person", { since: since.toISOString() });
+  if (!r.error) return ((r.data ?? []) as { user_id: string | null; month: string; cost: number }[]).map((x) => ({ ...x, month: String(x.month).slice(0, 7), cost: Number(x.cost) }));
+  // before ai_wallet.sql: add the rows up here (only reliable below 1000 rows)
+  if (!/ai_spend_by_person/.test(r.error.message)) throw new Error(`Couldn't read AI usage: ${r.error.message}`);
+  const { data, error } = await db.from("ai_usage").select("user_id, cost_usd, created_at").gte("created_at", since.toISOString());
+  if (error) throw new Error(`Couldn't read AI usage: ${error.message}`);
+  return ((data ?? []) as { user_id: string | null; cost_usd: number; created_at: string }[])
+    .map((x) => ({ user_id: x.user_id, month: x.created_at.slice(0, 7), cost: Number(x.cost_usd) }));
+}
+
+/** Everything about this month's AI budget (one look at the database). */
+export async function budgetState(now = new Date()): Promise<BudgetState> {
+  const db = admin();
+  const [members, limits, settings, wallet] = await Promise.all([
+    db.from("profiles").select("id, can_invite, created_at").eq("approved", true),
+    db.from("ai_limits").select("*"),
+    db.from("ai_settings").select("*").maybeSingle(),
+    db.from("ai_wallet").select("id, amount_usd, kind, created_at").order("created_at"),
+  ]);
+  if (members.error) throw new Error(`Couldn't read members: ${members.error.message}`);
+  const missing = (e: { message: string } | null) => !!e && /ai_limits|ai_settings|ai_wallet/.test(e.message); // before the SQL was run
+  for (const [what, r] of [["Allowances", limits], ["Default allowance", settings], ["Wallet", wallet]] as const) {
+    if (r.error && !missing(r.error)) throw new Error(`${what}: ${r.error.message}`);
+  }
+  const entries = ((wallet.data ?? []) as WalletEntry[]);
+  const mode: BudgetState["mode"] = entries.length ? "wallet" : "monthly";
+  const thisMonth = firstOfMonth(now);
+  const oldest = mode === "wallet" ? addMonths(thisMonth, -(MONTHS_KEPT - 1)) : thisMonth;
+
+  const [byPerson, byDay] = await Promise.all([
+    spendByPerson(oldest),
+    mode === "wallet"
+      ? db.rpc("ai_spend_by_day", { since: entries[0].created_at }).then((r) => {
+          if (r.error) throw new Error(`Couldn't read AI usage: ${r.error.message}`);
+          return ((r.data ?? []) as { day: string; cost: number }[]);
+        })
+      : Promise.resolve([]),
+  ]);
+
+  // spending by person and month
+  const spent = new Map<string, Map<string, number>>();
+  let total = 0;
+  const now$ = monthKey(now);
+  for (const r of byPerson) {
+    if (r.month === now$) total += r.cost;
+    if (!r.user_id) continue;
+    const m = spent.get(r.user_id) ?? new Map<string, number>();
+    m.set(r.month, (m.get(r.month) ?? 0) + r.cost);
+    spent.set(r.user_id, m);
+  }
+  const spentSince = (id: string, from: Date) => {
+    const k = monthKey(from);
+    let t = 0;
+    for (const [month, c] of spent.get(id) ?? []) if (month >= k) t += c;
+    return t;
+  };
+
+  const rows = new Map(((limits.data ?? []) as LimitRow[]).map((l) => [l.user_id, l]));
+  const def = (settings.data as { default_limit_usd?: number | null; updated_at?: string } | null);
+  const people = new Map<string, PersonBudget>();
+  let reserved = 0, spentByAllowances = 0;
+  for (const p of (members.data ?? []) as Person[]) {
+    const row = rows.get(p.id);
+    let allowance: number | null, since: string | undefined;
+    if (row) { allowance = row.unlimited || row.limit_usd === null ? null : Number(row.limit_usd); since = row.updated_at; }
+    else if (p.can_invite) allowance = null;
+    else { allowance = def?.default_limit_usd === null || def?.default_limit_usd === undefined ? null : Number(def.default_limit_usd); since = def?.updated_at; }
+    const spentMonth = spentSince(p.id, thisMonth);
+    if (allowance === null) { people.set(p.id, { allowance, spentMonth, available: null, carried: 0 }); continue; }
+
+    let available: number, carried = 0, spentOwn: number;
+    if (mode === "wallet") {
+      // every month since the allowance began (at most the last 12), less what they've spent since
+      const began = [since, p.created_at].filter(Boolean).map((d) => new Date(d!).getTime());
+      const start = firstOfMonth(new Date(Math.max(oldest.getTime(), ...began)));
+      const months = monthsBetween(start, thisMonth) + 1;
+      spentOwn = spentSince(p.id, start);
+      available = Math.max(0, allowance * months - spentOwn);
+      carried = Math.max(0, Math.min(available, allowance * (months - 1) - (spentOwn - spentMonth)));
+    } else {
+      spentOwn = spentMonth;
+      available = Math.max(0, allowance - spentMonth);
+    }
+    reserved += available;
+    spentByAllowances += Math.min(spentMonth, mode === "wallet" ? spentMonth : allowance);
+    people.set(p.id, { allowance, spentMonth, available, carried });
+  }
+
+  const w = mode === "wallet" ? walletFrom(entries, byDay, now) : null;
+  const poolSpent = Math.max(0, total - spentByAllowances);
+  const poolLeft = w ? Math.max(0, w.balance - reserved) : Math.max(0, MONTHLY_LIMIT - (reserved + spentByAllowances) - poolSpent);
+  return { mode, wallet: w, total, reserved: w ? reserved : reserved + spentByAllowances, people, pool: { spent: poolSpent, left: poolLeft } };
+}
+
+/** What one person can use now. `spent` is this month's; `left` is what they can still use. */
+export type Budget = {
+  personal: boolean; // their own allowance (true) or the shared pool (false)
+  spent: number; left: number; limit: number; // limit = spent + left (for "x of y")
+  carried: number;   // wallet: saved up from earlier months
+  total: number; reserved: number; mode: BudgetState["mode"];
+};
+
+export function budgetOf(st: BudgetState, userId: string): Budget {
+  const me = st.people.get(userId) ?? { allowance: null, spentMonth: 0, available: null, carried: 0 };
+  const base = { total: st.total, reserved: st.reserved, mode: st.mode };
+  if (me.available !== null) {
+    // their own: never more than is actually in the wallet (or left of the month's budget)
+    const cap = st.wallet ? st.wallet.balance : Math.max(0, MONTHLY_LIMIT - st.total);
+    const left = Math.min(me.available, cap);
+    return { ...base, personal: true, spent: me.spentMonth, left, limit: me.spentMonth + left, carried: me.carried };
+  }
+  return { ...base, personal: false, spent: st.pool.spent, left: st.pool.left, limit: st.pool.spent + st.pool.left, carried: 0 };
+}
+
+export async function budgetFor(userId: string): Promise<Budget> {
+  return budgetOf(await budgetState(), userId);
+}
+
 export async function guard(req: Request, reserve: number) {
   if (!aiConfigured()) return { error: json({ error: "AI isn't set up on this site." }, 501) };
   const user = await requestUser(req);
@@ -203,14 +404,12 @@ export async function guard(req: Request, reserve: number) {
   if (!meErr && me && (me as { approved?: boolean }).approved === false) {
     return { error: json({ error: "Join with an invite code to use AI.", code: "invite" }, 403) };
   }
-  const spent = await spentThisMonth();
-  if (spent + reserve > MONTHLY_LIMIT) {
-    return { error: json({ error: "This month's AI budget is used up. HangTag will use the free on-device method until next month.", code: "budget" }, 402) };
-  }
-  // their own allowance, if the site owner set one
-  const allowance = await allowanceFor(user.id);
-  if (allowance !== null && (await spentThisMonthBy(user.id)) + reserve > allowance) {
-    return { error: json({ error: "You've used your AI allowance for this month. HangTag will use the free on-device method until next month.", code: "budget" }, 402) };
+  // their own allowance, or (with no limit) the shared pool: what's left after everyone's allowances
+  const budget = await budgetFor(user.id);
+  if (budget.left < reserve) {
+    return { error: json({ error: budget.personal
+      ? "You've used your AI allowance for this month. HangTag will use the free on-device method until next month."
+      : "This month's AI budget is used up. HangTag will use the free on-device method until next month.", code: "budget" }, 402) };
   }
   return { user };
 }

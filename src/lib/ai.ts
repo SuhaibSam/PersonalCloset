@@ -25,10 +25,20 @@ export type AiItem = {
 
 export type LabelInfo = { brand?: string | null; size?: string | null; material?: string | null; care?: string | null; made_in?: string | null };
 
+export type WalletLot = { id: number; amount_usd: number; kind: "topup" | "correction"; created_at: string; left: number; expires_at: string };
+export type SiteBudget = {
+  mode?: "wallet" | "monthly"; spent: number; limit: number; reserved?: number;
+  wallet?: { balance: number; added: number; used: number; expired: number; entries: WalletLot[] } | null;
+  pool?: { spent: number; left: number };
+  people?: Record<string, { available: number | null; carried: number }>;
+};
+
 export type AiStatus = {
   enabled: boolean; spent?: number; limit?: number;
   personal?: boolean; // the numbers are your own allowance (set by the site owner), not the site's budget
-  site?: { spent: number; limit: number }; // the whole monthly budget (site owner only)
+  left?: number; // what you can still use
+  carried?: number; // your allowance saved up from earlier months (wallet)
+  site?: SiteBudget; // the whole picture (site owner only)
   keyProblem?: string | null; // the server's Supabase key is wrong (site owner only)
 };
 

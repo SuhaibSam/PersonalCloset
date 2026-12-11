@@ -64,7 +64,7 @@ Import the repository at <https://vercel.com/new>, add the environment variables
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase publishable (anon) key | everything |
 | `SUPABASE_SERVICE_ROLE_KEY` | Supabase **secret** (service_role / `sb_secret_…`) key, not the publishable one | AI, budgets, notifications, photos |
 | `GEMINI_API_KEY` | from <https://aistudio.google.com/apikey> (billing on) | AI features |
-| `AI_MONTHLY_LIMIT_USD` | monthly AI budget in US dollars, e.g. `27.2` (≈ 100 AED) | AI features |
+| `AI_MONTHLY_LIMIT_USD` | monthly AI budget in US dollars, e.g. `27.2` (≈ 100 AED). Only used until you add a top-up in Me → AI budget (the wallet) | AI features |
 | `R2_ACCOUNT_ID` | Cloudflare Account ID (or the bucket's S3 API address) | Cloudflare photos |
 | `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY` | from the R2 API token | Cloudflare photos |
 | `R2_BUCKET` | bucket name, e.g. `hangtag-photos` | Cloudflare photos |
