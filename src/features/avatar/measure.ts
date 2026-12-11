@@ -1,6 +1,6 @@
 "use client";
 
-import { photoLinkFailed } from "@/lib/photos";
+import { fetchPhoto, photoLinkFailed } from "@/lib/photos";
 
 // Reads an item's cut-out (transparent PNG/WebP) to find where the item actually is
 // in the picture, and how wide it is at a given height (e.g. a shirt's hem, a waistband).
@@ -47,7 +47,7 @@ export function measure(key: string, url: string): Promise<Measure | null> {
 }
 
 async function load(url: string): Promise<Measure | null> {
-  const r = await fetch(url);
+  const r = await fetchPhoto(url); // fresh, not a thumbnail's cached copy (see fetchPhoto)
   if (!r.ok) throw new Error(`photo ${r.status}`);
   const blob = await r.blob();
   const bmp = await createImageBitmap(blob);

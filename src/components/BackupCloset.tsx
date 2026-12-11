@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useAuth } from "@/lib/auth";
 import { signedUrls, supabase } from "@/lib/supabase";
-import { downloadPhoto, forgetUrl } from "@/lib/photos";
+import { downloadPhoto, forgetUrl, fetchPhoto } from "@/lib/photos";
 import type { Design } from "@/lib/designs";
 import type { Item, Outfit, OutfitWear } from "@/lib/types";
 import { backupTexts, photoJobs } from "@/lib/backupFormat";
@@ -51,7 +51,7 @@ export function BackupCloset({ bare = false }: { bare?: boolean } = {}) {
         while (next < jobs.length) {
           const job = jobs[next++];
           try {
-            const r = urls[job.path] ? await fetch(urls[job.path]).catch(() => null) : null;
+            const r = urls[job.path] ? await fetchPhoto(urls[job.path]).catch(() => null) : null;
             let data: Blob | null = r?.ok ? await r.blob() : null;
             if (!data) { forgetUrl(job.path); data = await downloadPhoto(job.path); } // an old link: try a fresh one
             if (!data) throw new Error("missing");

@@ -2,7 +2,7 @@
 
 import { HangTag, isNativeApp } from "./native";
 import { supabase } from "./supabase";
-import { downloadPhoto } from "./photos";
+import { downloadPhoto, fetchPhoto } from "./photos";
 import { localDay } from "./wear";
 import { displayPath, type Item, type Outfit } from "./types";
 import { signedUrls } from "./supabase";
@@ -90,7 +90,7 @@ async function lookPicture(o: Outfit, items: Record<string, Item>): Promise<stri
     await Promise.all([...clone.querySelectorAll("image")].map(async (im) => {
       const href = im.getAttribute("href");
       if (!href || href.startsWith("data:")) return;
-      const b = await (await fetch(href)).blob();
+      const b = await (await fetchPhoto(href)).blob();
       im.setAttribute("href", await toDataUrl(b));
     }));
     const vb = svg.viewBox.baseVal;

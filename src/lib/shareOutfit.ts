@@ -1,6 +1,7 @@
 "use client";
 
 import { isNativeApp, shareFileNative } from "./native";
+import { fetchPhoto } from "./photos";
 
 // Turn an outfit "look" (the SVG on screen) into a picture to share on WhatsApp, Instagram…
 
@@ -32,7 +33,7 @@ export async function outfitPicture(svg: SVGSVGElement, title: string, subtitle 
   await Promise.all([...clone.querySelectorAll("image")].map(async (im) => {
     const href = im.getAttribute("href");
     if (!href || href.startsWith("data:")) return;
-    const b = await (await fetch(href)).blob();
+    const b = await (await fetchPhoto(href)).blob();
     im.setAttribute("href", await blobToDataUrl(b));
   }));
   const vb = svg.viewBox.baseVal;

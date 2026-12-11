@@ -111,6 +111,17 @@ export function forgetUrl(path: string) {
   persist();
 }
 
+/**
+ * Download a photo so the app can read it (measure it, send it to the AI, put it in a zip…).
+ * Always fresh from the network: Cloudflare only adds the "this site may read it" permission
+ * when a download asks for it, and a copy the browser cached for an ordinary picture (a
+ * thumbnail) doesn't have it, so reusing that copy is blocked. Supabase always added it, which
+ * is why this only showed once every photo was in Cloudflare.
+ */
+export function fetchPhoto(url: string) {
+  return fetch(url, { cache: "no-store" });
+}
+
 /** Forget every saved link (after photos were moved, so old links point to the old place). */
 export function forgetAllUrls() {
   mem.clear();
@@ -199,7 +210,7 @@ export async function downloadPhoto(path: string | null | undefined): Promise<Bl
   for (let attempt = 0; attempt < 2; attempt++) {
     const url = (await photoUrls([path]))[path];
     if (!url) return null;
-    const r = await fetch(url).catch(() => null);
+    const r = await fetchPhoto(url).catch(() => null);
     if (r?.ok) return r.blob();
     forgetUrl(path); // an old link: try once more with a fresh one
   }

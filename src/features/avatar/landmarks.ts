@@ -5,6 +5,7 @@ import { aiStatus } from "@/lib/ai";
 import { supabase } from "@/lib/supabase";
 import type { HijabFit, Item } from "@/lib/types";
 import { slotOf } from "./rules";
+import { fetchPhoto } from "@/lib/photos";
 
 // Hijab and dupatta reference points: found once by AI for each picture and saved on the item,
 // so their shoulders can be put exactly on the mannequin's shoulders.
@@ -56,7 +57,7 @@ async function find(item: Item, path: string, url: string, kind: "hijab" | "dupa
     form.append("path", path);
   } else {
     // a piece you're only trying on: nothing to save it to
-    form.append("image", await (await fetch(url)).blob(), `${kind}.png`);
+    form.append("image", await (await fetchPhoto(url)).blob(), `${kind}.png`);
     form.append("path", path);
   }
   const r = await fetch("/api/ai/landmarks", { method: "POST", headers: { authorization: `Bearer ${session.access_token}` }, body: form });

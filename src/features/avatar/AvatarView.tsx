@@ -24,8 +24,11 @@ export function AvatarView({ items, urls, pathOf, options = {}, onOptions, compa
   const shape = useWearerShape(wearer);
   const raw = useId();
   const id = "lk" + raw.replace(/[^a-zA-Z0-9]/g, "");
-  const [measures, setMeasures] = useState<Map<string, Measure>>(new Map());
-  const [measuredKey, setMeasuredKey] = useState("");
+  // What's on show: the pieces and their measurements, together. While new pieces are being
+  // measured, the current outfit stays as it is, then the new one replaces it in one go
+  // (instead of pieces dropping out and coming back while you pick).
+  const [ready, setReady] = useState<{ items: Item[]; measures: Map<string, Measure>; key: string }>({ items: [], measures: new Map(), key: "" });
+  const measures = ready.measures, measuredKey = ready.key;
 
   // the links themselves are part of the key: when a fresh link arrives for a photo that
   // couldn't be downloaded, it's measured again (ones that worked come from the cache)
@@ -40,18 +43,18 @@ export function AvatarView({ items, urls, pathOf, options = {}, onOptions, compa
         const mm = await measure(pathOf(it), url);
         if (mm) next.set(it.id, mm);
       }));
-      if (alive) { setMeasures(next); setMeasuredKey(key); }
+      if (alive) setReady({ items, measures: next, key });
     })();
     return () => { alive = false; };
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const fits = useHijabFits(items, urls, pathOf); // a hijab's shoulders and chin, found by AI once
-  const look = useMemo(() => buildLook(items, measures, options, shape, fits), [items, measures, options, shape, fits]);
+  const look = useMemo(() => buildLook(ready.items, measures, options, shape, fits), [ready.items, measures, options, shape, fits]);
 
   // Nothing could be placed on the mannequin (an unusual picture, or photos that couldn't be
   // downloaded yet): show the pieces as they are instead of an empty frame.
   if (measuredKey === key && !look.draws.length && !look.tiles.some((t) => measures.has(t.item.id))) {
-    const shown = items.filter((i) => urls[pathOf(i)]);
+    const shown = ready.items.filter((i) => urls[pathOf(i)]);
     if (shown.length) return (
       <div className={`flex flex-wrap items-center justify-center gap-3 ${className}`}>
         {shown.map((i) => <img key={i.id} src={urls[pathOf(i)]} alt={i.name} className="garment max-h-64 max-w-[45%] object-contain" />)}
