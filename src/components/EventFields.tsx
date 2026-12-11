@@ -74,15 +74,15 @@ export function WearMemorySheet({ title, event: e0, people: p0, known, onSave, o
   const [people, setPeople] = useState(p0);
   const [busy, setBusy] = useState(false);
   return (
-    <Sheet title={`Wore “${title}”`} onClose={onClose} labelledBy={id}>
+    <Sheet title={`Wore “${title}”`} onClose={onClose} labelledBy={id}
+      footer={<>
+        <button className="btn btn-ghost" onClick={onClose}>Skip</button>
+        <button className="btn btn-primary" disabled={busy}
+          onClick={async () => { setBusy(true); try { await onSave(event, people); onClose(); } finally { setBusy(false); } }}>{busy ? "Saving…" : "Save"}</button>
+      </>}>
       <div className="space-y-4 px-3 pb-2">
         <p className="text-sm text-mute">Counted as worn today. Add where and who (optional), and HangTag will warn you before you wear it in front of them again.</p>
         <EventFields event={event} people={people} onEvent={setEvent} onPeople={setPeople} known={known} past />
-        <div className="flex justify-end gap-2">
-          <button className="btn btn-ghost" onClick={onClose}>Skip</button>
-          <button className="btn btn-primary" disabled={busy}
-            onClick={async () => { setBusy(true); try { await onSave(event, people); onClose(); } finally { setBusy(false); } }}>{busy ? "Saving…" : "Save"}</button>
-        </div>
       </div>
     </Sheet>
   );
@@ -93,16 +93,14 @@ export function DidYouWearSheet({ title, day, onYes, onClose }: { title: string;
   const id = useId();
   const [busy, setBusy] = useState(false);
   return (
-    <Sheet title="Did you wear it?" onClose={onClose} labelledBy={id}>
-      <div className="space-y-4 px-3 pb-2">
-        <p>You planned <b>{title}</b> for {day === localDay() ? "today" : dayLabel(day)}.</p>
-        <div className="flex flex-wrap justify-end gap-2">
-          <button className="btn btn-ghost" onClick={onClose}>Not this time</button>
-          <button className="btn btn-primary" disabled={busy} onClick={async () => { setBusy(true); try { await onYes(); } finally { setBusy(false); } }}>
-            {busy ? "Saving…" : "Yes, I wore it"}
-          </button>
-        </div>
-      </div>
+    <Sheet title="Did you wear it?" onClose={onClose} labelledBy={id}
+      footer={<>
+        <button className="btn btn-ghost" onClick={onClose}>Not this time</button>
+        <button className="btn btn-primary" disabled={busy} onClick={async () => { setBusy(true); try { await onYes(); } finally { setBusy(false); } }}>
+          {busy ? "Saving…" : "Yes, I wore it"}
+        </button>
+      </>}>
+      <p className="px-3 pb-2">You planned <b>{title}</b> for {day === localDay() ? "today" : dayLabel(day)}.</p>
     </Sheet>
   );
 }

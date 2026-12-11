@@ -33,12 +33,12 @@ export function AskHost() {
   if (!r) return null;
   const answer = (ok: boolean) => { r.done(ok); setQueue((q) => q.slice(1)); };
   return (
-    <Sheet title={r.only ? "Something went wrong" : "Are you sure?"} onClose={() => answer(false)} labelledBy={id}>
-      <p className="px-3 pb-4 text-[0.95rem] leading-relaxed text-ink">{r.message}</p>
-      <div className="flex justify-end gap-2 px-3 pb-1">
+    <Sheet title={r.only ? "Something went wrong" : "Are you sure?"} onClose={() => answer(false)} labelledBy={id}
+      footer={<>
         {!r.only && <button className="btn btn-ghost" onClick={() => answer(false)}>{r.no ?? "Cancel"}</button>}
         <button className={`btn ${r.danger ? "btn-danger" : "btn-primary"}`} autoFocus onClick={() => answer(true)}>{r.yes ?? "OK"}</button>
-      </div>
+      </>}>
+      <p className="px-3 pb-2 text-[0.95rem] leading-relaxed text-ink">{r.message}</p>
     </Sheet>
   );
 }

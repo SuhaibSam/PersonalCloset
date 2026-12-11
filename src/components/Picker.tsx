@@ -9,8 +9,11 @@ import { createPortal } from "react-dom";
 
 export type PickerOption = { value: string; label: string; hint?: string; swatch?: string };
 
-/** A sheet over the page: backdrop, title, close button. Closes on Escape or a tap outside. */
-export function Sheet({ title, onClose, children, labelledBy }: { title: string; onClose: () => void; children: React.ReactNode; labelledBy: string }) {
+/**
+ * A sheet over the page: backdrop, title, close button. Closes on Escape or a tap outside.
+ * `footer` (buttons) stays pinned at the bottom, outside the part that scrolls, so it's never cut off.
+ */
+export function Sheet({ title, onClose, children, labelledBy, footer }: { title: string; onClose: () => void; children: React.ReactNode; labelledBy: string; footer?: React.ReactNode }) {
   const panel = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const key = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
@@ -33,7 +36,8 @@ export function Sheet({ title, onClose, children, labelledBy }: { title: string;
           <h2 id={labelledBy} className="text-lg font-bold">{title}</h2>
           <button className="grid h-9 w-9 place-items-center rounded-full text-mute hover:bg-chalk hover:text-ink" onClick={onClose} aria-label="Close">✕</button>
         </div>
-        <div className="min-h-0 overflow-y-auto overscroll-contain px-2 pb-3">{children}</div>
+        <div className={`min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 ${footer ? "pb-2" : "pb-3"}`}>{children}</div>
+        {footer && <div className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-line/70 px-4 py-3">{footer}</div>}
       </div>
     </div>,
     document.body,
