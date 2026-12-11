@@ -537,16 +537,31 @@ function belowHem(mm: Measure, rect: Rect, long = true, leg?: { mm: Measure; rec
       return { l: leg.rect.x + Math.min(...runs.map((u) => u.l)) * ls, r: leg.rect.x + Math.max(...runs.map((u) => u.r)) * ls };
     };
     const legH = (leg.mm.box.y1 - leg.mm.box.y0) * ls;
-    const T = Math.max(8, legH * 0.09); // how far down the flare goes
-    const lowL = edges(yl + T), lowR = edges(yr + T);
-    // a hip's curve: out from the hem's corner first, then settling straight down the leg (bulging
-    // outward, like a hip; never scooping in, which would look like a notch)
-    const leftOut = lowL && lowL.l < xl - 0.5 ? `Q${f(lowL.l)},${f(yl + T * 0.35)} ${f(lowL.l)},${f(yl + T)} ` : "";
-    const rightIn = lowR && lowR.r > xr + 0.5 ? `H${f(lowR.r)} Q${f(lowR.r)},${f(yr + T * 0.35)} ${f(xr)},${f(yr)}` : `H${f(xr)}`;
+    const legBottom = leg.rect.y + leg.mm.box.y1 * ls;
+    // One side's curve, from the hem's corner (cx, cy) out to the legwear's edge. The wider the
+    // legwear is than the hem there (a flared skirt much more than slim trousers), the longer and
+    // gentler the curve; it ends running the same way as the legwear's own edge, so there's no kink.
+    const side = (cx: number, cy: number, dirn: 1 | -1) => {
+      const edgeAt = (y: number) => { const e = edges(Math.min(y, legBottom - 2)); return e ? (dirn > 0 ? e.r : e.l) : null; };
+      const out = (y: number) => { const e = edgeAt(y); return e === null ? 0 : (e - cx) * dirn; }; // how far the edge is beyond the hem corner
+      const first = out(cy + Math.max(6, legH * 0.08));
+      if (first <= 0.5) return null; // not wider than the hem: nothing to hide
+      const T = Math.min(legH * 0.35, Math.max(8, legH * 0.06, first * 3));
+      const y3 = cy + T, x3 = edgeAt(y3);
+      if (x3 === null || (x3 - cx) * dirn <= 0.5) return null;
+      const below = edgeAt(y3 + Math.max(2, T * 0.1));
+      const slope = below === null ? 0 : (below - x3) / Math.max(2, T * 0.1); // the edge's own direction (dx per dy)
+      const c1 = { x: cx + (x3 - cx) * 0.55, y: cy + T * 0.12 };              // leaves the corner heading outward
+      const c2 = { x: x3 - slope * T * 0.4, y: y3 - T * 0.4 };                // arrives along the edge
+      return { x3, y3, c1, c2 };
+    };
+    const L = side(xl, yl, -1), R = side(xr, yr, 1);
+    const leftOut = L ? `C${f(L.c1.x)},${f(L.c1.y)} ${f(L.c2.x)},${f(L.c2.y)} ${f(L.x3)},${f(L.y3)} ` : "";
+    const rightIn = R ? `H${f(R.x3)} C${f(R.c2.x)},${f(R.c2.y)} ${f(R.c1.x)},${f(R.c1.y)} ${f(xr)},${f(yr)}` : `H${f(xr)}`;
     return [
       "M-2000,-2000 H3000 V4000 H-2000 Z",
       // hidden (even-odd): everything above the hem, and beside it down to the hip curve
-      `M-2000,-2000 H3000 V${f(lowR && lowR.r > xr + 0.5 ? yr + T : yr)} ${rightIn} ${hem} L${f(xl)},${f(yl)} ${leftOut}H-2000 Z`,
+      `M-2000,-2000 H3000 V${f(R ? R.y3 : yr)} ${rightIn} ${hem} L${f(xl)},${f(yl)} ${leftOut}H-2000 Z`,
     ].join(" ");
   }
 
