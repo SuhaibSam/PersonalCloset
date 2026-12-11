@@ -15,7 +15,9 @@ import { nativeAppVersion } from "@/lib/native";
 import { startPush } from "@/lib/push";
 import { LoadingScreen, useIntroDone } from "./LoadingScreen";
 import { SetupNotice } from "./SetupNotice";
-import { Guide } from "./Guide";
+import { Guide, guideSeen } from "./Guide";
+import { WhatsNew } from "./WhatsNew";
+import { markUpdatesSeen } from "@/lib/whatsNew";
 import { Wordmark } from "./ui";
 
 const NAV = [
@@ -119,7 +121,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-dvh pb-24 md:pb-10">
-      <Guide autoOpen={isNew} />
+      {/* the tour covers everything, so whoever sees it doesn't get "What's new" on top */}
+      <Guide autoOpen={isNew} onDone={() => markUpdatesSeen(session.user.id)} />
+      <WhatsNew uid={session.user.id} auto={!(isNew && !guideSeen())} />
       <header className="sticky top-[env(safe-area-inset-top,0px)] z-30 border-b border-line/70 bg-chalk/85 backdrop-blur">
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4">
           <Link href="/closet" aria-label="HangTag home"><Wordmark /></Link>

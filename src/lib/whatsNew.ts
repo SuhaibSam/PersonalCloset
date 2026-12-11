@@ -1,0 +1,93 @@
+// "What's new": shown once to everyone after an update, newest first.
+//
+// ┌─────────────────────────────────────────────────────────────────────────────────────┐
+// │ EVERY UPDATE THAT ADDS OR CHANGES SOMETHING PEOPLE CAN SEE: add an entry at the TOP │
+// │ of UPDATES, with a new id. Everyone who hasn't seen it gets it once, on their next  │
+// │ visit, as an illustrated tour. Give each thing a picture (art). Big features: also  │
+// │ add them to the welcome tour (components/Guide.tsx).                                │
+// └─────────────────────────────────────────────────────────────────────────────────────┘
+
+/** The picture for each new thing (drawn in components/WhatsNew.tsx; add one for a new feature). */
+export type NewArt = "clearout" | "laundry" | "people" | "reminder" | "backup" | "widget" | "looks";
+
+export type NewThing = {
+  title: string;
+  art: NewArt;
+  body: string;
+  /** A "Show me" button that opens the feature. */
+  go?: { label?: string; href: string };
+  /** Only in the Android app (shown with a note to everyone else). */
+  android?: boolean;
+};
+
+export type Update = { id: string; date: string; title: string; things: NewThing[] };
+
+export const UPDATES: Update[] = [
+  {
+    id: "2026-12-a",
+    date: "December 2026",
+    title: "Laundry, clear out, Drive backups and more",
+    things: [
+      {
+        title: "Clear out",
+        art: "clearout",
+        body: "HangTag finds pieces you haven't worn in six months, or you can choose them yourself. Decide for each one: keep, donate, sell or give away.",
+        go: { href: "/clearout" },
+      },
+      {
+        title: "Laundry",
+        art: "laundry",
+        body: "Tap “I wore this” and tops, bottoms and dresses go in the wash. Outfit ideas skip them until you mark them clean. Find them under “In the wash” in your closet.",
+        go: { href: "/closet" },
+      },
+      {
+        title: "Who saw it, and where",
+        art: "people",
+        body: "When you wear an outfit, add the occasion and who was there. Next time you plan something for the same people, HangTag tells you if they've already seen those pieces.",
+        go: { href: "/outfits" },
+      },
+      {
+        title: "“Did you wear it?”",
+        art: "reminder",
+        body: "Plan an outfit for a day and that evening you’ll get a reminder to tick it off, so your wear stats stay right.",
+        android: true,
+      },
+      {
+        title: "Backups to your Google Drive",
+        art: "backup",
+        body: "Turn it on once and your closet, outfits and fabric designs are copied to your own Drive. New phone? Restore everything from a backup or straight from Drive.",
+        go: { href: "/settings#backup" },
+      },
+      {
+        title: "Home-screen widget",
+        art: "widget",
+        body: "Today's outfit on your phone's home screen. Update the HangTag app, then long-press your home screen → Widgets → HangTag.",
+        go: { label: "Update the app", href: "/settings#app" },
+        android: true,
+      },
+      {
+        title: "Outfits look more real",
+        art: "looks",
+        body: "Hijabs and dupattas sit on the shoulders like they're worn, and tops with a longer back (like peplums) tuck it behind your skirt or trousers.",
+      },
+    ],
+  },
+];
+
+export const LATEST = UPDATES[0];
+
+const key = (uid: string) => `hangtag.whatsnew.${uid}`;
+
+/** The newest update this person has seen (on this device). */
+export function seenUpdate(uid: string): string | null {
+  try { return localStorage.getItem(key(uid)); } catch { return LATEST.id; } // no storage: never nag
+}
+
+/** They've seen everything up to now (or the tour, which covers it all). */
+export function markUpdatesSeen(uid: string) {
+  try { localStorage.setItem(key(uid), LATEST.id); } catch { /* private mode */ }
+}
+
+export const OPEN_WHATS_NEW = "hangtag-whats-new";
+/** Open "What's new" from anywhere (Me page). */
+export const openWhatsNew = () => window.dispatchEvent(new Event(OPEN_WHATS_NEW));

@@ -1,0 +1,224 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useState } from "react";
+import { isNativeApp } from "@/lib/native";
+import { LATEST, markUpdatesSeen, OPEN_WHATS_NEW, seenUpdate, UPDATES, type NewArt, type NewThing } from "@/lib/whatsNew";
+import { ArtBackup, ArtEvents, COBALT, INK, LINE, MANILA, MANILA_D, MUTE, ROSE, Tee, Tour, Trousers, type TourStep } from "./Guide";
+
+/**
+ * "What's new in HangTag": an illustrated tour of what an update added, like the welcome tour.
+ * Opens by itself once after an update (for anyone who hasn't seen it), and from Me → What's new
+ * any time. New members get the welcome tour instead (it covers everything).
+ */
+export function WhatsNew({ uid, auto }: { uid: string; auto: boolean }) {
+  const router = useRouter();
+  const [open, setOpen] = useState<"auto" | "all" | null>(null);
+
+  useEffect(() => {
+    if (!auto || seenUpdate(uid) === LATEST.id) return;
+    // a moment after the app has opened, so it doesn't land on top of the first screen's loading
+    const t = setTimeout(() => setOpen("auto"), 900);
+    return () => clearTimeout(t);
+  }, [auto, uid]);
+  useEffect(() => {
+    const show = () => setOpen("all");
+    window.addEventListener(OPEN_WHATS_NEW, show);
+    return () => window.removeEventListener(OPEN_WHATS_NEW, show);
+  }, []);
+
+  const close = useCallback(() => { markUpdatesSeen(uid); setOpen(null); }, [uid]);
+  if (!open) return null;
+
+  // after an update: every update they haven't seen yet (usually just the newest);
+  // from Me: the newest one
+  const seen = seenUpdate(uid);
+  const upTo = seen ? UPDATES.findIndex((u) => u.id === seen) : -1;
+  const updates = open === "auto" && upTo > 0 ? UPDATES.slice(0, upTo) : [LATEST];
+  const things = updates.flatMap((u) => u.things);
+  const native = isNativeApp();
+  const go = (href: string) => { close(); router.push(href); };
+
+  const steps: TourStep[] = [
+    {
+      title: "What's new in HangTag",
+      body: `${updates[0].date}: ${things.length} new things. Here's a quick look at each one.`,
+      art: ArtNew,
+    },
+    ...things.map((t): TourStep => ({
+      title: t.title,
+      body: t.body,
+      art: ART[t.art],
+      extra: <Extra t={t} native={native} onGo={go} />,
+    })),
+  ];
+
+  return (
+    <Tour
+      steps={steps}
+      onClose={close}
+      firstNext="Show me"
+      finish={<button className="btn btn-primary w-full justify-center" onClick={close}>Got it</button>}
+    />
+  );
+}
+
+function Extra({ t, native, onGo }: { t: NewThing; native: boolean; onGo: (href: string) => void }) {
+  if (!t.go && !(t.android && !native)) return null;
+  return (
+    <div className="mt-4 flex flex-wrap items-center gap-2">
+      {t.go && <button className="btn btn-ghost btn-sm" onClick={() => onGo(t.go!.href)}>{t.go.label ?? "Open it"}</button>}
+      {t.android && !native && <span className="rounded-full bg-info-soft px-2.5 py-1 text-xs font-medium text-ink">In the Android app</span>}
+    </div>
+  );
+}
+
+// ── Pictures (drawn, like the welcome tour's) ─────────────────────────────────────────────
+
+const ART: Record<NewArt, () => React.ReactElement> = {
+  clearout: ArtClearOut,
+  laundry: ArtWash,
+  people: () => <ArtEvents reminder={false} />,
+  reminder: ArtReminder,
+  backup: ArtBackup,
+  widget: ArtWidget,
+  looks: ArtLooks,
+};
+
+function ArtNew() {
+  const spark = (x: number, y: number, r: number) => (
+    <path d={`M${x} ${y - r} Q${x} ${y} ${x + r} ${y} Q${x} ${y} ${x} ${y + r} Q${x} ${y} ${x - r} ${y} Q${x} ${y} ${x} ${y - r} Z`} fill={MANILA_D} />
+  );
+  return (
+    <svg viewBox="0 0 300 240" className="h-full w-full" aria-hidden="true">
+      <path d="M40 44 Q150 70 260 44" fill="none" stroke={MANILA_D} strokeWidth="1.5" />
+      <g className="motion-safe:animate-[guide-swing_3.2s_ease-in-out_infinite]" style={{ transformOrigin: "150px 58px" }}>
+        <line x1="150" y1="58" x2="150" y2="86" stroke={MANILA_D} strokeWidth="1.5" />
+        <path d="M150 80 L196 116 V196 a6 6 0 0 1 -6 6 H110 a6 6 0 0 1 -6 -6 V116 Z" fill={MANILA} stroke={MANILA_D} strokeWidth="2" strokeLinejoin="round" />
+        <circle cx="150" cy="110" r="7" fill="#fff" stroke={MANILA_D} strokeWidth="2" />
+        <text x="150" y="162" textAnchor="middle" fontFamily="var(--font-display)" fontWeight="800" fontSize="28" fill={INK}>New</text>
+        <text x="150" y="182" textAnchor="middle" fontSize="10.5" fill={MUTE}>in HangTag</text>
+      </g>
+      {spark(70, 96, 12)}{spark(92, 150, 7)}{spark(232, 110, 10)}{spark(214, 170, 6)}
+    </svg>
+  );
+}
+
+function ArtClearOut() {
+  return (
+    <svg viewBox="0 0 300 240" className="h-full w-full" aria-hidden="true">
+      {/* a rail of clothes, one picked out */}
+      <line x1="24" y1="40" x2="276" y2="40" stroke={INK} strokeWidth="3" strokeLinecap="round" />
+      {[0, 1, 2, 3].map((k) => (
+        <g key={k} transform={`translate(${52 + k * 62} 40)`} opacity={k === 1 ? 0.25 : 1}>
+          <path d="M0 0 v8 M-14 18 L0 8 L14 18" fill="none" stroke={MUTE} strokeWidth="2" strokeLinecap="round" />
+          <Tee x={0} y={42} s={0.85} fill={[COBALT, "#c9b48a", ROSE, "#3b4a6b"][k]} />
+        </g>
+      ))}
+      {/* the piece not worn in months, and the choice */}
+      <g transform="translate(150 150)">
+        <rect x="-126" y="-26" width="120" height="92" rx="12" fill="#fff" stroke={LINE} />
+        <Tee x={-66} y={10} s={0.9} fill="#c9b48a" />
+        <text x="-66" y="56" textAnchor="middle" fontSize="9.5" fill={MUTE}>Not worn in 8 months</text>
+        {["Keep", "Donate", "Sell", "Give away"].map((t, k) => (
+          <g key={t} transform={`translate(10 ${-26 + k * 24})`}>
+            <rect width="100" height="20" rx="10" fill={k === 1 ? INK : "#fff"} stroke={k === 1 ? INK : LINE} />
+            <text x="50" y="14" textAnchor="middle" fontSize="10" fontWeight="600" fill={k === 1 ? "#fff" : INK}>{t}</text>
+          </g>
+        ))}
+      </g>
+    </svg>
+  );
+}
+
+function ArtWash() {
+  return (
+    <svg viewBox="0 0 300 240" className="h-full w-full" aria-hidden="true">
+      {/* washing machine, with the worn shirt going round */}
+      <rect x="30" y="30" width="124" height="160" rx="14" fill="#fff" stroke={INK} strokeWidth="3" />
+      <line x1="30" y1="62" x2="154" y2="62" stroke={LINE} strokeWidth="2" />
+      <circle cx="50" cy="46" r="5" fill={MANILA_D} /><rect x="102" y="42" width="40" height="8" rx="4" fill={LINE} />
+      <circle cx="92" cy="122" r="44" fill="#e8eefc" stroke={INK} strokeWidth="3" />
+      <g className="motion-safe:animate-[guide-swing_3.2s_ease-in-out_infinite]" style={{ transformOrigin: "92px 122px" }}>
+        <Tee x={92} y={122} s={0.95} fill={COBALT} r={-20} />
+      </g>
+      <g transform="translate(40 200)"><rect width="104" height="26" rx="13" fill="#dbe7fb" /><text x="52" y="17" textAnchor="middle" fontSize="11" fontWeight="600" fill={INK}>In the wash</text></g>
+      {/* back in the closet, clean */}
+      <path d="M166 118 H194" stroke={MANILA_D} strokeWidth="3" strokeLinecap="round" />
+      <path d="M188 110 L196 118 L188 126" fill="none" stroke={MANILA_D} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+      <g transform="translate(244 112)">
+        <rect x="-36" y="-44" width="72" height="88" rx="12" fill="#fff" stroke={LINE} />
+        <Tee x={0} y={-6} s={0.95} fill={COBALT} />
+        <path d="M18 -36 l3 6 l6 1 l-5 4 l1 6 l-5 -3 l-5 3 l1 -6 l-5 -4 l6 -1 Z" fill={MANILA_D} />
+      </g>
+      <g transform="translate(206 168)"><rect width="76" height="26" rx="13" fill={INK} /><text x="38" y="17" textAnchor="middle" fontSize="10.5" fontWeight="600" fill="#fff">Mark clean</text></g>
+    </svg>
+  );
+}
+
+function ArtReminder() {
+  return (
+    <svg viewBox="0 0 300 240" className="h-full w-full" aria-hidden="true">
+      {/* an evening phone screen */}
+      <rect x="70" y="18" width="160" height="214" rx="22" fill="#1f2640" stroke={INK} strokeWidth="3" />
+      <circle cx="196" cy="54" r="14" fill="#f3e3b5" /><circle cx="203" cy="49" r="12" fill="#1f2640" />
+      <text x="150" y="80" textAnchor="middle" fontFamily="var(--font-display)" fontWeight="800" fontSize="30" fill="#fff">8:00</text>
+      <text x="150" y="98" textAnchor="middle" fontSize="10" fill="rgba(255,255,255,.65)">Evening</text>
+      {/* the notification */}
+      <g transform="translate(82 116)"><g className="motion-safe:animate-[guide-in_600ms_ease-out]">
+        <rect width="136" height="92" rx="14" fill="#fff" />
+        <rect x="10" y="10" width="16" height="16" rx="5" fill={MANILA} stroke={MANILA_D} />
+        <text x="32" y="22" fontSize="9" fill={MUTE}>HangTag</text>
+        <text x="10" y="44" fontSize="11.5" fontWeight="700" fill={INK}>Did you wear it?</text>
+        <text x="10" y="58" fontSize="9.5" fill={MUTE}>Your outfit for today</text>
+        <rect x="10" y="66" width="56" height="18" rx="9" fill={INK} /><text x="38" y="78" textAnchor="middle" fontSize="9" fontWeight="600" fill="#fff">I wore it</text>
+        <rect x="72" y="66" width="54" height="18" rx="9" fill="#fff" stroke={LINE} /><text x="99" y="78" textAnchor="middle" fontSize="9" fill={INK}>Not today</text>
+      </g></g>
+    </svg>
+  );
+}
+
+function ArtWidget() {
+  return (
+    <svg viewBox="0 0 300 240" className="h-full w-full" aria-hidden="true">
+      <rect x="62" y="10" width="176" height="230" rx="24" fill="#dfe6f5" stroke={INK} strokeWidth="3" />
+      {/* the widget */}
+      <rect x="80" y="34" width="140" height="118" rx="18" fill="#fff" />
+      <text x="94" y="54" fontSize="10" fontWeight="700" fill={INK}>Today</text>
+      <text x="94" y="68" fontSize="9" fill={MUTE}>31° Sunny</text>
+      <g transform="translate(176 96)">
+        <Trousers x={0} y={22} s={0.75} fill="#3b4a6b" />
+        <Tee x={0} y={-10} s={0.75} fill={ROSE} />
+      </g>
+      <rect x="94" y="122" width="56" height="18" rx="9" fill={INK} /><text x="122" y="134" textAnchor="middle" fontSize="8.5" fontWeight="600" fill="#fff">I wore this</text>
+      {/* app icons */}
+      {[0, 1, 2, 3].map((k) => (
+        <rect key={k} x={86 + k * 34} y="170" width="24" height="24" rx="7" fill={["#fff", MANILA, "#fff", "#fff"][k]} stroke={k === 1 ? MANILA_D : LINE} />
+      ))}
+      {[0, 1, 2, 3].map((k) => (
+        <rect key={k} x={86 + k * 34} y="204" width="24" height="24" rx="7" fill="#fff" stroke={LINE} />
+      ))}
+    </svg>
+  );
+}
+
+function ArtLooks() {
+  return (
+    <svg viewBox="0 0 300 240" className="h-full w-full" aria-hidden="true">
+      {/* a peplum top: its longer back tucked behind the skirt */}
+      <g transform="translate(92 0)">
+        <path d="M-40 236 L-26 136 H26 L40 236 Z" fill="#0f5b57" />
+        <path d="M-30 128 Q0 150 30 128 L34 140 Q0 158 -34 140 Z" fill="#d9d3bd" opacity=".9" />
+        <path d="M-20 40 Q0 50 20 40 L40 52 L50 92 L38 96 L32 74 L30 104 Q42 118 46 132 Q0 148 -46 132 Q-42 118 -30 104 L-32 74 L-38 96 L-50 92 L-40 52 Z" fill="#e9eadb" stroke="rgba(0,0,0,.12)" />
+        {[[-10, 70], [12, 84], [-18, 112], [16, 120], [0, 96]].map(([x, y], k) => <circle key={k} cx={x} cy={y} r="4" fill="#8fb38a" />)}
+      </g>
+      {/* a hijab sitting on the shoulders */}
+      <g transform="translate(212 0)">
+        <path d="M-38 236 L-30 118 H30 L38 236 Z" fill="#7aa3e0" />
+        <path d="M0 22 C-26 22 -34 44 -34 66 C-34 82 -46 92 -54 106 Q-50 124 -28 130 Q0 140 28 130 Q50 124 54 106 C46 92 34 82 34 66 C34 44 26 22 0 22 Z" fill="#9dbbe8" stroke="rgba(0,0,0,.12)" />
+        <ellipse cx="0" cy="62" rx="15" ry="21" fill="#fff" />
+        <path d="M-40 112 Q0 132 40 112" fill="none" stroke="rgba(0,0,0,.12)" strokeWidth="2" />
+      </g>
+    </svg>
+  );
+}

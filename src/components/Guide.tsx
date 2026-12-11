@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 // A short visual tour for new members: what HangTag does and where to find it.
 // Shown once, automatically, to new accounts; "Skip" ends it straight away.
-// Me → "How HangTag works" opens it again.
+// Me → "How HangTag works" opens it again. Add big new features here too (and to lib/whatsNew.ts).
 
 const DONE_KEY = "hangtag.guide.done";
 const OPEN_EVENT = "hangtag-guide";
@@ -13,15 +13,16 @@ const OPEN_EVENT = "hangtag-guide";
 /** Open the tour from anywhere (Me page). */
 export const openGuide = () => window.dispatchEvent(new Event(OPEN_EVENT));
 
-const seen = () => { try { return localStorage.getItem(DONE_KEY) === "1"; } catch { return true; } };
+/** Has this device finished (or skipped) the tour? */
+export const guideSeen = () => { try { return localStorage.getItem(DONE_KEY) === "1"; } catch { return true; } };
 const markSeen = () => { try { localStorage.setItem(DONE_KEY, "1"); } catch { /* private mode */ } };
 
-type Step = { title: string; body: string; art: () => React.ReactElement };
+type Step = TourStep;
 
 const STEPS: Step[] = [
   {
     title: "Your whole closet, on your phone",
-    body: "Photograph your clothes once. Then plan outfits, see what to wear each morning, and share your closet with friends. Here's a one-minute tour.",
+    body: "Photograph your clothes once. Then plan outfits, see what to wear each morning, keep track of your laundry and share your closet with friends. Here's a quick tour.",
     art: ArtWelcome,
   },
   {
@@ -40,6 +41,16 @@ const STEPS: Step[] = [
     art: ArtToday,
   },
   {
+    title: "Laundry and clear out",
+    body: "Tap “I wore this” and tops, bottoms and dresses go in the wash, so ideas skip them until they're clean. Clear out (in Me) finds what you haven't worn in six months: keep it, donate, sell or give it away.",
+    art: ArtCare,
+  },
+  {
+    title: "Remember every occasion",
+    body: "Add where you went and who was there. Planning for the same people again? HangTag tells you if they've seen those pieces. Plan a look for a day and you'll get a “Did you wear it?” reminder that evening.",
+    art: () => <ArtEvents />,
+  },
+  {
     title: "Try it on before you buy",
     body: "In a shop or on a website? Snap the piece or use a screenshot, and see it with clothes you already own. In the Android app, Share → HangTag works from any app.",
     art: ArtTryOn,
@@ -50,40 +61,73 @@ const STEPS: Step[] = [
     art: ArtFriends,
   },
   {
+    title: "Your closet, kept safe",
+    body: "Download a backup any time, or turn on automatic backups to your own Google Drive. New phone? Restore everything from Me: clothes, outfits and fabric designs.",
+    art: ArtBackup,
+  },
+  {
     title: "You're ready",
-    body: "Start with a few favourites: it takes a minute. You can open this tour again any time from Me.",
+    body: "Start with a few favourites: it takes a minute. This tour and What's new are in Me any time.",
     art: ArtReady,
   },
 ];
 
-export function Guide({ autoOpen }: { autoOpen: boolean }) {
+export function Guide({ autoOpen, onDone }: { autoOpen: boolean; onDone?: () => void }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const [i, setI] = useState(0);
-  const [dir, setDir] = useState<1 | -1>(1);
-  const primary = useRef<HTMLButtonElement>(null);
-  const box = useRef<HTMLDivElement>(null);
-  const touch = useRef<number | null>(null);
 
-  useEffect(() => { if (autoOpen && !seen()) { setI(0); setOpen(true); } }, [autoOpen]);
+  useEffect(() => { if (autoOpen && !guideSeen()) setOpen(true); }, [autoOpen]);
   useEffect(() => {
-    const show = () => { setI(0); setOpen(true); };
+    const show = () => setOpen(true);
     window.addEventListener(OPEN_EVENT, show);
     return () => window.removeEventListener(OPEN_EVENT, show);
   }, []);
 
-  const close = useCallback(() => { markSeen(); setOpen(false); }, []);
+  const close = useCallback(() => { markSeen(); setOpen(false); onDone?.(); }, [onDone]);
+  if (!open) return null;
+
+  return (
+    <Tour
+      steps={STEPS.map((st, n) => n === STEPS.length - 1 ? { ...st, extra: (
+        <ul className="mt-4 space-y-1.5 text-sm text-mute">
+          <li><b className="text-ink">Fabric studio</b>: see a fabric made into a garment.</li>
+          <li><b className="text-ink">Wear stats</b>: what you wear most, and least.</li>
+          <li><b className="text-ink">Widget</b>: today's outfit on your home screen (Android app).</li>
+        </ul>
+      ) } : st)}
+      onClose={close}
+      finish={(
+        <>
+          <button className="btn btn-primary w-full justify-center" onClick={() => { close(); router.push("/add"); }}>Add my first clothes</button>
+          <button className="btn btn-ghost w-full justify-center" onClick={close}>Look around first</button>
+        </>
+      )}
+    />
+  );
+}
+
+export type TourStep = { title: string; body: string; art: () => React.ReactElement; extra?: React.ReactNode };
+
+/**
+ * A full-screen, swipeable set of illustrated steps with hang tags for progress: the welcome
+ * tour, and "What's new" after an update. `finish` replaces Back/Skip/Next on the last step.
+ */
+export function Tour({ steps, onClose, finish, firstNext = "Show me" }: { steps: TourStep[]; onClose: () => void; finish: React.ReactNode; firstNext?: string }) {
+  const [i, setI] = useState(0);
+  const [dir, setDir] = useState<1 | -1>(1);
+  const box = useRef<HTMLDivElement>(null);
+  const touch = useRef<number | null>(null);
+
   const go = useCallback((n: number) => {
     if (n < 0) return;
-    if (n >= STEPS.length) { close(); return; }
+    if (n >= steps.length) { onClose(); return; }
     setDir(n > i ? 1 : -1); setI(n);
-  }, [i, close]);
+  }, [i, onClose, steps.length]);
 
   useEffect(() => {
-    if (!open) return;
     box.current?.focus(); // for screen readers and keyboards, without a focus ring on a button
     const key = (e: KeyboardEvent) => {
-      if (e.key === "Escape") close();
+      if (e.key === "Escape") onClose();
       else if (e.key === "ArrowRight") go(i + 1);
       else if (e.key === "ArrowLeft") go(i - 1);
     };
@@ -91,17 +135,16 @@ export function Guide({ autoOpen }: { autoOpen: boolean }) {
     const lock = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => { window.removeEventListener("keydown", key); document.body.style.overflow = lock; };
-  }, [open, i, go, close]);
+  }, [i, go, onClose]);
 
-  if (!open) return null;
-  const step = STEPS[i];
-  const last = i === STEPS.length - 1;
+  const step = steps[i];
+  const last = i === steps.length - 1;
   const Art = step.art;
 
   return (
     <div
       className="fixed inset-0 z-[60] flex flex-col bg-chalk pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)]"
-      role="dialog" aria-modal="true" aria-labelledby="guide-title" ref={box} tabIndex={-1} style={{ outline: "none" }}
+      role="dialog" aria-modal="true" aria-labelledby="tour-title" ref={box} tabIndex={-1} style={{ outline: "none" }}
       onTouchStart={(e) => { touch.current = e.touches[0].clientX; }}
       onTouchEnd={(e) => {
         if (touch.current === null) return;
@@ -110,36 +153,25 @@ export function Guide({ autoOpen }: { autoOpen: boolean }) {
         if (Math.abs(dx) > 50) go(dx < 0 ? i + 1 : i - 1);
       }}
     >
-      <Tags count={STEPS.length} at={i} onPick={go} />
+      <Tags count={steps.length} at={i} onPick={go} />
 
       <div className="mx-auto flex w-full max-w-md flex-1 flex-col overflow-y-auto px-5">
         <div key={i} className={`my-auto flex flex-col py-2 motion-safe:animate-[guide-in_260ms_ease-out] ${dir < 0 ? "[--from:-16px]" : "[--from:16px]"}`}>
-          <div className="stage mt-4 grid aspect-[5/4] place-items-center overflow-hidden rounded-3xl border border-line/70">
+          <div className="stage mt-4 grid aspect-[5/4] place-items-center overflow-hidden rounded-3xl border border-line/70 [@media(max-height:700px)]:max-h-[30dvh]">
             <Art />
           </div>
-          <h2 id="guide-title" className="mt-6 text-[1.7rem] font-extrabold leading-tight">{step.title}</h2>
+          <h2 id="tour-title" className="mt-6 text-[1.7rem] font-extrabold leading-tight">{step.title}</h2>
           <p className="mt-2 max-w-[38ch] text-[1.02rem] leading-relaxed text-mute">{step.body}</p>
-          {last && (
-            <ul className="mt-4 space-y-1.5 text-sm text-mute">
-              <li><b className="text-ink">Fabric studio</b>: photograph a fabric and see it made into a garment.</li>
-              <li><b className="text-ink">Wear stats</b>: most worn, never worn, and what your closet is made of.</li>
-              <li><b className="text-ink">Backup</b>: download your whole closet from Me.</li>
-            </ul>
-          )}
+          {step.extra}
         </div>
       </div>
 
       <div className="mx-auto flex w-full max-w-md flex-wrap items-center gap-3 px-5 py-5">
-        {last ? (
-          <>
-            <button ref={primary} className="btn btn-primary w-full justify-center" onClick={() => { close(); router.push("/add"); }}>Add my first clothes</button>
-            <button className="btn btn-ghost w-full justify-center" onClick={close}>Look around first</button>
-          </>
-        ) : (
+        {last ? finish : (
           <>
           {i > 0 && <button className="btn btn-ghost" onClick={() => go(i - 1)}>Back</button>}
-          <button className="btn btn-ghost btn-sm ml-auto" onClick={close}>Skip</button>
-          <button ref={primary} className="btn btn-primary min-w-[7.5rem] justify-center" onClick={() => go(i + 1)}>{i === 0 ? "Show me" : "Next"}</button>
+          <button className="btn btn-ghost btn-sm ml-auto" onClick={onClose}>Skip</button>
+          <button className="btn btn-primary min-w-[7.5rem] justify-center" onClick={() => go(i + 1)}>{i === 0 ? firstNext : "Next"}</button>
           </>
         )}
       </div>
@@ -193,25 +225,25 @@ function Tags({ count, at, onPick }: { count: number; at: number; onPick: (n: nu
 
 // ── Illustrations (drawn, so they load instantly and stay sharp) ────────────────────────
 
-const INK = "#1b2130", COBALT = "#2e46d1", ROSE = "#d93a72", MANILA = "#ead9b2", MANILA_D = "#b99c5e", LINE = "#d6d9e0", MUTE = "#646b80";
+export const INK = "#1b2130", COBALT = "#2e46d1", ROSE = "#d93a72", MANILA = "#ead9b2", MANILA_D = "#b99c5e", LINE = "#d6d9e0", MUTE = "#646b80";
 
-const Tee = ({ x, y, s = 1, fill, r = 0 }: { x: number; y: number; s?: number; fill: string; r?: number }) => (
+export const Tee = ({ x, y, s = 1, fill, r = 0 }: { x: number; y: number; s?: number; fill: string; r?: number }) => (
   <g transform={`translate(${x} ${y}) rotate(${r}) scale(${s})`}>
     <path d="M-14 -20 L-6 -23 Q0 -18 6 -23 L14 -20 L24 -10 L17 -3 L12 -7 V22 H-12 V-7 L-17 -3 L-24 -10 Z" fill={fill} stroke="rgba(0,0,0,.12)" strokeWidth="1" strokeLinejoin="round" />
   </g>
 );
-const Trousers = ({ x, y, s = 1, fill, r = 0 }: { x: number; y: number; s?: number; fill: string; r?: number }) => (
+export const Trousers = ({ x, y, s = 1, fill, r = 0 }: { x: number; y: number; s?: number; fill: string; r?: number }) => (
   <g transform={`translate(${x} ${y}) rotate(${r}) scale(${s})`}>
     <path d="M-12 -24 H12 L15 26 H3 L0 -6 L-3 26 H-15 Z" fill={fill} stroke="rgba(0,0,0,.12)" strokeWidth="1" strokeLinejoin="round" />
   </g>
 );
-const Shoe = ({ x, y, s = 1, fill = "#6b4a33" }: { x: number; y: number; s?: number; fill?: string }) => (
+export const Shoe = ({ x, y, s = 1, fill = "#6b4a33" }: { x: number; y: number; s?: number; fill?: string }) => (
   <g transform={`translate(${x} ${y}) scale(${s})`}>
     <path d="M-12 -5 Q-12 -9 -7 -9 L0 -8 Q4 -4 12 -2 Q15 0 14 4 H-12 Z" fill={fill} />
     <rect x="-12" y="3" width="26" height="3" rx="1.5" fill="#f3efe7" />
   </g>
 );
-const Card = ({ x, y, children }: { x: number; y: number; children: React.ReactNode }) => (
+export const Card = ({ x, y, children }: { x: number; y: number; children: React.ReactNode }) => (
   <g transform={`translate(${x} ${y})`}>
     <rect x="-26" y="-30" width="52" height="60" rx="8" fill="#fff" stroke={LINE} />
     {children}
@@ -332,6 +364,80 @@ function ArtFriends() {
         <circle cx="16" cy="15" r="6" fill={COBALT} />
         <text x="28" y="19" fontSize="10" fill={INK}>Friend request</text>
       </g>
+    </svg>
+  );
+}
+
+export function ArtCare() {
+  return (
+    <svg viewBox="0 0 300 240" className="h-full w-full" aria-hidden="true">
+      {/* washing machine */}
+      <rect x="34" y="40" width="112" height="140" rx="14" fill="#fff" stroke={INK} strokeWidth="3" />
+      <line x1="34" y1="70" x2="146" y2="70" stroke={LINE} strokeWidth="2" />
+      <circle cx="54" cy="55" r="5" fill={MANILA_D} /><rect x="96" y="51" width="36" height="8" rx="4" fill={LINE} />
+      <circle cx="90" cy="124" r="38" fill="#e8eefc" stroke={INK} strokeWidth="3" />
+      <g className="motion-safe:animate-[guide-swing_3.2s_ease-in-out_infinite]" style={{ transformOrigin: "90px 124px" }}>
+        <Tee x={90} y={124} s={0.85} fill={COBALT} r={-20} />
+      </g>
+      <g transform="translate(38 194)"><rect width="104" height="26" rx="13" fill="#dbe7fb" /><text x="52" y="17" textAnchor="middle" fontSize="11" fontWeight="600" fill={INK}>In the wash</text></g>
+      {/* clear out */}
+      <Card x={222} y={96}><Trousers x={0} y={0} s={0.75} fill="#c9b48a" /></Card>
+      <g transform="translate(176 146)">
+        {["Keep", "Donate", "Sell"].map((t, k) => (
+          <g key={t} transform={`translate(0 ${k * 30})`}>
+            <rect width="92" height="24" rx="12" fill={k === 1 ? INK : "#fff"} stroke={k === 1 ? INK : LINE} />
+            <text x="46" y="16" textAnchor="middle" fontSize="10.5" fontWeight="600" fill={k === 1 ? "#fff" : INK}>{t}</text>
+          </g>
+        ))}
+      </g>
+    </svg>
+  );
+}
+
+export function ArtEvents({ reminder = true }: { reminder?: boolean } = {}) {
+  return (
+    <svg viewBox="0 0 300 240" className="h-full w-full" aria-hidden="true">
+      {/* the occasion */}
+      <rect x="26" y="34" width="150" height="150" rx="16" fill="#fff" stroke={LINE} strokeWidth="1.5" />
+      <rect x="26" y="34" width="150" height="34" rx="16" fill={ROSE} />
+      <rect x="26" y="52" width="150" height="16" fill={ROSE} />
+      <text x="101" y="57" textAnchor="middle" fontFamily="var(--font-display)" fontWeight="800" fontSize="14" fill="#fff">Eid lunch</text>
+      <Tee x={70} y={112} s={0.75} fill={COBALT} />
+      <Trousers x={70} y={150} s={0.55} fill="#3b4a6b" />
+      {["Mum", "Sara", "Aunt"].map((p, k) => (
+        <g key={p} transform={`translate(110 ${88 + k * 28})`}>
+          <rect width="54" height="22" rx="11" fill="#f1ede6" /><text x="27" y="15" textAnchor="middle" fontSize="10" fill={INK}>{p}</text>
+        </g>
+      ))}
+      {/* the evening reminder */}
+      {reminder && <g transform="translate(128 160)">
+        <rect width="150" height="54" rx="14" fill={INK} />
+        <circle cx="24" cy="27" r="11" fill={MANILA} />
+        <path d="M19 27 l4 4 l7 -8" fill="none" stroke={INK} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+        <text x="42" y="24" fontSize="11" fontWeight="700" fill="#fff">Did you wear it?</text>
+        <text x="42" y="39" fontSize="9.5" fill="rgba(255,255,255,.7)">Today’s planned outfit</text>
+      </g>}
+    </svg>
+  );
+}
+
+export function ArtBackup() {
+  return (
+    <svg viewBox="0 0 300 240" className="h-full w-full" aria-hidden="true">
+      {/* phone */}
+      <rect x="40" y="44" width="80" height="150" rx="14" fill="#fff" stroke={INK} strokeWidth="3" />
+      <Card x={80} y={100}><Tee x={0} y={0} s={0.7} fill={COBALT} /></Card>
+      <rect x="58" y="146" width="44" height="7" rx="3.5" fill={LINE} /><rect x="58" y="160" width="30" height="7" rx="3.5" fill={LINE} />
+      {/* arrows both ways */}
+      <path d="M132 104 H170" stroke={MANILA_D} strokeWidth="3" strokeLinecap="round" />
+      <path d="M164 96 L172 104 L164 112" fill="none" stroke={MANILA_D} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M170 138 H132" stroke={MANILA_D} strokeWidth="3" strokeLinecap="round" />
+      <path d="M138 130 L130 138 L138 146" fill="none" stroke={MANILA_D} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+      {/* cloud with a folder */}
+      <path d="M196 150 a26 26 0 0 1 4 -52 a34 34 0 0 1 64 8 a22 22 0 0 1 -4 44 Z" fill="#e8eefc" stroke={INK} strokeWidth="3" strokeLinejoin="round" />
+      <path d="M210 116 h14 l5 6 h22 v24 h-41 Z" fill={MANILA} stroke={MANILA_D} strokeWidth="2" strokeLinejoin="round" />
+      <path d="M223 134 l5 5 l10 -11" fill="none" stroke={INK} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+      <g transform="translate(176 178)"><rect width="96" height="26" rx="13" fill="#e6f4ea" /><text x="48" y="17" textAnchor="middle" fontSize="10.5" fontWeight="600" fill="#1e6b3a">Backed up</text></g>
     </svg>
   );
 }

@@ -18,6 +18,7 @@ import { supabase } from "@/lib/supabase";
 import { stopPush } from "@/lib/push";
 import { updateWidget } from "@/lib/widget";
 import { openGuide } from "@/components/Guide";
+import { openWhatsNew } from "@/lib/whatsNew";
 import { bodyOf, personName } from "@/lib/types";
 
 export default function SettingsPage() {
@@ -187,7 +188,8 @@ export default function SettingsPage() {
         )}
         <RowLink title="Wear stats" hint="Most worn, never worn, and more." href="/stats" />
         <RowLink title="Clear out" hint="Let go of pieces you don't wear." href="/clearout" />
-        <RowLink title="How HangTag works" hint="A one-minute tour." onClick={openGuide} />
+        <RowLink title="What's new" hint="What's changed in the latest updates." onClick={openWhatsNew} />
+        <RowLink title="How HangTag works" hint="A short tour of everything HangTag does." onClick={openGuide} />
       </section>
 
       <section className="mt-4 rounded-2xl bg-paper px-4">

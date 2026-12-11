@@ -383,7 +383,7 @@ export function buildLook(items: Item[], measures: Map<string, Measure>, opts: O
       : null;
     if (front) {
       const f = (v: number) => v.toFixed(1);
-      const [x0, y0] = front[0], [x1, y1] = front[front.length - 1];
+      const [x0, y0] = front[0], [x1] = front[front.length - 1];
       const line = front.map(([x, y]) => `L${f(x)},${f(y)}`).join(" ");
       const below = `M${f(x0)},${f(y0)} ${line} L${f(x1)},4000 L${f(x0)},4000 Z`; // under the front hem, across the body
       draws.push({ item: over.item, slot: over.slot, z: 24, rect: over.rect, clipPath: below }); // the back: behind the legwear
