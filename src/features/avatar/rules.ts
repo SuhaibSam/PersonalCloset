@@ -382,7 +382,7 @@ export function buildLook(items: Item[], measures: Map<string, Measure>, opts: O
       const legTop = lm ? itemBox(lm, d.rect).y0 : d.rect.y;
       const legH = lm ? itemBox(lm, d.rect).y1 - legTop : d.rect.h;
       const long = Boolean(dressDraw) || itemBox(overMm, over.rect).y1 - legTop > legH * 0.5; // shirts, T-shirts, hoodies: about a third of the way down; kurtas: two thirds or more
-      d.clipPath = belowHem(overMm, over.rect, long);
+      d.clipPath = belowHem(overMm, over.rect, long, lm ? { mm: lm, rect: d.rect } : undefined);
     }
   }
 
@@ -497,7 +497,7 @@ function bodyNearHem(mm: Measure) {
 }
 
 /** Clip for trousers under an untucked top: only what's below the top's hem shows. */
-function belowHem(mm: Measure, rect: Rect, long = true) {
+function belowHem(mm: Measure, rect: Rect, long = true, leg?: { mm: Measure; rect: Rect }) {
   const s = rect.w / mm.w;
   const body = bodyNearHem(mm);
   const pts: [number, number][] = [];
@@ -525,6 +525,31 @@ function belowHem(mm: Measure, rect: Rect, long = true) {
     pts[0] = [xl, yl]; pts[pts.length - 1] = [xr, yr];
   }
   const hem = pts.slice().reverse().map(([x, y]) => `L${f(x)},${f(y)}`).join(" ");
+
+  // A shirt or T-shirt over trousers a little wider than its hem: the trousers' sides start at
+  // the hem's corners and widen to their full width a short way down, like hips under a shirt.
+  // (Not a hard cut, which leaves white notches, and not square corners poking out.)
+  if (!long && leg) {
+    const ls = leg.rect.w / leg.mm.w;
+    const edges = (y: number) => {
+      const runs = leg.mm.runsAt((y - leg.rect.y) / ls);
+      if (!runs.length) return null;
+      return { l: leg.rect.x + Math.min(...runs.map((u) => u.l)) * ls, r: leg.rect.x + Math.max(...runs.map((u) => u.r)) * ls };
+    };
+    const legH = (leg.mm.box.y1 - leg.mm.box.y0) * ls;
+    const T = Math.max(8, legH * 0.09); // how far down the flare goes
+    const lowL = edges(yl + T), lowR = edges(yr + T);
+    // a hip's curve: out from the hem's corner first, then settling straight down the leg (bulging
+    // outward, like a hip; never scooping in, which would look like a notch)
+    const leftOut = lowL && lowL.l < xl - 0.5 ? `Q${f(lowL.l)},${f(yl + T * 0.35)} ${f(lowL.l)},${f(yl + T)} ` : "";
+    const rightIn = lowR && lowR.r > xr + 0.5 ? `H${f(lowR.r)} Q${f(lowR.r)},${f(yr + T * 0.35)} ${f(xr)},${f(yr)}` : `H${f(xr)}`;
+    return [
+      "M-2000,-2000 H3000 V4000 H-2000 Z",
+      // hidden (even-odd): everything above the hem, and beside it down to the hip curve
+      `M-2000,-2000 H3000 V${f(lowR && lowR.r > xr + 0.5 ? yr + T : yr)} ${rightIn} ${hem} L${f(xl)},${f(yl)} ${leftOut}H-2000 Z`,
+    ].join(" ");
+  }
+
   return [
     "M-2000,-2000 H3000 V4000 H-2000 Z",
     `M-2000,-2000 H3000 V${f(yr)} H${f(xr)} ${hem} L${f(xl)},${f(yl)} H-2000 Z`, // everything above the hem: hidden (even-odd)
