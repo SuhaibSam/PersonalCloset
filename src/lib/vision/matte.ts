@@ -24,6 +24,27 @@ export function estimateBackground(d: Uint8ClampedArray, W: number, H: number) {
   return { bg, tol, uniform };
 }
 
+/**
+ * Pixels that are clearly the backdrop's colour even if lighter or darker: for a coloured
+ * backdrop the same hue and still vivid; for white, near-white; for charcoal, near it.
+ */
+function backdropLike(bg: RGB) {
+  const m = (bg[0] + bg[1] + bg[2]) / 3;
+  const cv = [bg[0] - m, bg[1] - m, bg[2] - m], cn = Math.hypot(cv[0], cv[1], cv[2]);
+  if (cn > 40) {
+    return (d: Uint8ClampedArray, p: number) => {
+      const r = d[p * 4], g = d[p * 4 + 1], b = d[p * 4 + 2], mm = (r + g + b) / 3;
+      const v0 = r - mm, v1 = g - mm, v2 = b - mm, vn = Math.hypot(v0, v1, v2);
+      return vn > cn * 0.6 && (v0 * cv[0] + v1 * cv[1] + v2 * cv[2]) / (vn * cn) > 0.95;
+    };
+  }
+  if (m > 200) return (d: Uint8ClampedArray, p: number) => {
+    const r = d[p * 4], g = d[p * 4 + 1], b = d[p * 4 + 2];
+    return Math.min(r, g, b) > 228 && Math.max(r, g, b) - Math.min(r, g, b) < 14;
+  };
+  return (d: Uint8ClampedArray, p: number) => distRGB(d, p, bg) < 12;
+}
+
 /** A pixel that looks like a shadow on the background: the same colour, just darker (C ≈ k·B). */
 function shadowLike(d: Uint8ClampedArray, p: number, bg: RGB) {
   const bb = bg[0] * bg[0] + bg[1] * bg[1] + bg[2] * bg[2];
@@ -57,6 +78,34 @@ export function keyMatte(d: Uint8ClampedArray, W: number, H: number) {
     if (x > 0) stack.push(p - 1); if (x < W - 1) stack.push(p + 1);
     if (y > 0) stack.push(p - W); if (y < H - 1) stack.push(p + W);
   }
+
+  // Enclosed gaps: backdrop showing through a gap the fill from the edges couldn't reach,
+  // e.g. between the legs above where they touch, or between an arm and the body. There the
+  // backdrop is often shaded or lit differently, so it isn't the exact backdrop colour, but it
+  // is still clearly that hue (blue, green, magenta) or, on white, still white. The backdrop is
+  // chosen not to appear on the item, so a patch like that inside it is a hole.
+  const like = backdropLike(bg);
+  const seen = new Uint8Array(N);
+  const holes: number[][] = [];
+  let holeArea = 0, fgArea = 0;
+  for (let p = 0; p < N; p++) if (!isBg[p]) fgArea++;
+  for (let s0 = 0; s0 < N; s0++) {
+    if (isBg[s0] || seen[s0] || !like(d, s0)) continue;
+    const comp: number[] = [];
+    stack.push(s0);
+    while (stack.length) {
+      const p = stack.pop()!;
+      if (seen[p] || isBg[p] || !like(d, p)) continue;
+      seen[p] = 1;
+      comp.push(p);
+      const x = p % W, y = (p / W) | 0;
+      if (x > 0) stack.push(p - 1); if (x < W - 1) stack.push(p + 1);
+      if (y > 0) stack.push(p - W); if (y < H - 1) stack.push(p + W);
+    }
+    if (comp.length >= 12) { holes.push(comp); holeArea += comp.length; }
+  }
+  // (if "holes" would be a big part of the item, the backdrop wasn't a good choice: leave it)
+  if (holeArea < fgArea * 0.06) for (const c of holes) for (const p of c) isBg[p] = 1;
 
   // Distance (in pixels, up to BAND) of each item pixel from the background.
   const BAND = 6; // soft edges of AI renders can span several pixels
