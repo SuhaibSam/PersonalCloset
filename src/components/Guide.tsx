@@ -138,7 +138,7 @@ export function Guide({ autoOpen }: { autoOpen: boolean }) {
         ) : (
           <>
           {i > 0 && <button className="btn btn-ghost" onClick={() => go(i - 1)}>Back</button>}
-          <button className="ml-auto rounded-full px-3 py-2 text-sm font-medium text-mute hover:text-ink" onClick={close}>Skip</button>
+          <button className="btn btn-ghost btn-sm ml-auto" onClick={close}>Skip</button>
           <button ref={primary} className="btn btn-primary min-w-[7.5rem] justify-center" onClick={() => go(i + 1)}>{i === 0 ? "Show me" : "Next"}</button>
           </>
         )}

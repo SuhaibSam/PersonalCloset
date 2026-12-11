@@ -147,7 +147,7 @@ export default function FabricPage() {
             {detailUrl ? <img src={detailUrl} alt="Detail" className="h-full w-full object-cover" /> : <span className="px-3 text-center"><b className="block text-ink">Close-up (optional)</b>Embroidery, border or pallu</span>}
           </button>
         </div>
-        {!info && <button className="mt-3 block text-sm font-medium text-cobalt" onClick={() => browseRef.current?.click()}>
+        {!info && <button className="btn btn-ghost btn-sm mt-3" onClick={() => browseRef.current?.click()}>
           {fabricPhoto ? "Add the close-up from Files" : "Browse files"}</button>}
         {fabricPhoto && !info && (
           <button className="btn btn-primary mt-4" onClick={read} disabled={!!busy || aiOff}>{busy || "Read the fabric"}</button>
@@ -222,9 +222,9 @@ export default function FabricPage() {
                   {shapeUrl ? <img src={shapeUrl} alt="Shape you love" className="h-full w-full object-contain" /> : <span className="px-2 text-center"><b className="block text-ink">Add photo</b>of the shape</span>}
                 </button>
                 {shapeUrl && (
-                  <div className="flex flex-col items-start gap-1 text-sm">
-                    <button className="font-medium text-cobalt" onClick={() => (isNativeApp() ? setGallery("shape") : shapeRef.current?.click())}>Change</button>
-                    <button className="font-medium text-mute hover:text-ink" onClick={() => { setShapePhoto(null); setShapeUrl(""); }}>Remove</button>
+                  <div className="flex flex-col items-start gap-2">
+                    <button className="btn btn-ghost btn-sm" onClick={() => (isNativeApp() ? setGallery("shape") : shapeRef.current?.click())}>Change</button>
+                    <button className="btn btn-danger btn-sm" onClick={() => { setShapePhoto(null); setShapeUrl(""); }}>Remove</button>
                   </div>
                 )}
               </div>
@@ -233,8 +233,7 @@ export default function FabricPage() {
           <button className="btn btn-primary mt-4 w-full !py-3 sm:w-auto" onClick={design} disabled={!!busy || !piece}>
             {busy && info ? busy : versions.length ? "Make another version" : "Design it"}
           </button>
-          <p className="mt-2 text-xs text-mute">About 0.15 AED per version. It&apos;s made for your body shape if you&apos;ve added{" "}
-            <Link href="/settings" className="text-cobalt">your measurements</Link>.</p>
+          <p className="mt-2 text-xs text-mute">About 0.15 AED per version. It&apos;s made for your body shape if you&apos;ve added your measurements in Me.</p>
           <ErrorNote>{error}</ErrorNote>
         </section>
       )}

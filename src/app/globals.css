@@ -160,6 +160,11 @@ h1, h2, h3, .font-display { font-family: var(--font-display); letter-spacing: -0
 .btn-primary:hover:not(:disabled) { background: var(--color-cobalt); }
 .btn-ghost { background: transparent; color: var(--color-ink); box-shadow: inset 0 0 0 1px var(--color-line); }
 .btn-ghost:hover:not(:disabled) { background: var(--color-paper); }
+/* A smaller button, for secondary actions next to text (instead of text links). Still at least 36px tall to tap. */
+.btn-sm { padding: 0.4rem 0.85rem; font-size: 0.85rem; min-height: 2.25rem; }
+/* on a dark (ink) bar */
+.btn-on-ink { background: transparent; color: var(--color-on-ink); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-on-ink) 40%, transparent); }
+.btn-on-ink:hover:not(:disabled) { background: color-mix(in srgb, var(--color-on-ink) 12%, transparent); }
 .btn-rose { background: var(--color-rose); color: var(--color-on-ink); }
 .btn-danger { background: transparent; color: #b42318; box-shadow: inset 0 0 0 1px #f0c4bf; }
 .dark .btn-danger { color: #ff8f96; box-shadow: inset 0 0 0 1px #5a2a30; }

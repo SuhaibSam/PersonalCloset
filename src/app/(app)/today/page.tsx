@@ -141,7 +141,12 @@ export default function TodayPage() {
         <button className="btn btn-primary mt-5 w-full !py-3 sm:w-auto" onClick={() => suggest(false)} disabled={busy || wState === "locating" || items.length < 2}>
           {busy ? "Picking outfits…" : ideas.length ? "Pick again" : "Suggest outfits"}
         </button>
-        {items.length < 2 && <p className="mt-2 text-sm text-mute">Add a few clothes to your closet first. <Link className="text-cobalt" href="/add">Add clothes</Link></p>}
+        {items.length < 2 && (
+          <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-mute">
+            <p className="min-w-0 flex-1">Add a few clothes to your closet first.</p>
+            <Link className="btn btn-ghost btn-sm" href="/add">Add clothes</Link>
+          </div>
+        )}
         <ErrorNote>{error}</ErrorNote>
       </section>
 

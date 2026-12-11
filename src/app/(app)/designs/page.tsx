@@ -103,7 +103,7 @@ function DesignCard({ d, urls, profile, onChange }: { d: Design; urls: Record<st
         <h3 className="font-display text-lg font-bold leading-tight">{d.title || d.garment}</h3>
         <p className="text-sm text-mute">{d.garment}{d.material ? ` in ${d.material.toLowerCase()}` : ""}</p>
         {d.notes && <p className="mt-1 text-sm">“{d.notes}”</p>}
-        <button className="mt-1 text-sm font-medium text-cobalt" onClick={() => setOpen(!open)}>{open ? "Hide fabric details" : "Fabric details"}</button>
+        <button className="btn btn-ghost btn-sm mt-2" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Hide fabric details" : "Fabric details"}</button>
         {open && (
           <dl className="mt-1 space-y-0.5 text-sm">
             <div><dt className="inline text-mute">Colours </dt><dd className="inline">{f.colors?.map((c) => c.name).join(", ")}</dd></div>

@@ -144,10 +144,10 @@ export default function ClosetPage() {
             </div>
           ) : (
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+              <div className="flex flex-wrap items-center gap-2 text-sm">
                 <span>{count} selected</span>
-                <button className="text-on-ink/80 underline-offset-4 hover:text-on-ink hover:underline" onClick={() => setSelected(new Set(shown.current.map((i) => i.id)))}>Select all</button>
-                {count > 0 && <button className="text-on-ink/80 underline-offset-4 hover:text-on-ink hover:underline" onClick={() => setSelected(new Set())}>Clear</button>}
+                <button className="btn btn-on-ink btn-sm" onClick={() => setSelected(new Set(shown.current.map((i) => i.id)))}>Select all</button>
+                {count > 0 && <button className="btn btn-on-ink btn-sm" onClick={() => setSelected(new Set())}>Clear</button>}
               </div>
               {ai.enabled ? (
                 <button className="btn bg-paper text-ink hover:bg-manila hover:text-on-manila" disabled={!count} onClick={redrawSelected}>

@@ -185,7 +185,7 @@ export default function TryOnPage() {
               </button>
             </div>
             <div className="mt-2 text-center">
-              <button className="text-sm font-medium text-cobalt" onClick={() => browseRef.current?.click()}>Browse files instead</button>
+              <button className="btn btn-ghost btn-sm" onClick={() => browseRef.current?.click()}>Browse files instead</button>
             </div>
           </>
         )}
@@ -197,7 +197,7 @@ export default function TryOnPage() {
           </summary>
           <ul className="mt-2 list-disc space-y-1 pl-5 text-mute">
             <li>Photograph the piece on its hanger or a mannequin, or use a screenshot from a shop.</li>
-            <li>You see it on your mannequin with your own clothes (<Link href="/settings" className="text-cobalt">your measurements</Link> make it your shape). Size is still up to the fitting room.</li>
+            <li>You see it on your mannequin with your own clothes (add your measurements in Me to make it your shape). Size is still up to the fitting room.</li>
             <li>About 0.15 AED per piece. Nothing is saved unless you tap “I bought it”.</li>
           </ul>
         </details>

@@ -89,9 +89,10 @@ export default function SignupPage() {
             </label>
             <ErrorNote>{error}</ErrorNote>
             <button className="btn btn-primary w-full !py-3" disabled={busy}>{busy ? "Creating account…" : "Create account"}</button>
-            <p className="text-center text-sm text-mute">
-              Already have one? <Link href="/login" className="font-medium text-cobalt hover:underline">Log in</Link>
-            </p>
+            <div className="flex items-center justify-center gap-2 text-sm text-mute">
+              <span>Already have one?</span>
+              <Link href="/login" className="btn btn-ghost btn-sm">Log in</Link>
+            </div>
           </form>
         </>
       )}

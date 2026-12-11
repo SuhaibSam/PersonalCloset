@@ -148,7 +148,7 @@ export function AiBudget() {
                           : ". All used") : ""}
                       </span>
                     </span>
-                    <button className="shrink-0 text-xs font-medium text-mute hover:text-rose disabled:opacity-50" disabled={busy !== null}
+                    <button className="btn btn-danger btn-sm" disabled={busy !== null}
                       onClick={async () => { if (await ask("Remove this entry? Only do this if it was added by mistake.", { yes: "Remove", danger: true })) wallet({ action: "remove", id: e.id }); }}>Remove</button>
                   </li>
                 ))}

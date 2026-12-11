@@ -363,7 +363,7 @@ export default function AddPage() {
           </button>
         </div>
         <div className="mt-2 text-center">
-          <button className="text-sm font-medium text-cobalt" onClick={() => browseRef.current?.click()}>Browse files instead</button>
+          <button className="btn btn-ghost btn-sm" onClick={() => browseRef.current?.click()}>Browse files instead</button>
         </div>
         {error && <div className="mt-3"><ErrorNote>{error}</ErrorNote></div>}
 
@@ -391,11 +391,11 @@ export default function AddPage() {
             </div>
             <p className="mt-1 text-xs text-mute">A one-time download over Wi-Fi ({pref === "full" ? "about 120 MB, most accurate" : "about 30 MB"}), then saved on this device.</p>
             {active !== pref && (
-              <p className="mt-2 text-sm text-mute">
-                {pref === "full" ? "Best" : "Lighter"} detection didn't work on this device, so HangTag is{" "}
-                {active === "light" ? "using Lighter detection" : "splitting photos by separate shapes instead"}.{" "}
-                <button type="button" className="font-medium text-cobalt" onClick={() => { resetDetector(); setActive(detectorMode()); }}>Try again</button>
-              </p>
+              <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-mute">
+                <p className="min-w-0 flex-1">{pref === "full" ? "Best" : "Lighter"} detection didn't work on this device, so HangTag is{" "}
+                {active === "light" ? "using Lighter detection" : "splitting photos by separate shapes instead"}.</p>
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => { resetDetector(); setActive(detectorMode()); }}>Try again</button>
+              </div>
             )}
           </fieldset>
         )}
@@ -516,12 +516,12 @@ export default function AddPage() {
             {!c.pending && !c.draft && (
               <div className="mt-2 flex items-start justify-between gap-3">
                 <p className="min-w-0 flex-1 text-xs text-mute">{c.note}</p>
-                <button type="button" className="shrink-0 text-sm font-medium text-cobalt hover:underline disabled:opacity-50" disabled={backBusy !== null}
+                <button type="button" className="btn btn-ghost btn-sm" disabled={backBusy !== null}
                   onClick={() => { setBackFor(c.key); backRef.current?.click(); }}>
                   {c.back ? "Replace back" : "Add back"}
                 </button>
                 {c.redo && ai.enabled && (
-                  <button type="button" className="shrink-0 text-sm font-medium text-cobalt hover:underline disabled:opacity-50" disabled={redoing !== null} onClick={() => redo(c)}>
+                  <button type="button" className="btn btn-ghost btn-sm" disabled={redoing !== null} onClick={() => redo(c)}>
                     Redraw
                   </button>
                 )}
@@ -544,9 +544,9 @@ export default function AddPage() {
               </div>
               {(c.brandEvidence || ai.enabled) && (
                 <div className="flex items-center justify-between gap-2 text-xs text-mute">
-                  <span>{c.brandEvidence ? `Brand read from the ${c.brandEvidence}.` : c.material ?? ""}</span>
+                  <span className="min-w-0">{c.brandEvidence ? `Brand read from the ${c.brandEvidence}.` : c.material ?? ""}</span>
                   {ai.enabled && (
-                    <button type="button" className="shrink-0 font-medium text-cobalt hover:underline disabled:opacity-50" disabled={labelBusy !== null}
+                    <button type="button" className="btn btn-ghost btn-sm" disabled={labelBusy !== null}
                       onClick={() => { setLabelFor(c.key); labelRef.current?.click(); }}>
                       {labelBusy === c.key ? "Reading label…" : "Scan label"}
                     </button>

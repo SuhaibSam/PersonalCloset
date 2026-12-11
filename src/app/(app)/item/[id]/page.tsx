@@ -52,7 +52,12 @@ export default function ItemPage() {
 
   if (item === undefined) return <Spinner label="Loading…" />;
   if (!item || !draft) {
-    return <p className="text-mute">This item doesn't exist, or it isn't shared with you. <Link href="/closet" className="text-cobalt underline">Back to your closet</Link></p>;
+    return (
+      <div className="space-y-3">
+        <p className="text-mute">This item doesn't exist, or it isn't shared with you.</p>
+        <Link href="/closet" className="btn btn-ghost">Back to your closet</Link>
+      </div>
+    );
   }
 
   const mine = item.owner_id === session?.user.id;
@@ -248,7 +253,7 @@ export default function ItemPage() {
 
       <div>
         {!mine && owner && (
-          <Link href={`/u/${owner.username}`} className="mb-3 inline-block text-sm text-mute hover:text-ink">← {personName(owner)}'s closet</Link>
+          <Link href={`/u/${owner.username}`} className="btn btn-ghost btn-sm mb-3">← {personName(owner)}'s closet</Link>
         )}
         {mine ? (
           <form onSubmit={(e) => { e.preventDefault(); save(); }} className="space-y-4">
@@ -316,7 +321,7 @@ export default function ItemPage() {
                   {studioEnabled && (
                     <div>
                       <input ref={labelRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={scanLabel} />
-                      <button type="button" className="text-sm font-medium text-cobalt hover:underline disabled:opacity-50" disabled={labelBusy} onClick={() => labelRef.current?.click()}>
+                      <button type="button" className="btn btn-ghost btn-sm" disabled={labelBusy} onClick={() => labelRef.current?.click()}>
                         {labelBusy ? "Reading label…" : "Scan the label to fill these in"}
                       </button>
                     </div>
@@ -366,7 +371,7 @@ export default function ItemPage() {
             <div className="flex flex-wrap items-center gap-3 pt-1">
               <button className="btn btn-primary" disabled={saving}>{saving ? "Saving…" : "Save changes"}</button>
               {saved && <span className="text-sm text-mute">Saved</span>}
-              <button type="button" className="ml-auto text-sm font-medium text-rose hover:underline" onClick={remove}>Remove from closet</button>
+              <button type="button" className="btn btn-danger ml-auto" onClick={remove}>Remove from closet</button>
             </div>
           </form>
         ) : (

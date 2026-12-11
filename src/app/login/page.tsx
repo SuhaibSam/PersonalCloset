@@ -55,9 +55,12 @@ function LoginForm() {
       <ErrorNote>{error}</ErrorNote>
       {sent && <p className="text-sm text-mute">Check your inbox for a link to reset your password.</p>}
       <button className="btn btn-primary w-full !py-3" disabled={busy}>{busy ? "Logging in…" : "Log in"}</button>
-      <div className="flex justify-between text-sm">
-        <button type="button" onClick={reset} className="text-mute underline-offset-4 hover:underline">Forgot password</button>
-        <Link href="/signup" className="font-medium text-cobalt underline-offset-4 hover:underline">Create an account</Link>
+      <div className="flex justify-center">
+        <button type="button" onClick={reset} className="btn btn-ghost btn-sm">Forgot password</button>
+      </div>
+      <div className="flex items-center justify-center gap-2 text-sm text-mute">
+        <span>New here?</span>
+        <Link href="/signup" className="btn btn-ghost btn-sm">Create an account</Link>
       </div>
     </form>
     </>

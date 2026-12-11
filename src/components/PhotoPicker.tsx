@@ -130,7 +130,7 @@ export function PhotoPicker({ open, multiple = false, title = "Choose photos", o
               <button className="btn btn-ghost mt-2 w-full" onClick={ask}>Ask again</button>
             </>
           )}
-          {onOtherApps && <button className="mt-4 text-sm font-medium text-cobalt" onClick={() => { onClose(); onOtherApps(); }}>Use another app instead</button>}
+          {onOtherApps && <button className="btn btn-ghost btn-sm mt-4" onClick={() => { onClose(); onOtherApps(); }}>Use another app instead</button>}
         </div>
       )}
 
@@ -139,7 +139,7 @@ export function PhotoPicker({ open, multiple = false, title = "Choose photos", o
           {access === "limited" && (
             <p className="flex items-center gap-2 bg-warn-soft px-4 py-2 text-sm">
               <span className="min-w-0 flex-1">HangTag can see only the photos you selected.</span>
-              <button className="shrink-0 font-semibold text-cobalt" onClick={ask}>Change</button>
+              <button className="btn btn-ghost btn-sm" onClick={ask}>Change</button>
             </p>
           )}
           <div className="flex gap-2 overflow-x-auto border-b border-line bg-paper px-4 py-2.5">

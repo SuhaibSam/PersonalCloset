@@ -85,7 +85,7 @@ export function ClosetBrowser({ items, linkToItem = true, onPick, selectedIds, d
             ) : <span />}
           </div>
           {active > 0 && (
-            <button className="text-sm font-medium text-cobalt" onClick={() => { setSeason("all"); setBrand("all"); setFavs(false); setSort("newest"); }}>Clear filters</button>
+            <button className="btn btn-ghost btn-sm" onClick={() => { setSeason("all"); setBrand("all"); setFavs(false); setSort("newest"); }}>Clear filters</button>
           )}
         </div>
       )}
