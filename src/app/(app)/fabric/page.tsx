@@ -3,7 +3,8 @@
 import { uploadPhoto } from "@/lib/photos";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { ErrorNote, PageTitle, Spinner } from "@/components/ui";
+import { ErrorNote, PageTitle, Panel, Spinner } from "@/components/ui";
+import { Picker } from "@/components/Picker";
 import { aiDesign, aiFabric, AiError, aiStatus, type FabricInfo } from "@/lib/ai";
 import { useAuth } from "@/lib/auth";
 
@@ -155,24 +156,30 @@ export default function FabricPage() {
 
         {info && (
           <div className="mt-5">
-            <p className="font-display text-xl font-bold">{info.name}</p>
-            <div className="mt-2 flex flex-wrap gap-2">
-              {info.colors.map((c) => (
-                <span key={c.name + c.hex} className="inline-flex items-center gap-2 rounded-full bg-chalk px-3 py-1 text-sm">
-                  <span className="h-4 w-4 rounded-full shadow-[inset_0_0_0_1px_rgba(0,0,0,.15)] dark:shadow-[inset_0_0_0_1px_rgba(255,255,255,.25)]" style={{ background: c.hex }} />{c.name}
-                </span>
-              ))}
+            <p className="font-display text-xl font-bold leading-tight">{info.name}</p>
+            <p className="mt-2 flex items-center gap-2 text-sm text-mute">
+              <span className="flex shrink-0 -space-x-1">
+                {info.colors.map((c) => (
+                  <span key={c.name + c.hex} className="h-4 w-4 rounded-full ring-2 ring-paper" style={{ background: c.hex }} title={c.name} />
+                ))}
+              </span>
+              <span className="min-w-0">{info.colors.map((c) => c.name.toLowerCase()).join(", ").replace(/^./, (x) => x.toUpperCase())}</span>
+            </p>
+            <div className="mt-4 flex items-center gap-3">
+              <span className="shrink-0 text-sm font-medium">Material</span>
+              <Picker label="Material" value={material} onChange={setMaterial} className="min-w-0 flex-1"
+                options={MATERIALS.map((m) => ({ value: m, label: m, hint: m === matchMaterial(info.material ?? "") ? "Our guess" : undefined }))} />
             </div>
-            <dl className="mt-3 grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
-              <Row k="Pattern" v={info.pattern} />
-              {!/^none$/i.test(info.embellishment) && <Row k="Embellishment" v={info.embellishment} />}
-              {info.border && !/^none$/i.test(info.border) && <Row k="Border" v={info.border} />}
-              <Row k="Feel" v={`${info.texture}, ${info.sheen}, ${info.weight} weight, ${info.drape} drape`} />
-            </dl>
-            <p className="mt-4 text-sm font-medium">Material</p>
-            <p className="text-xs text-mute">Our guess: {info.material}{info.material_confidence ? ` (${info.material_confidence} confidence)` : ""}{info.material_reason ? `. ${info.material_reason}` : ""}. Correct it if you know better.</p>
-            <div className="mt-2 flex flex-wrap gap-1.5">
-              {MATERIALS.map((m) => <button key={m} className="chip !py-1 text-sm" aria-pressed={material === m} onClick={() => setMaterial(m)}>{m}</button>)}
+            <div className="mt-3">
+              <Panel title="Fabric details" hint="Pattern, border, feel and why we guessed the material">
+                <dl className="grid grid-cols-[max-content_1fr] gap-x-3 gap-y-1.5 text-sm">
+                  <Row k="Pattern" v={info.pattern} />
+                  {!/^none$/i.test(info.embellishment) && <Row k="Embellishment" v={info.embellishment} />}
+                  {info.border && !/^none$/i.test(info.border) && <Row k="Border" v={info.border} />}
+                  <Row k="Feel" v={`${info.texture}, ${info.sheen}, ${info.weight} weight, ${info.drape} drape`} />
+                  <Row k="Material" v={`${info.material}${info.material_confidence ? ` (${info.material_confidence} confidence)` : ""}${info.material_reason ? `. ${info.material_reason.replace(/\.+$/, "")}.` : ""}`} />
+                </dl>
+              </Panel>
             </div>
           </div>
         )}
@@ -190,38 +197,38 @@ export default function FabricPage() {
               </div>
             </>
           )}
-          {groups.map((g) => (
-            <div key={g.group}>
-              <p className="mt-3 text-sm text-mute">{g.group}</p>
-              <div className="mt-1.5 flex flex-wrap gap-1.5">
-                {g.items.map((i) => <button key={i.name} className="chip !py-1 text-sm" aria-pressed={garment === i.name} onClick={() => setGarment(i.name)}>{i.name}</button>)}
+          <div className="mt-3">
+            <Picker label="More pieces" value={info.suits?.includes(custom) && garment === "custom" ? "" : garment}
+              onChange={(v) => { setGarment(v); if (v === "custom") setCustom(""); }}
+              display={(o) => (o ? o.label : <span className="text-mute">{info.suits?.length ? "Or choose another piece" : "Choose a piece"}</span>)}
+              options={[
+                ...groups.flatMap((g) => g.items.map((i) => ({ value: i.name, label: i.name, hint: g.group }))),
+                { value: "custom", label: "Something else", hint: "Type what you want made" },
+              ]} />
+          </div>
+          {garment === "custom" && !info.suits?.includes(custom) && (
+            <input className="field mt-2" value={custom} placeholder="e.g. bisht, co-ord set, bomber jacket" autoFocus
+              onChange={(e) => setCustom(e.target.value)} aria-label="What should it become?" />
+          )}
+          <div className="mt-3">
+            <Panel title="Your wishes (optional)" open={!!notes || !!shapeUrl}
+              hint={notes || shapeUrl ? [notes && "Described", shapeUrl && "shape photo added"].filter(Boolean).join(", ").replace(/^./, (x) => x.toUpperCase()) : "Describe it, or add a photo of a shape you love"}>
+              <textarea className="field min-h-20" value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={500} placeholder={hint} aria-label="How do you want it?" />
+              <p className="mt-4 text-sm font-medium">A shape you love</p>
+              <p className="mb-2 text-xs text-mute">A screenshot from a shop or a photo of a dress you like. Only its cut is copied, never its colours or fabric.</p>
+              <div className="flex items-center gap-3">
+                <button className="stage grid h-28 w-24 shrink-0 place-items-center overflow-hidden rounded-2xl text-xs text-mute shadow-[inset_0_0_0_1px_var(--color-line)]"
+                  onClick={() => (isNativeApp() ? setGallery("shape") : shapeRef.current?.click())} aria-label={shapeUrl ? "Change the shape photo" : "Add a shape photo"}>
+                  {shapeUrl ? <img src={shapeUrl} alt="Shape you love" className="h-full w-full object-contain" /> : <span className="px-2 text-center"><b className="block text-ink">Add photo</b>of the shape</span>}
+                </button>
+                {shapeUrl && (
+                  <div className="flex flex-col items-start gap-1 text-sm">
+                    <button className="font-medium text-cobalt" onClick={() => (isNativeApp() ? setGallery("shape") : shapeRef.current?.click())}>Change</button>
+                    <button className="font-medium text-mute hover:text-ink" onClick={() => { setShapePhoto(null); setShapeUrl(""); }}>Remove</button>
+                  </div>
+                )}
               </div>
-            </div>
-          ))}
-          <label className="mt-3 block">
-            <span className="mb-1 block text-sm text-mute">Something else</span>
-            <input className="field" value={garment === "custom" ? custom : ""} placeholder="e.g. bisht, co-ord set, bomber jacket"
-              onChange={(e) => { setGarment("custom"); setCustom(e.target.value); }} />
-          </label>
-          <label className="mt-4 block">
-            <span className="mb-1 block text-sm font-medium">How do you want it? <span className="font-normal text-mute">(optional)</span></span>
-            <textarea className="field min-h-20" value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={500} placeholder={hint} />
-          </label>
-          <div className="mt-4">
-            <p className="text-sm font-medium">A shape you love <span className="font-normal text-mute">(optional)</span></p>
-            <p className="mb-2 text-xs text-mute">A screenshot from a shop or a photo of a dress you like. Only its cut is copied, never its colours or fabric.</p>
-            <div className="flex items-center gap-3">
-              <button className="stage grid h-28 w-24 shrink-0 place-items-center overflow-hidden rounded-2xl text-xs text-mute shadow-[inset_0_0_0_1px_var(--color-line)]"
-                onClick={() => (isNativeApp() ? setGallery("shape") : shapeRef.current?.click())} aria-label={shapeUrl ? "Change the shape photo" : "Add a shape photo"}>
-                {shapeUrl ? <img src={shapeUrl} alt="Shape you love" className="h-full w-full object-contain" /> : <span className="px-2 text-center"><b className="block text-ink">Add photo</b>of the shape</span>}
-              </button>
-              {shapeUrl && (
-                <div className="flex flex-col items-start gap-1 text-sm">
-                  <button className="font-medium text-cobalt" onClick={() => (isNativeApp() ? setGallery("shape") : shapeRef.current?.click())}>Change</button>
-                  <button className="font-medium text-mute hover:text-ink" onClick={() => { setShapePhoto(null); setShapeUrl(""); }}>Remove</button>
-                </div>
-              )}
-            </div>
+            </Panel>
           </div>
           <button className="btn btn-primary mt-4 w-full !py-3 sm:w-auto" onClick={design} disabled={!!busy || !piece}>
             {busy && info ? busy : versions.length ? "Make another version" : "Design it"}
@@ -267,5 +274,5 @@ export default function FabricPage() {
 }
 
 function Row({ k, v }: { k: string; v: string }) {
-  return <div className="flex gap-2"><dt className="shrink-0 text-mute">{k}</dt><dd className="min-w-0">{v}</dd></div>;
+  return <><dt className="text-mute">{k}</dt><dd className="min-w-0">{v}</dd></>;
 }
