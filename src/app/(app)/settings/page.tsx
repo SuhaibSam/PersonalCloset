@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { AppUpdates } from "@/components/AppUpdates";
 import { BackupCloset } from "@/components/BackupCloset";
 import { RestoreCloset } from "@/components/RestoreCloset";
+import { DriveBackup } from "@/components/DriveBackup";
 import { BodyMeasurements } from "@/components/BodyMeasurements";
 import { InviteFriends } from "@/components/InviteFriends";
 import { AiBudget } from "@/components/AiBudget";
@@ -15,6 +16,7 @@ import { Avatar, ErrorNote, PageTitle, Panel, RowLink, SwitchRow } from "@/compo
 import { useAuth } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
 import { stopPush } from "@/lib/push";
+import { updateWidget } from "@/lib/widget";
 import { openGuide } from "@/components/Guide";
 import { bodyOf, personName } from "@/lib/types";
 
@@ -73,6 +75,7 @@ export default function SettingsPage() {
   async function signOut() {
     await stopPush();
     await supabase().auth.signOut();
+    await updateWidget(true); // the widget shows nothing once you're signed out
     router.replace("/");
   }
 
@@ -87,6 +90,10 @@ export default function SettingsPage() {
   const setIdeasNow = (v: boolean) => { setIdeas(v); savePref({ friend_ideas: v }); };
   const setBodyNow = (v: string) => { setBody(v); savePref({ avatar: { ...(profile!.avatar ?? {}), body: v || undefined } }); };
   const openApp = typeof window !== "undefined" && location.hash === "#app";
+  // from a notification or back from Google: open the right row
+  const query = typeof window !== "undefined" ? new URLSearchParams(location.search) : null;
+  const openHealth = query?.get("health") === "1";
+  const openBackup = Boolean(query?.get("drive")) || (typeof window !== "undefined" && location.hash === "#backup");
 
   return (
     <div className="max-w-xl">
@@ -174,11 +181,12 @@ export default function SettingsPage() {
           </Panel>
         )}
         {profile.can_invite && (
-          <Panel title="Health check" hint="Tests the setup: database, AI, photos, notifications.">
+          <Panel title="Health check" hint="Tests the setup: database, AI, photos, notifications." open={openHealth}>
             <HealthCheck />
           </Panel>
         )}
         <RowLink title="Wear stats" hint="Most worn, never worn, and more." href="/stats" />
+        <RowLink title="Clear out" hint="Pieces you haven't worn in 6 months." href="/clearout" />
         <RowLink title="How HangTag works" hint="A one-minute tour." onClick={openGuide} />
       </section>
 
@@ -186,8 +194,9 @@ export default function SettingsPage() {
         <Panel title="HangTag app" hint="Updates and notifications." open={openApp}>
           <AppUpdates bare />
         </Panel>
-        <Panel title="Back up and restore" hint="Download your clothes and outfits, or put a backup back.">
+        <Panel title="Back up and restore" hint="Download your clothes and outfits, or put a backup back." open={openBackup}>
           <BackupCloset bare />
+          <DriveBackup />
           <RestoreCloset />
         </Panel>
         <Panel title="Change password">

@@ -70,6 +70,12 @@ html.dark .stage {
   --color-rose: #d93a72;
   --color-rose-soft: #fbe4ec;
   --color-on-ink: #ffffff;
+  /* badges on photos (In the wash, To donate…) */
+  --color-ok: #1e6b3a;
+  --color-ok-soft: #e6f4ea;
+  --color-warn-soft: #fff6dd;
+  --color-info-soft: #e8edff;
+  --color-err: #b4342d;
 }
 body {
   font-family: var(--font-sans);

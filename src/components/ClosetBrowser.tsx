@@ -17,6 +17,8 @@ type Props = {
   selectable?: boolean;
   /** Called with the items currently shown after filters, e.g. for "Select all". */
   onShown?: (items: Item[]) => void;
+  /** Your own closet: show "In the wash" and let pieces be marked clean. */
+  onClean?: (ids: string[]) => Promise<void>;
 };
 
 const SORTS = {
@@ -26,7 +28,7 @@ const SORTS = {
   color: { label: "Colour", fn: (a: Item, b: Item) => (a.color ?? "").localeCompare(b.color ?? "") },
 };
 
-export function ClosetBrowser({ items, linkToItem = true, onPick, selectedIds, dense, selectable, onShown }: Props) {
+export function ClosetBrowser({ items, linkToItem = true, onPick, selectedIds, dense, selectable, onShown, onClean }: Props) {
   const [cat, setCat] = useState<string>("all");
   const [season, setSeason] = useState<string>("all");
   const [q, setQ] = useState("");
@@ -34,6 +36,9 @@ export function ClosetBrowser({ items, linkToItem = true, onPick, selectedIds, d
   const [sort, setSort] = useState<keyof typeof SORTS>("newest");
   const [brand, setBrand] = useState("all");
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [cleaning, setCleaning] = useState(false);
+  const washing = useMemo(() => items.filter((i) => i.in_wash_since), [items]);
+  useEffect(() => { if (cat === "wash" && !washing.length) setCat("all"); }, [cat, washing.length]);
   const active = (season !== "all" ? 1 : 0) + (brand !== "all" ? 1 : 0) + (favs ? 1 : 0) + (sort !== "newest" ? 1 : 0);
   const brands = useMemo(() => [...new Set(items.map((i) => i.brand?.trim()).filter(Boolean) as string[])].sort((a, b) => a.localeCompare(b)), [items]);
 
@@ -46,7 +51,7 @@ export function ClosetBrowser({ items, linkToItem = true, onPick, selectedIds, d
   const shown = useMemo(() => {
     const needle = q.trim().toLowerCase();
     return items
-      .filter((i) => cat === "all" || i.category === cat)
+      .filter((i) => cat === "all" || (cat === "wash" ? i.in_wash_since : i.category === cat))
       .filter((i) => season === "all" || i.seasons.includes(season))
       .filter((i) => !favs || i.favorite)
       .filter((i) => brand === "all" || i.brand?.trim() === brand)
@@ -91,12 +96,24 @@ export function ClosetBrowser({ items, linkToItem = true, onPick, selectedIds, d
       )}
       <div className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
         <button className="chip" aria-pressed={cat === "all"} onClick={() => setCat("all")}>All {items.length}</button>
+        {onClean && washing.length > 0 && (
+          <button className="chip" aria-pressed={cat === "wash"} onClick={() => setCat(cat === "wash" ? "all" : "wash")}>In the wash {washing.length}</button>
+        )}
         {CATEGORIES.filter((c) => counts[c.id]).map((c) => (
           <button key={c.id} className="chip" aria-pressed={cat === c.id} onClick={() => setCat(c.id)}>
             {c.label} {counts[c.id]}
           </button>
         ))}
       </div>
+      {onClean && cat === "wash" && washing.length > 0 && (
+        <div className="mb-4 flex flex-wrap items-center gap-2 rounded-2xl bg-info-soft px-4 py-3 text-sm">
+          <p className="min-w-0 flex-1">Outfit ideas skip these until they&apos;re clean. Open a piece to mark just that one.</p>
+          <button className="btn btn-primary btn-sm" disabled={cleaning}
+            onClick={async () => { setCleaning(true); try { await onClean(washing.map((i) => i.id)); } finally { setCleaning(false); } }}>
+            {cleaning ? "Saving…" : "All clean"}
+          </button>
+        </div>
+      )}
       {dense && (
         <input className="field mb-3 !py-2" placeholder="Search" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search clothes" />
       )}

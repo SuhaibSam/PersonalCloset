@@ -1,15 +1,18 @@
 "use client";
 
 import { DatePicker } from "@/components/Picker";
+import { EventFields, RepeatWarning } from "@/components/EventFields";
+import { knownPeople, myWears, repeats } from "@/lib/events";
+import { localDay } from "@/lib/wear";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { ClosetBrowser } from "@/components/ClosetBrowser";
 import { OutfitBoard, slotFor } from "@/components/OutfitBoard";
-import { ErrorNote, Spinner } from "@/components/ui";
+import { ErrorNote, Panel, Spinner } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
 import { tell } from "@/lib/notify";
-import { displayPath, personName, type Item, type LayoutEntry, type Outfit, type Profile } from "@/lib/types";
+import { displayPath, personName, type Item, type LayoutEntry, type Outfit, type OutfitWear, type Profile } from "@/lib/types";
 import { useSignedUrls } from "@/lib/useSignedUrls";
 import { AVATAR_ENABLED, AvatarView, type OutfitAvatarOptions } from "@/features/avatar"; // avatar add-on
 
@@ -25,7 +28,8 @@ function Editor() {
   const [source, setSource] = useState<"theirs" | "mine">("theirs");
   const [layout, setLayout] = useState<LayoutEntry[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
-  const [meta, setMeta] = useState({ title: "", occasion: "", planned_for: "", note: "" });
+  const [meta, setMeta] = useState({ title: "", occasion: "", planned_for: "", note: "", event: "", people: [] as string[] });
+  const [wears, setWears] = useState<OutfitWear[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -42,7 +46,7 @@ function Editor() {
         if (o) {
           forId = o.owner_id;
           setLayout(o.layout ?? []);
-          setMeta({ title: o.title, occasion: o.occasion, planned_for: o.planned_for ?? "", note: o.note });
+          setMeta({ title: o.title, occasion: o.occasion, planned_for: o.planned_for ?? "", note: o.note, event: o.event ?? "", people: o.people ?? [] });
           if (o.avatar) setAvatarOpts(o.avatar as OutfitAvatarOptions);
         }
       }
@@ -54,11 +58,14 @@ function Editor() {
         const { data: b } = await db.from("items").select("*").eq("owner_id", uid).order("created_at", { ascending: false });
         setMine(b ?? []);
       }
+      if (forId === uid) setWears(await myWears().catch(() => []));
       setLoading(false);
     })();
   }, [params, outfitId, uid]);
 
   const all = useMemo(() => Object.fromEntries([...theirs, ...mine].map((i) => [i.id, i])), [theirs, mine]);
+  const repeated = useMemo(() => repeats(layout.map((l) => l.item_id), all, meta.event, meta.people, wears, outfitId ?? undefined, localDay()),
+    [layout, all, meta.event, meta.people, wears, outfitId]);
   const urls = useSignedUrls(layout.map((l) => (all[l.item_id] ? displayPath(all[l.item_id]) : null)));
   const selectedIds = useMemo(() => new Set(layout.map((l) => l.item_id)), [layout]);
 
@@ -160,6 +167,23 @@ function Editor() {
             <input className="field" placeholder="Occasion" value={meta.occasion} onChange={(e) => setMeta({ ...meta, occasion: e.target.value })} aria-label="Occasion" />
             {!idea && <DatePicker label="When to wear it" placeholder="Date (optional)" value={meta.planned_for} onChange={(v) => setMeta({ ...meta, planned_for: v })} />}
           </div>
+          {!forPartner && (
+            <div className="rounded-2xl bg-paper px-4">
+              <Panel title="Event (optional)" hint="What it's for and who'll be there. HangTag warns you about repeats." open={Boolean(meta.event || meta.people.length)}>
+                <EventFields event={meta.event} people={meta.people} known={knownPeople(wears)}
+                  onEvent={(v) => setMeta({ ...meta, event: v })} onPeople={(v) => setMeta({ ...meta, people: v })} />
+              </Panel>
+            </div>
+          )}
+          {!forPartner && <RepeatWarning repeats={repeated} />}
+          {(() => {
+            const washing = layout.map((l) => all[l.item_id]).filter((i) => i?.in_wash_since);
+            return washing.length > 0 && (
+              <p className="rounded-2xl bg-info-soft px-4 py-3 text-sm">
+                {washing.map((i) => i.name).join(" and ")} {washing.length === 1 ? "is" : "are"} in the wash right now.
+              </p>
+            );
+          })()}
           <textarea className="field min-h-20" placeholder={forPartner ? `A note for ${first}` : "Notes"} value={meta.note} onChange={(e) => setMeta({ ...meta, note: e.target.value })} aria-label="Note" />
           <ErrorNote>{error}</ErrorNote>
           <button className={`btn w-full !py-3 ${forPartner && !idea ? "btn-rose" : "btn-primary"}`} onClick={save} disabled={saving}>

@@ -48,6 +48,11 @@ export type Item = {
   fit?: HijabFit | null; // avatar add-on: a hijab's reference points (found by AI, saved once)
   wear_count: number;
   last_worn: string | null;
+  in_wash_since?: string | null; // laundry: in the wash since this day (set by "I wore this")
+  wash_after?: boolean | null; // goes in the wash after wearing (null: by category)
+  keep_until?: string | null; // clear-out: "keep it", ask again after this day
+  leaving?: "donate" | "sell" | "give" | null; // clear-out: on its way out
+  leaving_note?: string | null; // e.g. who it's going to
   prev_worn?: string | null; // for undoing "I wore this"
   created_at: string;
 };
@@ -86,8 +91,16 @@ export type Outfit = {
   reply: string;
   layout: LayoutEntry[];
   avatar?: Record<string, unknown> | null; // avatar add-on
+  event?: string; // what it's for ("Eid at Khala's")
+  people?: string[]; // who'll be there
   created_at: string;
   updated_at: string;
+};
+
+/** One time an outfit was worn, with where and who was there (event memory). */
+export type OutfitWear = {
+  id: string; owner_id: string; outfit_id: string | null; day: string;
+  title: string; event: string; people: string[]; item_ids: string[]; created_at: string;
 };
 
 export const displayPath = (item: Item) =>

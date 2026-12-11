@@ -15,6 +15,9 @@ import { useSignedUrls } from "@/lib/useSignedUrls";
 import { aiReadLabel, aiStatus } from "@/lib/ai";
 import { makeStudioCutout, saveStudioCutout } from "@/lib/redrawItem";
 import { ask } from "@/components/Ask";
+import { markClean, markDirty, washes } from "@/lib/laundry";
+import { dayLabel } from "@/lib/events";
+import type { OutfitWear } from "@/lib/types";
 
 export default function ItemPage() {
   const { id } = useParams<{ id: string }>();
@@ -34,6 +37,7 @@ export default function ItemPage() {
   const labelRef = useRef<HTMLInputElement>(null);
   const [labelBusy, setLabelBusy] = useState(false);
   const [studio, setStudio] = useState<{ busy: boolean; step: string; preview?: string; blob?: Blob }>({ busy: false, step: "" });
+  const [wears, setWears] = useState<OutfitWear[]>([]);
 
   useEffect(() => {
     const db = supabase();
@@ -46,6 +50,9 @@ export default function ItemPage() {
       }
     });
     aiStatus().then((a) => setStudioEnabled(a.enabled));
+    // where it was worn (event memory): only your own memories come back
+    db.from("outfit_wears").select("*").contains("item_ids", [id]).order("day", { ascending: false }).limit(12)
+      .then(({ data }) => setWears((data ?? []) as OutfitWear[]));
   }, [id]);
 
   const urls = useSignedUrls([item ? displayPath(item) : null, item?.original_path, item?.image_path, item?.studio_path, item?.back_path]);
@@ -71,6 +78,7 @@ export default function ItemPage() {
       tags: next.tags, notes: next.notes, is_private: next.is_private, favorite: next.favorite, use_studio: next.use_studio,
       brand: next.brand?.trim() || null, size: next.size?.trim() || null, material: next.material?.trim() || null,
       pattern: next.pattern?.trim() || null, formality: next.formality || null, care: next.care?.trim() || null,
+      wash_after: next.wash_after ?? null,
     }).eq("id", item!.id);
     setSaving(false);
     if (error) return setError(error.message);
@@ -132,7 +140,7 @@ export default function ItemPage() {
   }
 
   async function reloadWear() {
-    const { data } = await supabase().from("items").select("wear_count, last_worn, prev_worn").eq("id", item!.id).single();
+    const { data } = await supabase().from("items").select("wear_count, last_worn, prev_worn, in_wash_since").eq("id", item!.id).single();
     if (data) { setItem((i) => (i ? { ...i, ...data } : i)); setDraft((d) => (d ? { ...d, ...data } : d)); }
   }
 
@@ -281,7 +289,32 @@ export default function ItemPage() {
               {item.last_worn && item.last_worn !== localDay() && (
                 <p className="w-full text-xs text-mute">Last worn {new Date(item.last_worn + "T00:00").toLocaleDateString()}</p>
               )}
+              {item.in_wash_since ? (
+                <div className="flex w-full flex-wrap items-center gap-2 rounded-xl bg-info-soft px-3 py-2 text-sm">
+                  <span className="min-w-0 flex-1">In the wash since {item.in_wash_since === localDay() ? "today" : dayLabel(item.in_wash_since)}. Outfit ideas skip it until it&apos;s clean.</span>
+                  <button type="button" className="btn btn-ghost btn-sm" disabled={wearBusy}
+                    onClick={async () => { setWearBusy(true); try { await markClean([item.id]); await reloadWear(); } catch (e) { setError((e as Error).message); } setWearBusy(false); }}>It&apos;s clean</button>
+                </div>
+              ) : washes(item) && (
+                <button type="button" className="btn btn-ghost btn-sm" disabled={wearBusy}
+                  onClick={async () => { setWearBusy(true); try { await markDirty([item.id], localDay()); await reloadWear(); } catch (e) { setError((e as Error).message); } setWearBusy(false); }}>Put in the wash</button>
+              )}
             </div>
+
+            {wears.length > 0 && (
+              <div className="rounded-2xl bg-paper px-4">
+                <Panel title="Worn to" hint={`${wears.length === 12 ? "The last 12 times" : wears.length === 1 ? "Once" : `${wears.length} times`} you wore it in an outfit.`}>
+                  <ul className="space-y-2 text-sm">
+                    {wears.map((w) => (
+                      <li key={w.id}>
+                        <b>{w.event || w.title || "An outfit"}</b>, {dayLabel(w.day)}
+                        {w.people.length > 0 && <span className="text-mute"> with {w.people.join(", ")}</span>}
+                      </li>
+                    ))}
+                  </ul>
+                </Panel>
+              </div>
+            )}
 
             <div className="grid grid-cols-2 gap-3">
               <label className="block">
@@ -312,6 +345,10 @@ export default function ItemPage() {
               <SwitchRow title="Favourite" checked={draft.favorite} onChange={(v) => set({ favorite: v })} />
               <div className="border-t border-line/70">
                 <SwitchRow title="Only me" hint="Hidden from friends and your partner." checked={draft.is_private} onChange={(v) => set({ is_private: v })} />
+              </div>
+              <div className="border-t border-line/70">
+                <SwitchRow title="Goes in the wash after wearing" hint="Then outfit ideas skip it until you mark it clean."
+                  checked={washes(draft)} onChange={(v) => set({ wash_after: v })} />
               </div>
             </div>
 

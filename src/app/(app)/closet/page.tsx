@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { ClosetBrowser } from "@/components/ClosetBrowser";
+import { markClean } from "@/lib/laundry";
 import { Empty, PageTitle, Spinner } from "@/components/ui";
 import { aiStatus, cachedAiStatus, type AiStatus } from "@/lib/ai";
 import { useAuth } from "@/lib/auth";
@@ -124,6 +125,10 @@ export default function ClosetPage() {
             onPick={selecting ? (busy ? () => {} : toggle) : undefined}
             selectedIds={selecting ? selected : undefined}
             onShown={(s) => { shown.current = s; }}
+            onClean={async (ids) => {
+              await markClean(ids);
+              setItems((list) => list?.map((i) => (ids.includes(i.id) ? { ...i, in_wash_since: null } : i)) ?? list);
+            }}
           />
         </>
       )}

@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { useAuth } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
 import { uploadPhoto } from "@/lib/photos";
-import type { Item, Outfit } from "@/lib/types";
+import type { Item, Outfit, OutfitWear } from "@/lib/types";
 import { CATEGORIES } from "@/lib/constants";
 import type { Design } from "@/lib/designs";
 import { ErrorNote } from "./ui";
@@ -18,13 +18,14 @@ const MAX_PHOTO = 15_000_000;
 const TYPES: Record<string, string> = { png: "image/png", webp: "image/webp", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", avif: "image/avif" };
 const KNOWN = new Set<string>(CATEGORIES.map((c) => c.id));
 
-type Backup = { items: (Item & { photo_folder?: string })[]; outfits: Outfit[]; designs?: (Design & { design_folder?: string })[] };
+type Backup = { items: (Item & { photo_folder?: string })[]; outfits: Outfit[]; designs?: (Design & { design_folder?: string })[]; wears?: OutfitWear[] };
 type Plan = {
   files: Record<string, Uint8Array>;
   prefix: string; // where closet.json sits inside the zip (in case the zip was re-zipped inside a folder)
   newItems: Backup["items"];
   newOutfits: Outfit[];
   newDesigns: NonNullable<Backup["designs"]>;
+  wears: OutfitWear[];
   have: Map<string, string>; // backup item id → the matching piece already in your closet
   skipped: number;
   skippedOutfits: number;
@@ -85,6 +86,7 @@ export function RestoreCloset() {
         .filter((d) => d && typeof d.id === "string" && !designIds.has(d.id) && !designKeys.has(`${d.title}|${d.created_at}`));
       setPlan({
         files, prefix: json.slice(0, -"closet.json".length), newItems, newOutfits, newDesigns, have,
+        wears: Array.isArray(backup.wears) ? backup.wears.filter((w) => w && typeof w.day === "string") : [],
         skipped: backup.items.length - newItems.length, skippedOutfits: outfits.length - newOutfits.length,
       });
     } catch (e) {
@@ -175,8 +177,11 @@ export function RestoreCloset() {
 
       // outfits: point them at the restored pieces. Pieces that belonged to a partner keep their ids.
       let outfitsAdded = 0;
+      const outfitIds = new Map<string, string>(); // backup outfit id → new id
       const rows = plan.newOutfits.map((o) => ({
+        id: (() => { const id = crypto.randomUUID(); outfitIds.set(o.id, id); return id; })(),
         owner_id: uid, created_by: uid,
+        event: str(o.event, 120) ?? "", people: strs(o.people),
         title: str(o.title, 120) || "Outfit", occasion: str(o.occasion, 60) ?? "", note: str(o.note, 1000) ?? "", reply: str(o.reply, 1000) ?? "",
         planned_for: day(o.planned_for),
         status: o.status === "accepted" || o.status === "declined" ? o.status : "saved",
@@ -187,6 +192,18 @@ export function RestoreCloset() {
       for (let i = 0; i < rows.length; i += 50) {
         const { error } = await db.from("outfits").insert(rows.slice(i, i + 50));
         if (!error) outfitsAdded += Math.min(50, rows.length - i);
+      }
+
+      // where you wore them (event memory): skip ones already here (same day and outfit name)
+      if (plan.wears.length) {
+        const { data: mine } = await db.from("outfit_wears").select("day, title").eq("owner_id", uid);
+        const seen = new Set((mine ?? []).map((w) => `${w.day}|${w.title}`));
+        const wearRows = plan.wears.filter((w) => !seen.has(`${day(w.day)}|${w.title}`)).map((w) => ({
+          owner_id: uid, day: day(w.day)!, title: str(w.title, 120) ?? "", event: str(w.event, 120) ?? "", people: strs(w.people),
+          outfit_id: w.outfit_id ? outfitIds.get(w.outfit_id) ?? null : null,
+          item_ids: (Array.isArray(w.item_ids) ? w.item_ids : []).map((id) => ids.get(id) ?? id).filter((id) => typeof id === "string").slice(0, 40),
+        })).filter((w) => w.day);
+        for (let i = 0; i < wearRows.length; i += 100) await db.from("outfit_wears").insert(wearRows.slice(i, i + 100));
       }
       setProgress(null);
       setPlan(null);

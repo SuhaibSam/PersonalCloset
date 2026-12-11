@@ -12,6 +12,11 @@ import { displayPath, personName, type Item, type Outfit, type Profile } from "@
 import { useSignedUrls } from "@/lib/useSignedUrls";
 import { AVATAR_ENABLED, AvatarView, type OutfitAvatarOptions } from "@/features/avatar"; // avatar add-on
 import { ask, tell } from "@/components/Ask";
+import { DidYouWearSheet, WearMemorySheet } from "@/components/EventFields";
+import { forgetWear, knownPeople, myWears, rememberWear } from "@/lib/events";
+import type { OutfitWear } from "@/lib/types";
+import { useSearchParams } from "next/navigation";
+import { updateWidget } from "@/lib/widget";
 
 export default function OutfitsPage() {
   const { session, partner, refresh } = useAuth();
@@ -19,6 +24,10 @@ export default function OutfitsPage() {
   const [outfits, setOutfits] = useState<Outfit[] | null>(null);
   const [items, setItems] = useState<Record<string, Item>>({});
   const [people, setPeople] = useState<Record<string, Profile>>({});
+  const [wears, setWears] = useState<OutfitWear[]>([]);
+  const [memory, setMemory] = useState<Outfit | null>(null); // "where did you wear it?"
+  const [asking, setAsking] = useState<{ o: Outfit; day: string } | null>(null); // from the evening notification
+  const params = useSearchParams();
 
   const load = useCallback(async () => {
     const db = supabase();
@@ -33,9 +42,22 @@ export default function OutfitsPage() {
     setItems(Object.fromEntries((its ?? []).map((i: Item) => [i.id, i])));
     setPeople(Object.fromEntries((profs ?? []).map((p: Profile) => [p.id, p])));
     setOutfits(list);
+    myWears().then(setWears).catch(() => {});
+    updateWidget(true); // planned outfits may have changed
   }, [uid]);
 
   useEffect(() => { load(); }, [load]);
+
+  // opened from "Did you wear it today?": /outfits?wore=<outfit id>&day=YYYY-MM-DD
+  const askedFor = params.get("wore");
+  useEffect(() => {
+    if (!askedFor || !outfits) return;
+    const o = outfits.find((x) => x.id === askedFor && x.owner_id === uid);
+    const day = /^\d{4}-\d{2}-\d{2}$/.test(params.get("day") ?? "") ? params.get("day")! : localDay();
+    if (o) setAsking({ o, day });
+    history.replaceState(null, "", "/outfits");
+  }, [askedFor, outfits]); // eslint-disable-line react-hooks/exhaustive-deps
+  const known = useMemo(() => knownPeople(wears, outfits ?? []), [wears, outfits]);
 
   const urls = useSignedUrls(Object.values(items).map(displayPath));
 
@@ -57,8 +79,15 @@ export default function OutfitsPage() {
   }
   async function wore(o: Outfit, undo = false) {
     const ids = o.layout.map((l) => l.item_id).filter((id) => items[id]?.owner_id === uid);
-    try { await (undo ? unmarkWorn(ids) : markWorn(ids)); }
-    catch (e) { await tell((e as Error).message); }
+    const day = localDay();
+    try {
+      if (undo) { await unmarkWorn(ids); await forgetWear(o.id, day); }
+      else {
+        await markWorn(ids);
+        await rememberWear({ id: o.id, title: o.title, item_ids: ids }, day, o.event ?? "", o.people ?? []);
+        setMemory(o);
+      }
+    } catch (e) { await tell((e as Error).message); }
     await load();
   }
   async function remove(o: Outfit) {
@@ -70,12 +99,30 @@ export default function OutfitsPage() {
 
   if (!outfits) return <Spinner label="Loading outfits…" />;
 
+  const sheets = (
+    <>
+      {asking && (
+        <DidYouWearSheet title={asking.o.title} day={asking.day} onClose={() => setAsking(null)}
+          onYes={async () => { const o = asking.o; setAsking(null); await wore(o); }} />
+      )}
+      {memory && (
+        <WearMemorySheet title={memory.title} event={memory.event ?? ""} people={memory.people ?? []} known={known} onClose={() => setMemory(null)}
+          onSave={async (event, ppl) => {
+            const ids = memory.layout.map((l) => l.item_id).filter((id) => items[id]?.owner_id === uid);
+            await rememberWear({ id: memory.id, title: memory.title, item_ids: ids }, localDay(), event, ppl);
+            await load();
+          }} />
+      )}
+    </>
+  );
+
   const card = (o: Outfit) => (
     <OutfitCard key={o.id} o={o} uid={uid} items={items} urls={urls} people={people} onRespond={respond} onWore={wore} onRemove={remove} />
   );
 
   return (
     <>
+      {sheets}
       <PageTitle
         action={
           <div className="flex flex-wrap gap-2">
@@ -185,6 +232,9 @@ function OutfitCard({ o, uid, items, urls, people, onRespond, onWore, onRemove }
           {fromPartner && !o.title.includes(personName(creator)) && <span className={o.status === "idea" ? "text-cobalt" : "text-rose"}>{o.occasion || o.planned_for ? ". " : ""}{o.status === "idea" ? "Idea from" : "From"} {personName(creator)}</span>}
           {forPartner && <>For {personName(wearer)}</>}
         </p>
+        {(o.event || (o.people ?? []).length > 0) && (
+          <p className="mt-1 text-sm">{o.event}{o.event && (o.people ?? []).length ? ", " : ""}{(o.people ?? []).length ? `with ${(o.people ?? []).join(", ")}` : ""}</p>
+        )}
         {o.note && <p className="mt-2 rounded-lg bg-chalk/70 px-3 py-2 text-sm">“{o.note}”</p>}
         {o.reply && <p className="mt-2 rounded-lg bg-cobalt-soft/60 px-3 py-2 text-sm"><b>{forPartner ? personName(wearer) : "You"}:</b> {o.reply}</p>}
         {missing > 0 && <p className="mt-2 text-xs text-mute">{missing} piece{missing > 1 ? "s are" : " is"} no longer shared or was removed.</p>}

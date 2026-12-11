@@ -7,6 +7,7 @@ import android.content.ContentResolver;
 import android.content.ContentUris;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.database.Cursor;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
@@ -31,6 +32,7 @@ import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 
 import com.getcapacitor.JSArray;
+import org.json.JSONObject;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.PermissionState;
 import com.getcapacitor.Plugin;
@@ -41,6 +43,8 @@ import com.getcapacitor.annotation.Permission;
 import com.getcapacitor.annotation.PermissionCallback;
 
 import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -133,6 +137,37 @@ public class HangTagPlugin extends Plugin {
     static final String KEY_BARS = "bars";
 
     /** Light or dark bars to match the app's theme: { dark: boolean }. */
+    // ── Home-screen widget (2.3+) ────────────────────────────────────────────
+
+    /** What the widget shows: { days: [{ date: "YYYY-MM-DD", title, subtitle, image: base64 PNG or "" }] } (up to 2). */
+    @PluginMethod
+    public void setWidget(PluginCall call) {
+        Context ctx = getContext();
+        JSArray days = call.getArray("days", new JSArray());
+        SharedPreferences.Editor ed = ctx.getSharedPreferences(HangTagWidget.PREFS, Context.MODE_PRIVATE).edit().clear();
+        try {
+            for (int i = 0; i < 2; i++) {
+                File f = new File(ctx.getFilesDir(), "widget" + i + ".png");
+                JSONObject d = i < days.length() ? days.getJSONObject(i) : null;
+                if (d == null) { f.delete(); continue; }
+                ed.putString("date" + i, d.optString("date", ""));
+                ed.putString("title" + i, d.optString("title", ""));
+                ed.putString("subtitle" + i, d.optString("subtitle", ""));
+                String img = d.optString("image", "");
+                if (img.isEmpty()) { f.delete(); continue; }
+                byte[] bytes = Base64.decode(img, Base64.DEFAULT);
+                try (FileOutputStream out = new FileOutputStream(f)) { out.write(bytes); }
+                ed.putString("image" + i, f.getAbsolutePath());
+            }
+        } catch (Exception e) {
+            call.reject("Couldn't update the widget: " + e.getMessage());
+            return;
+        }
+        ed.putBoolean("set", call.getBoolean("signedIn", true)).apply();
+        HangTagWidget.refresh(ctx);
+        call.resolve();
+    }
+
     @PluginMethod
     public void setBars(PluginCall call) {
         final boolean dark = Boolean.TRUE.equals(call.getBoolean("dark", false));

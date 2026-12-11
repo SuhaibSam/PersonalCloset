@@ -21,6 +21,8 @@ interface HangTagNative {
   takeShared(): Promise<{ ids: string[]; text?: string }>;
   /** app 2.2+: light or dark status/navigation bar icons to match the app's theme */
   setBars(o: { dark: boolean }): Promise<void>;
+  /** app 2.3+: what the home-screen widget shows (today's and tomorrow's outfits) */
+  setWidget(o: { days: { date: string; title: string; subtitle: string; image: string }[]; signedIn: boolean }): Promise<void>;
   addListener(event: "shared", fn: () => void): Promise<PluginListenerHandle>;
 }
 

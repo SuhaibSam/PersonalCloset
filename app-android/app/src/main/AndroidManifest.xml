@@ -62,6 +62,19 @@
 
         </activity>
 
+        <!-- home-screen widget: today's outfit (app 2.3+) -->
+        <receiver
+            android:name=".HangTagWidget"
+            android:exported="false"
+            android:label="HangTag outfit">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_today_info" />
+        </receiver>
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

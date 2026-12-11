@@ -70,6 +70,9 @@ Import the repository at <https://vercel.com/new>, add the environment variables
 | `R2_BUCKET` | bucket name, e.g. `hangtag-photos` | Cloudflare photos |
 | `FIREBASE_SERVICE_ACCOUNT` | Firebase service account key (the whole JSON) | notifications |
 | `NOTIFY_SECRET` | any long random text (same as the GitHub secret) | "update available" notifications |
+| `CRON_SECRET` | any long random text. Vercel sends it to the evening job (`vercel.json`, 8 pm Dubai) | "Did you wear it?" reminders, owner alerts, Drive backups |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | a Google Cloud OAuth "Web application" client with `https://<your site>/api/drive/callback` as a redirect URI and the Google Drive API turned on | automatic backups to Google Drive (optional) |
+| `APP_TIMEZONE` | optional, default `Asia/Dubai`: the time zone for "today" in the evening reminders | |
 | `NEXT_PUBLIC_APK_REPO` | optional, `owner/repo` for app updates (default `SuhaibSam/PersonalCloset`) | Android updates |
 | `NEXT_PUBLIC_AVATAR` | optional, `off` turns the mannequin Look off | |
 | `GEMINI_VISION_MODEL` / `GEMINI_IMAGE_MODEL` | optional model overrides | |

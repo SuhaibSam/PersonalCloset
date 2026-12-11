@@ -16,6 +16,7 @@ import { findCity, locate, savedCity, weatherAt, weatherText, type Weather } fro
 import { AVATAR_ENABLED, AvatarView } from "@/features/avatar"; // avatar add-on
 import { OutfitBoard } from "@/components/OutfitBoard";
 import { tell } from "@/components/Ask";
+import { rememberWear } from "@/lib/events";
 
 const OCCASIONS = ["Anything", "Work", "Casual", "Going out", "Formal", "Sport"];
 
@@ -75,7 +76,8 @@ export default function TodayPage() {
     const avoid = again ? [...seen, ...ideas.map((o) => o.item_ids)] : seen;
     try {
       const today = new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
-      const list = items.map((i) => ({
+      // pieces in the wash are skipped until they're clean
+      const list = items.filter((i) => !i.in_wash_since && !i.leaving).map((i) => ({
         id: i.id, name: i.name, category: i.category, color: i.color, formality: i.formality, seasons: i.seasons, tags: i.tags,
         material: i.material, last_worn: i.last_worn, wear_count: i.wear_count, favorite: i.favorite,
       }));
@@ -147,6 +149,11 @@ export default function TodayPage() {
             <Link className="btn btn-ghost btn-sm" href="/add">Add clothes</Link>
           </div>
         )}
+        {items.some((i) => i.in_wash_since) && (
+          <p className="mt-2 text-sm text-mute">
+            {(() => { const n = items.filter((i) => i.in_wash_since).length; return `${n} ${n === 1 ? "piece is" : "pieces are"} in the wash, so ${n === 1 ? "it's" : "they're"} left out.`; })()}
+          </p>
+        )}
         <ErrorNote>{error}</ErrorNote>
       </section>
 
@@ -178,13 +185,14 @@ function Idea({ idea, byId, occasion, uid }: { idea: TodayOutfit; byId: Record<s
     const db = supabase();
     const today = new Date();
     const date = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
-    const { error } = await db.from("outfits").insert({
+    const { data: saved, error } = await db.from("outfits").insert({
       owner_id: uid, created_by: uid, title: idea.title, occasion: occasion === "Anything" ? "" : occasion,
       note: idea.why, planned_for: date, layout, status: "saved",
-    });
+    }).select("id").single();
     if (error) { setState(""); await tell(error.message); return; }
     if (wear) {
       await markWorn(pieces.map((p) => p.id)).catch(() => {});
+      await rememberWear({ id: saved?.id, title: idea.title, item_ids: pieces.map((p) => p.id) }, date).catch(() => {});
       setState("wearing");
       setTimeout(() => router.push("/outfits"), 900);
     } else setState("saved");

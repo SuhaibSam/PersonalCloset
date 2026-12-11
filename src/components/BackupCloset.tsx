@@ -5,18 +5,13 @@ import { useAuth } from "@/lib/auth";
 import { signedUrls, supabase } from "@/lib/supabase";
 import { downloadPhoto, forgetUrl } from "@/lib/photos";
 import type { Design } from "@/lib/designs";
-import type { Item, Outfit } from "@/lib/types";
+import type { Item, Outfit, OutfitWear } from "@/lib/types";
+import { backupTexts, photoJobs } from "@/lib/backupFormat";
 import { isNativeApp, shareFileNative } from "@/lib/native";
 import { ErrorNote } from "./ui";
 
 const AT_ONCE = 6;
 
-const safe = (s: string) => s.replace(/[^\p{L}\p{N} _-]/gu, "").trim().replace(/\s+/g, " ").slice(0, 50) || "item";
-const ext = (path: string) => (path.match(/\.(\w{2,5})$/)?.[1] ?? "png").toLowerCase();
-const csvCell = (v: unknown) => {
-  const s = Array.isArray(v) ? v.join("; ") : v == null ? "" : String(v);
-  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-};
 
 /** Me → Download my closet: every item's photos, your Fabric Studio designs, a spreadsheet and a data file, in one zip. */
 /** `bare`: no card or heading (when shown inside a collapsible row on Me). */
@@ -44,27 +39,9 @@ export function BackupCloset({ bare = false }: { bare?: boolean } = {}) {
       const list = (items ?? []) as Item[];
       const designs = (designRows ?? []) as Design[];
 
-      // which pictures go in, and where
+      const { data: wearRows } = await db.from("outfit_wears").select("*").eq("owner_id", uid).order("day");
       const files: Record<string, Uint8Array | [Uint8Array, { level: 0 }]> = {};
-      const jobs: { path: string; name: string }[] = [];
-      const folders = new Map<string, string>();
-      for (const it of list) {
-        const folder = `photos/${safe(it.name)} ${it.id.slice(0, 6)}`;
-        folders.set(it.id, folder);
-        const add = (path: string | null, label: string) => { if (path) jobs.push({ path, name: `${folder}/${label}.${ext(path)}` }); };
-        add(it.image_path, "cut-out");
-        add(it.studio_path, "studio");
-        add(it.back_path, "back");
-        if (originals) { add(it.original_path, "original photo"); add(it.back_original_path, "original photo (back)"); }
-      }
-      const designFolders = new Map<string, string>();
-      for (const d of designs) {
-        const folder = `designs/${safe(d.title || d.garment)} ${d.id.slice(0, 6)}`;
-        designFolders.set(d.id, folder);
-        if (d.image_path) jobs.push({ path: d.image_path, name: `${folder}/design.${ext(d.image_path)}` });
-        if (d.fabric_path) jobs.push({ path: d.fabric_path, name: `${folder}/fabric.${ext(d.fabric_path)}` });
-        if (d.detail_path) jobs.push({ path: d.detail_path, name: `${folder}/close-up.${ext(d.detail_path)}` });
-      }
+      const { jobs, itemFolders, designFolders } = photoJobs(list, designs, originals);
       setProgress({ done: 0, total: jobs.length });
 
       const urls = await signedUrls(jobs.map((j) => j.path));
@@ -84,27 +61,10 @@ export function BackupCloset({ bare = false }: { bare?: boolean } = {}) {
         }
       }));
 
-      const cols: (keyof Item)[] = ["name", "category", "color", "brand", "size", "material", "pattern", "formality", "seasons", "tags",
-        "notes", "favorite", "wear_count", "last_worn", "is_private", "created_at", "id"];
-      const csv = [["photo folder", ...cols].join(","), ...list.map((it) => [folders.get(it.id), ...cols.map((c) => it[c])].map(csvCell).join(","))].join("\n");
-      files["closet.csv"] = strToU8("﻿" + csv); // BOM so Excel reads Arabic and accents correctly
-      files["closet.json"] = strToU8(JSON.stringify({
-        exported_at: new Date().toISOString(), app: "HangTag",
-        profile: { username: profile?.username, display_name: profile?.display_name },
-        items: list.map((it) => ({ ...it, photo_folder: folders.get(it.id) })),
-        outfits: (outfits ?? []) as Outfit[],
-        designs: designs.map((d) => ({ ...d, design_folder: designFolders.get(d.id) })),
-      }, null, 2));
-      files["READ ME.txt"] = strToU8([
-        `HangTag closet backup for ${profile?.display_name || profile?.username}, made ${new Date().toLocaleString()}.`,
-        "", `${list.length} pieces, ${(outfits ?? []).length} outfits and ${designs.length} Fabric Studio designs.`,
-        "", "closet.csv  - all your pieces in a spreadsheet (opens in Excel, Numbers or Google Sheets)",
-        "closet.json - everything, including outfits and designs, in a format apps can read",
-        "photos/     - one folder per piece: the cut-out, the studio look and the back side (and the original photos if you chose them)",
-        "designs/    - one folder per Fabric Studio design: the design, the fabric photo and the close-up",
-        "", "To put it back: HangTag → Me → Back up and restore → Restore from a backup.",
-        ...(failed.length ? ["", `${failed.length} photo(s) couldn't be downloaded:`, ...failed] : []),
-      ].join("\n"));
+      const texts = backupTexts({ items: list, outfits: (outfits ?? []) as Outfit[], designs, wears: (wearRows ?? []) as OutfitWear[], profile, itemFolders, designFolders, failed });
+      files["closet.csv"] = strToU8(texts.csv);
+      files["closet.json"] = strToU8(texts.json);
+      files["READ ME.txt"] = strToU8(texts.readme);
 
       const data = await new Promise<Uint8Array>((res, rej) => zip(files, { level: 6 }, (err, out) => (err ? rej(err) : res(out))));
       const blob = new Blob([data as BlobPart], { type: "application/zip" });

@@ -88,6 +88,7 @@ export default function StatsPage() {
         <Section title="Not worn in 3 months" note={`${s.sleeping.length} piece${s.sleeping.length > 1 ? "s" : ""}. Wear them, lend them to a friend, or let them go.`}>
           <Grid items={s.sleeping.slice(0, 12)} urls={urls}
             caption={(i) => (i.last_worn ? `Last worn ${Math.round(s.daysSince(i.last_worn) / 30)} months ago` : "Never worn")} />
+          <Link href="/clearout" className="btn btn-ghost mt-4">Clear out</Link>
         </Section>
       )}
 

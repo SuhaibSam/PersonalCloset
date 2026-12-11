@@ -1,5 +1,6 @@
 "use client";
 
+import { updateWidget } from "@/lib/widget";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -58,6 +59,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   useEffect(() => { if (session) aiStatus(); }, [session]);
   useEffect(() => { rememberAppVersion(); }, []);
+  // the home-screen widget: when HangTag opens, and whenever it comes back to the front
+  useEffect(() => {
+    if (!session) return;
+    updateWidget(true);
+    const again = () => { if (document.visibilityState === "visible") updateWidget(); };
+    document.addEventListener("visibilitychange", again);
+    return () => document.removeEventListener("visibilitychange", again);
+  }, [session]);
   // notifications (Android app): ask once, then a tap opens the right page
   useEffect(() => {
     if (session) startPush((url) => router.push(url), () => { refresh(); });
