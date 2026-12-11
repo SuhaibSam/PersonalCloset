@@ -1,0 +1,89 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Wordmark } from "@/components/ui";
+
+// Public page (no sign-in needed): Google asks for this link before HangTag can use Google Drive.
+
+export const metadata: Metadata = { title: "Privacy · HangTag" };
+
+const CONTACT = "suhaib3146@gmail.com";
+const UPDATED = "11 December 2026";
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section className="mt-8">
+      <h2 className="text-xl font-bold">{title}</h2>
+      <div className="mt-2 space-y-3 leading-relaxed text-ink">{children}</div>
+    </section>
+  );
+}
+
+export default function PrivacyPage() {
+  return (
+    <main className="mx-auto max-w-2xl px-5 py-10">
+      <Link href="/" aria-label="HangTag home"><Wordmark /></Link>
+      <h1 className="mt-8 text-3xl font-extrabold">Privacy</h1>
+      <p className="mt-2 text-mute">Last updated {UPDATED}</p>
+      <p className="mt-6 leading-relaxed">
+        HangTag is a small, invite-only app for keeping track of your clothes and planning outfits with family and friends.
+        This page says what it keeps, where, and why, in plain words.
+      </p>
+
+      <Section title="What HangTag keeps">
+        <ul className="list-disc space-y-2 pl-5">
+          <li><b>Your account:</b> your email, username, display name and profile picture.</li>
+          <li><b>Your closet:</b> photos of your clothes and the details you add (name, colour, brand, size, notes), how often you wear them, and whether they&apos;re in the wash.</li>
+          <li><b>Outfits and designs:</b> outfits you plan, where you wore them and who was there (if you add it), and your Fabric Studio designs.</li>
+          <li><b>Body measurements</b>, only if you add them, so outfits can be shown in your shape.</li>
+          <li><b>Friends and partners</b> you connect with, and a device code so HangTag can send you notifications.</li>
+        </ul>
+      </Section>
+
+      <Section title="Who can see it">
+        <p>
+          Only you, plus the people you choose: friends see the pieces you share with them, and a partner can plan outfits with you.
+          Pieces marked &ldquo;Only me&rdquo; are never shown to anyone else. Measurements are only ever shown to you and your partner.
+        </p>
+        <p>HangTag doesn&apos;t sell your information, show ads, or share it with anyone for marketing.</p>
+      </Section>
+
+      <Section title="Where it's stored, and the services HangTag uses">
+        <ul className="list-disc space-y-2 pl-5">
+          <li><b>Supabase</b> keeps your account and closet details. <b>Cloudflare</b> keeps your photos. <b>Vercel</b> runs the website.</li>
+          <li><b>Google Gemini</b> is sent a photo when you ask HangTag to cut out a piece, make a studio photo, suggest outfits or design with Fabric Studio. It&apos;s only used to answer that request.</li>
+          <li><b>Open-Meteo</b> is sent your rough location (or the city you type) to get the weather for &ldquo;What should I wear today?&rdquo;.</li>
+          <li><b>Firebase</b> delivers notifications to the Android app.</li>
+        </ul>
+      </Section>
+
+      <Section title="Google sign-in and Google Drive backups">
+        <p>If you sign in with Google, HangTag receives your name, email and profile picture from Google, and nothing else.</p>
+        <p>
+          Backups to Google Drive are off unless you turn them on. If you do, HangTag asks Google for permission to make and update
+          files <b>only in its own &ldquo;HangTag backup&rdquo; folder</b> in your Drive (the &ldquo;drive.file&rdquo; permission).
+          It can&apos;t see, open or change anything else in your Drive. The backup copies your closet&apos;s photos and details there once a week.
+        </p>
+        <p>
+          You can stop at any time in HangTag → Me → Back up and restore → Disconnect, or at myaccount.google.com/permissions.
+          Disconnecting removes HangTag&apos;s access; the backups already in your Drive stay yours.
+        </p>
+        <p>
+          HangTag&apos;s use of information received from Google APIs follows the{" "}
+          <a className="font-medium text-cobalt underline" href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>,
+          including the Limited Use requirements.
+        </p>
+      </Section>
+
+      <Section title="Removing your information">
+        <p>
+          You can delete any piece, outfit or design at any time, and its photos are deleted with it. To delete your whole account,
+          email <a className="font-medium text-cobalt underline" href={`mailto:${CONTACT}`}>{CONTACT}</a> and everything will be removed.
+        </p>
+      </Section>
+
+      <Section title="Questions">
+        <p>Email <a className="font-medium text-cobalt underline" href={`mailto:${CONTACT}`}>{CONTACT}</a>.</p>
+      </Section>
+    </main>
+  );
+}
