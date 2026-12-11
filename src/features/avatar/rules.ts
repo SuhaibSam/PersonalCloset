@@ -213,11 +213,26 @@ function fitDupatta(mm: Measure, fit: HijabFit, under: number): { rect: Rect; fr
   const ok = vy > shoulderY + target * 0.05 && vy < shoulderY + target * 0.6;
   const bottom = ok ? vy + target * 0.05 : shoulderY + target * 0.3;
   const vx = ok && fit.v ? rect.x + fit.v[0] * mm.w * s : CX;
-  // In front: a V from each shoulder (just past it, so the fabric over the shoulder is whole)
-  // down to just below the bottom of the V. Below those lines, the clothes are on top.
+  // In front: the V band and the fabric over the shoulders; below that the clothes are on top.
+  // Across the middle the cut follows the band's own lower edge, column by column, so the whole
+  // V shows however wide the band is. Where the fabric carries on downwards (an end hanging from
+  // a shoulder), it stops at a line from the shoulder down to the bottom of the V.
   const L = rect.x + lx * s, R = rect.x + rx * s, side = shoulderY + target * 0.08, top = rect.y - 50;
   const f = (n: number) => n.toFixed(1);
-  const front = `M${f(L - target * 0.22)},${f(top)} H${f(R + target * 0.22)} V${f(side)} L${f(R)},${f(side)} L${f(vx)},${f(bottom)} L${f(L)},${f(side)} L${f(L - target * 0.22)},${f(side)} Z`;
+  const lineY = (x: number) => x <= vx
+    ? side + ((bottom - side) * Math.max(0, x - L)) / Math.max(1, vx - L)
+    : side + ((bottom - side) * Math.max(0, R - x)) / Math.max(1, R - vx);
+  const bandLimit = shoulderY + target * 0.6; // a V band ends above this; an end hanging down doesn't
+  const edge: string[] = [];
+  const n = 40;
+  for (let i = 0; i <= n; i++) {
+    const x = R - ((R - L) * i) / n; // right to left
+    const e = mm.firstRunEnd((x - rect.x) / s);
+    const ye = e === null ? null : rect.y + e * s;
+    const y = ye !== null && ye < bandLimit ? Math.max(ye + 2, lineY(x)) : lineY(x);
+    edge.push(`L${f(x)},${f(y)}`);
+  }
+  const front = `M${f(L - target * 0.22)},${f(top)} H${f(R + target * 0.22)} V${f(side)} L${f(R)},${f(side)} ${edge.join(" ")} L${f(L)},${f(side)} L${f(L - target * 0.22)},${f(side)} Z`;
   // the ends hang behind the back, about as wide as the shoulders: only a little shows beside
   // the body (never a cape, even if the picture spreads them wider)
   const back: Rect = { x: L - target * 0.04, y: top, w: R - L + target * 0.08, h: rect.h + 100 };

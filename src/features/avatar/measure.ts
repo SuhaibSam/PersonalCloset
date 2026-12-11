@@ -22,6 +22,9 @@ export type Measure = {
   darkRunsAt: (y: number) => { l: number; r: number }[];
   /** Lowest solid point (px) in the column at `x` px, or null if the column is empty. */
   bottomAt: (x: number) => number | null;
+  /** Where the first stretch of fabric from the top ends (px) in the column at `x` px, counting
+   *  sheer fabric too, or null if the column is empty. (A dupatta's V band: where it ends.) */
+  firstRunEnd: (x: number) => number | null;
 };
 
 const cache = new Map<string, Promise<Measure | null>>();
@@ -113,5 +116,15 @@ async function load(url: string): Promise<Measure | null> {
     return colBottom[x] < 0 ? null : (colBottom[x] + 1) * k;
   };
 
-  return { w: bmp.width, h: bmp.height, box: { x0: x0 * k, y0: y0 * k, x1: (x1 + 1) * k, y1: (y1 + 1) * k }, runAt, firstRowWider, rowWidthAt, runsAt, darkRunsAt, bottomAt };
+  const faint = (x: number, y: number) => d[(y * W + x) * 4 + 3] > 24;
+  const firstRunEnd = (xPx: number) => {
+    const x = Math.min(x1, Math.max(x0, Math.round(xPx * scale)));
+    let y = y0;
+    while (y <= y1 && !faint(x, y)) y++;
+    if (y > y1) return null;
+    while (y <= y1 && faint(x, y)) y++;
+    return y * k;
+  };
+
+  return { w: bmp.width, h: bmp.height, box: { x0: x0 * k, y0: y0 * k, x1: (x1 + 1) * k, y1: (y1 + 1) * k }, runAt, firstRowWider, rowWidthAt, runsAt, darkRunsAt, bottomAt, firstRunEnd };
 }
