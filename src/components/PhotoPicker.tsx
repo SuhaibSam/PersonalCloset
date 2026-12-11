@@ -9,6 +9,8 @@ const PAGE = 60;
  * The HangTag app's own gallery (like WhatsApp's attach → Gallery): asks for access to
  * photos once, then shows albums and photos right in the page. Only used in the Android app.
  */
+const MAX_PICK = 30; // photos chosen at once
+
 export function PhotoPicker({ open, multiple = false, title = "Choose photos", onPick, onClose, onOtherApps }: {
   open: boolean;
   multiple?: boolean;
@@ -82,7 +84,9 @@ export function PhotoPicker({ open, multiple = false, title = "Choose photos", o
     if (!ids.length) return;
     setOpening(true); setError("");
     try {
-      const files = await Promise.all(ids.map((id, i) => readPhoto(id, `photo-${i + 1}.jpg`)));
+      // one at a time, so many large photos aren't all held in memory at once
+      const files: File[] = [];
+      for (let i = 0; i < ids.length; i++) files.push(await readPhoto(ids[i], `photo-${i + 1}.jpg`));
       onPick(files);
       onClose();
     } catch (e) {
@@ -92,7 +96,12 @@ export function PhotoPicker({ open, multiple = false, title = "Choose photos", o
 
   function tap(id: string) {
     if (!multiple) { finish([id]); return; }
-    setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : p.length >= 10 ? p : [...p, id]));
+    if (!picked.includes(id) && picked.length >= MAX_PICK) {
+      setError(`Up to ${MAX_PICK} photos at a time. Add these, then use "+ More photos" for the rest.`);
+      return;
+    }
+    setError("");
+    setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
   }
 
   if (!open) return null;

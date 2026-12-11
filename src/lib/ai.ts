@@ -1,6 +1,7 @@
 "use client";
 
 import { supabase } from "./supabase";
+import { drapeKind } from "@/lib/drape";
 
 export type AiItem = {
   name: string;
@@ -107,6 +108,9 @@ export const setDefaultBuild = (b?: string | null) => { defaultBuild = b ?? ""; 
 export async function aiRedraw(photo: Blob, item: Pick<AiItem, "description" | "color"> & { name?: string; box_2d?: number[] | null; category?: string; backdrop?: string; side?: "front" | "back"; fit?: string; build?: string }, token: string): Promise<Blob> {
   const form = new FormData();
   form.append("category", item.category ?? "");
+  // hijab, dupatta or scarf, from the name (which the person can set with one tap): decides how it's drawn
+  const kind = item.category === "accessory" ? drapeKind(item.name ?? "") : null;
+  if (kind) form.append("kind", kind);
   form.append("backdrop", item.backdrop ?? "");
   form.append("side", item.side ?? "front");
   const fit = item.fit === "women" || item.fit === "men" ? item.fit : defaultBody;

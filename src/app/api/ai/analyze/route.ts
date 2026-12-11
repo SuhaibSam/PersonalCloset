@@ -14,6 +14,7 @@ A pair of shoes, socks, gloves or earrings is ONE item. Several identical bangle
 
 For each item give:
 - name: short and specific, e.g. "Navy crew-neck sweatshirt", "Black slim jeans", "White leather sneakers", "Dusty pink chiffon hijab". Use the word the wearer would use (hijab, shayla, abaya, kandura). Do not put the brand in the name.
+  For long pieces of fabric worn on the head, neck or shoulders, end the name with exactly one of: hijab, dupatta or scarf. Clues: a dupatta is very long, often sheer, with decorative borders, lace, tassels, sequins or embroidery, and often matches a kurta suit; a hijab is usually plain or softly patterned chiffon, jersey, crepe, modal or pleated fabric (a shayla, khimar or underscarf is a hijab); a scarf is a printed silk or satin square, or wool or knit for winter. If it could be either a hijab or a scarf, say hijab.
 - category: one of ${CATEGORIES.join(", ")} (bag = bags, wallets and cardholders; jewelry = jewellery and watches; hijabs, scarves and shawls = accessory; abayas = dress)
 - color: the main colour in one or two plain words
 - brand: ONLY if you can actually read it on a label, tag or printed logo in this photo, or the logo is unmistakable (e.g. the Nike swoosh, adidas three stripes). Otherwise null. Never infer a brand from style alone.
@@ -88,7 +89,7 @@ export async function POST(req: Request) {
     }, "LOW");
     await recordUsage(g.user.id, "analyze", visionCallCost(res.usageMetadata));
     const parsed = JSON.parse(res.text ?? "{}");
-    return json({ items: Array.isArray(parsed.items) ? parsed.items.slice(0, 10) : [] });
+    return json({ items: Array.isArray(parsed.items) ? parsed.items.slice(0, 30) : [] });
   } catch (err) {
     console.error(err);
     return json({ error: friendlyGeminiError(err) }, 502);

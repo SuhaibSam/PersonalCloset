@@ -8,6 +8,7 @@ export const runtime = "nodejs";
 export const maxDuration = 120;
 
 const SMALL = new Set(["jewelry", "bag", "accessory", "shoes"]);
+const KINDS = new Set(["hijab", "dupatta", "scarf"]);
 
 const SCARF = /\b(hijab|headscarf|head scarf|scarf|shawl|pashmina|shayla|khimar|niqab|stole|bandana|dupatta|turban)\b/i;
 
@@ -15,16 +16,17 @@ const SCARF = /\b(hijab|headscarf|head scarf|scarf|shawl|pashmina|shayla|khimar|
 // (worn 3D shape, front view) so pieces line up when combined into an outfit.
 const GHOST = process.env.NEXT_PUBLIC_AVATAR !== "off";
 
-function arrangement(category: string, description: string, back: boolean, wearer: string, build = "") {
+function arrangement(category: string, description: string, back: boolean, wearer: string, build = "", kind = "") {
   const view = back ? "seen from the back (show the back exactly as in the photo)" : "seen straight from the front";
-  if (category === "accessory" && SCARF.test(description)) {
-    if (GHOST && /\b(hijab|headscarf|head scarf|shayla|khimar|turban)\b/i.test(description)) {
+  if (category === "accessory" && (kind || SCARF.test(description))) {
+    // the kind the person chose (hijab, dupatta or scarf) wins over words in the description
+    if (GHOST && (kind ? kind === "hijab" : /\b(hijab|headscarf|head scarf|shayla|khimar|turban)\b/i.test(description))) {
       return `Show it as an invisible-mannequin (ghost mannequin) product photo: the hijab wrapped and draped around an invisible ${wearer} head exactly as it is normally worn, front view, falling softly over the shoulders and upper chest, with the face opening left empty (no face, no skin, no hair, no mannequin visible). Smooth, neat drape so the full colour, pattern, texture and edge finish (hem, fringe, lace, embroidery) are clearly visible. No pins.
 Framing (always the same, so every hijab lines up): the invisible wearer faces the camera squarely, centred, with the head, neck and BOTH shoulders inside the picture; the hijab clearly shows the shape of both shoulders where it bends over them. The two shoulders span about half the width of the image, the top of the head is about one tenth from the top edge, and the drape continues below the shoulders (it may reach the bottom edge if it is long).
 Real adult proportions, never a big or doll-like head: the wrapped head is about 45% as wide as the shoulders, the face opening about 30% as wide as the shoulders, and from the top of the head to the chin is about 60% of the shoulder width, with a normal neck length between the chin and the shoulders.`;
     }
     // a dupatta: worn on the shoulders, so the Look can drape it the same way
-    if (GHOST && DUPATTA.test(description)) return dupattaWorn(wearer);
+    if (GHOST && (kind ? kind === "dupatta" : DUPATTA.test(description))) return dupattaWorn(wearer);
     return "Present it like a hijab and scarf boutique catalogue photo: the fabric neatly folded into a soft, even rectangle, with one end draped open in a gentle loose fold so the full colour, pattern, texture and edge finish (hem, fringe, lace, embroidery) are clearly visible. Smooth, no creases, no person, no mannequin, no pins.";
   }
   if (category === "jewelry") {
@@ -68,7 +70,7 @@ Real adult proportions, never a big or doll-like head: the wrapped head is about
   return `Lay it out perfectly flat and symmetrical, ${side}, smooth and wrinkle-free as if freshly ironed, sleeves and legs straight and neat, centred with a small margin around it.`;
 }
 
-function prompt(description: string, box: number[] | null, backdrop: string, category: string, back: boolean, wearer: string, build = "") {
+function prompt(description: string, box: number[] | null, backdrop: string, category: string, back: boolean, wearer: string, build = "", kind = "") {
   const where = box && box.length === 4
     ? ` It is the item in the region from ${(box[1] / 10).toFixed(0)}% to ${(box[3] / 10).toFixed(0)}% across and ${(box[0] / 10).toFixed(0)}% to ${(box[2] / 10).toFixed(0)}% down the photo.`
     : "";
@@ -77,7 +79,7 @@ function prompt(description: string, box: number[] | null, backdrop: string, cat
     : `Create a professional e-commerce product photo of exactly ONE item from this photo: ${description}.${where}`;
   return `${intro}
 Show ONLY that item. Remove everything else: hangers, people, hands, other clothes behind or next to it, furniture and the background.
-${arrangement(category, description, back, wearer, build)}
+${arrangement(category, description, back, wearer, build, kind)}
 Background: one plain solid ${BACKDROPS[backdrop]}, completely flat and uniform right up to the edges of the image.
 Soft even studio lighting. Absolutely no shadow (not even a contact shadow under the item), no visible mannequin or stand, no reflection, no floor, no gradient, no vignette.
 Keep the item exactly the same: identical colours, fabric texture, proportions, prints, printed text and lettering, logos, labels, seams, buttons and trims. Do not add, remove or invent any details.
@@ -101,7 +103,7 @@ export async function POST(req: Request) {
 
     const res = await generate({
       model: IMAGE_MODEL,
-      contents: [{ role: "user", parts: [{ inlineData: { data: base64, mimeType } }, { text: prompt(description, box, backdrop, category, form.get("side") === "back", form.get("fit") === "women" ? "women's" : form.get("fit") === "men" ? "men's" : "", String(form.get("build") ?? "").replace(/[^\p{L}\p{N} ,()'-]/gu, "").slice(0, 200)) }] }],
+      contents: [{ role: "user", parts: [{ inlineData: { data: base64, mimeType } }, { text: prompt(description, box, backdrop, category, form.get("side") === "back", form.get("fit") === "women" ? "women's" : form.get("fit") === "men" ? "men's" : "", String(form.get("build") ?? "").replace(/[^\p{L}\p{N} ,()'-]/gu, "").slice(0, 200), KINDS.has(String(form.get("kind"))) ? String(form.get("kind")) : "") }] }],
       config: {
         responseModalities: ["IMAGE"],
         imageConfig: { aspectRatio: "1:1", imageSize: "1K" },

@@ -22,8 +22,12 @@ export type Candidate = {
   url: string;
   include: boolean;
   photoIndex: number;
-  /** AI items: redraw again (costs another redraw). */
-  redo?: () => Promise<{ cutout: Blob; url: string }>;
+  /** AI items: redraw again (costs another redraw), with the card's current name and category. */
+  redo?: (edits?: Edits) => Promise<{ cutout: Blob; url: string }>;
+  /** Found, but no studio photo made yet: the picture is a crop of the photo. */
+  draft?: boolean;
+  /** For a draft: make its studio photo (one redraw), as the card now says it is. */
+  make?: (edits: Edits) => Promise<Candidate>;
   /** Shown on the review card, e.g. why the AI redraw wasn't used. */
   note?: string;
   /** Studio photo still being made. */
@@ -43,6 +47,9 @@ export type Candidate = {
   tags?: string[];
   aiDescription?: string;
 };
+
+/** What the person set on the review card before the studio photo is made. */
+export type Edits = { name: string; category: CategoryId };
 
 type Canvas = HTMLCanvasElement;
 const MAX_SIDE = 1600;
@@ -582,6 +589,9 @@ export type AiProgress = {
   onFound?: (placeholders: Candidate[]) => void;
   /** Called as each item's studio photo is ready. */
   onReady?: (c: Candidate) => void;
+  /** Only find the pieces: each comes back as a draft (a crop of the photo) whose studio
+   *  photo is made later with `make`, once the person has checked it. Nothing is redrawn yet. */
+  drafts?: boolean;
 };
 
 export async function processPhotoAI(file: Blob, mode: Mode, photoIndex: number, step: Step, token: string, progress: AiProgress = {}): Promise<Candidate[]> {
@@ -594,17 +604,31 @@ export async function processPhotoAI(file: Blob, mode: Mode, photoIndex: number,
   if (!items.length) throw new AiError("No clothes found in this photo.");
 
   const keys = items.map(() => crypto.randomUUID());
-  progress.onFound?.(items.map((item, i) => placeholderFor(item, keys[i], photoIndex)));
-
   let done = 0;
   const total = items.length;
+
+  if (progress.drafts) {
+    step("Cropping the pieces…");
+    return Promise.all(items.map(async (item, i) => {
+      const crop = boxOnly(src, item.box_2d) ?? src;
+      const preview = await toBlob(shrinkTo(crop, 700), "image/jpeg", 0.88);
+      return {
+        ...placeholderFor(item, keys[i], photoIndex), pending: false, draft: true,
+        cutout: preview, url: URL.createObjectURL(preview), colorHex: await centreHex(crop),
+        make: (edits: Edits) => makeOne(item, keys[i], edits),
+      };
+    }));
+  }
+
+  progress.onFound?.(items.map((item, i) => placeholderFor(item, keys[i], photoIndex)));
+
   step(total > 1 ? `Making studio photos of ${total} items…` : "Making a studio photo…");
 
-  const makeOne = async (item: AiItem, key: string): Promise<Candidate> => {
-    const category = (["top", "bottom", "dress", "outerwear", "shoes", "bag", "jewelry", "accessory"].includes(item.category) ? item.category : "other") as CategoryId;
+  async function makeOne(item: AiItem, key: string, edits?: Edits): Promise<Candidate> {
+    const category = edits?.category ?? (["top", "bottom", "dress", "outerwear", "shoes", "bag", "jewelry", "accessory"].includes(item.category) ? item.category : "other") as CategoryId;
     const base = {
       key,
-      name: capFirst(item.name),
+      name: edits?.name.trim() || capFirst(item.name),
       category,
       color: item.color.toLowerCase(),
       seasons: (item.seasons ?? []).filter((x) => ["spring", "summer", "autumn", "winter"].includes(x)),
@@ -622,8 +646,9 @@ export async function processPhotoAI(file: Blob, mode: Mode, photoIndex: number,
       facing: item.facing ?? undefined,
       fit: item.fit,
     };
-    const redo = async () => {
-      const cutout = await cutoutFromStudio(await aiRedraw(photo, item, token));
+    // drawn as the card says (a name changed to "…dupatta" is drawn as a dupatta)
+    const redo = async (e: Edits | undefined = edits) => {
+      const cutout = await cutoutFromStudio(await aiRedraw(photo, e ? { ...item, name: e.name, category: e.category } : item, token));
       return { cutout, url: URL.createObjectURL(cutout) };
     };
     let cand: Candidate;
@@ -644,10 +669,10 @@ export async function processPhotoAI(file: Blob, mode: Mode, photoIndex: number,
       };
     }
     done++;
-    if (total > 1 && done < total) step(`Making studio photos… ${done} of ${total} done`);
+    if (!progress.drafts && total > 1 && done < total) step(`Making studio photos… ${done} of ${total} done`);
     progress.onReady?.(cand);
     return cand;
-  };
+  }
 
   // Up to 6 redraws at a time (they run on Google's servers).
   const out: Candidate[] = new Array(items.length);
@@ -675,6 +700,23 @@ function placeholderFor(item: AiItem, key: string, photoIndex: number): Candidat
     tags: (item.tags ?? []).slice(0, 6), aiDescription: item.description, backdrop: item.backdrop,
     facing: item.facing ?? undefined, fit: item.fit,
   };
+}
+
+/** A canvas scaled down so its longer side is at most `max` px. */
+function shrinkTo(src: Canvas, max: number): Canvas {
+  const k = Math.min(1, max / Math.max(src.width, src.height));
+  if (k === 1) return src;
+  const [c, ctx] = makeCanvas(Math.round(src.width * k), Math.round(src.height * k));
+  ctx.drawImage(src, 0, 0, c.width, c.height);
+  return c;
+}
+
+/** The main colour of the middle of a crop (its edges are mostly background). */
+async function centreHex(src: Canvas) {
+  const w = src.width, h = src.height;
+  const [, ctx] = makeCanvas(100, 100);
+  ctx.drawImage(src, w * 0.25, h * 0.25, w * 0.5, h * 0.5, 0, 0, 100, 100);
+  return dominantColor(ctx.getImageData(0, 0, 100, 100).data).hex;
 }
 
 async function hexOf(cutout: Blob) {

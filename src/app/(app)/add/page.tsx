@@ -12,6 +12,7 @@ import { useEffect, useRef, useState } from "react";
 import { ErrorNote, PageTitle } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { CATEGORIES, SEASONS } from "@/lib/constants";
+import { drapeKind, withDrapeKind, type DrapeKind } from "@/lib/drape";
 import { supabase } from "@/lib/supabase";
 import { onModelProgress } from "@/lib/vision/client";
 import { aiReadLabel, aiStatus, cachedAiStatus, AiError, type AiStatus } from "@/lib/ai";
@@ -90,20 +91,10 @@ export default function AddPage() {
         let found: Candidate[] = [];
         if (aiOn && session) {
           try {
-            found = await processPhotoAI(files[i], mode, index, (s) => setStep(prefix + s), session.access_token, {
-              // Show the items as soon as Gemini has found them, then fill in each picture as it's ready.
-              onFound: (placeholders) => {
-                setCands((cs) => [...cs, ...placeholders]);
-                setPhase("review");
-              },
-              onReady: (done) => {
-                setCands((cs) => cs.map((c) => (c.key !== done.key ? c : {
-                  // keep anything the person already edited on the card
-                  ...done, name: c.name, category: c.category, brand: c.brand, size: c.size, seasons: c.seasons,
-                  include: c.include, brandEvidence: c.brandEvidence, material: c.material, care: c.care, pending: false,
-                })));
-              },
-            });
+            // Only find the pieces (one AI call per photo). Their studio photos are made after the
+            // person has checked them: repeats and unwanted pieces never cost a redraw.
+            found = await processPhotoAI(files[i], mode, index, (s) => setStep(prefix + s), session.access_token, { drafts: true });
+            if (found.length) { setCands((cs) => [...cs, ...found]); setPhase("review"); }
           } catch (e) {
             const msg = e instanceof AiError ? e.message : "The AI couldn't read this photo.";
             setAiNote(`${msg} Used the free on-device method instead.`);
@@ -179,11 +170,52 @@ export default function AddPage() {
     }
   }
 
+  // ── studio photos for the checked pieces ──
+  const [making, setMaking] = useState(false);
+  const candsRef = useRef(cands); // the cards as they are now (edits made while others are being drawn)
+  useEffect(() => { candsRef.current = cands; }, [cands]);
+  async function makeStudio() {
+    const todo = cands.filter((c) => c.include && c.draft && c.make);
+    if (!todo.length) return;
+    setMaking(true); setError("");
+    setCands((cs) => cs.map((c) => (todo.some((t) => t.key === c.key) ? { ...c, pending: true } : c)));
+    let next = 0;
+    // up to 6 at a time (they run on Google's servers)
+    await Promise.all(Array.from({ length: Math.min(6, todo.length) }, async () => {
+      while (next < todo.length) {
+        const t = todo[next++];
+        // made as the card says now (name, category, hijab / dupatta / scarf)
+        const now = candsRef.current.find((c) => c.key === t.key) ?? t;
+        try {
+          const made = await t.make!({ name: now.name, category: now.category });
+          URL.revokeObjectURL(t.url);
+          setCands((cs) => cs.map((c) => (c.key !== made.key ? c : {
+            // keep anything the person edited on the card
+            ...made, name: c.name, category: c.category, brand: c.brand, size: c.size, seasons: c.seasons,
+            include: c.include, brandEvidence: c.brandEvidence, material: c.material, care: c.care, pending: false, draft: false,
+          })));
+        } catch (e) {
+          update(t.key, { pending: false, note: `Studio photo not made: ${(e as Error).message}` });
+        }
+      }
+    }));
+    setMaking(false);
+    aiStatus().then(setAi);
+  }
+
+  function setKind(c: Candidate, kind: DrapeKind) {
+    update(c.key, {
+      name: withDrapeKind(c.name, kind), category: "accessory",
+      // already drawn: it may be drawn as something else, so offer a redraw
+      note: c.draft || drapeKind(c.name) === kind ? c.note : `Tap Redraw to draw it as a ${kind}.`,
+    });
+  }
+
   async function redo(c: Candidate) {
     if (!c.redo) return;
     setRedoing(c.key);
     try {
-      const { cutout, url } = await c.redo();
+      const { cutout, url } = await c.redo({ name: c.name, category: c.category });
       URL.revokeObjectURL(c.url);
       update(c.key, { cutout, url, note: undefined });
     } catch (e) {
@@ -415,6 +447,7 @@ export default function AddPage() {
   // review
   const count = cands.filter((c) => c.include).length;
   const waiting = cands.some((c) => c.include && c.pending);
+  const drafts = cands.filter((c) => c.include && c.draft).length;
   return (
     <>
       {inputs}
@@ -436,14 +469,19 @@ export default function AddPage() {
         </div>
       )}
       {aiNote && <p className="mb-4 rounded-xl bg-manila/60 px-4 dark:bg-warn-soft py-3 text-sm">{aiNote}</p>}
-      <p className="mb-5 text-mute">Check the names and categories. Untick anything that isn't right.</p>
+      <p className="mb-5 text-mute">{cands.some((c) => c.draft)
+        ? "Check each piece: fix names, set hijab, dupatta or scarf, and untick repeats or anything you don't want. Studio photos are made only for the ticked pieces."
+        : "Check the names and categories. Untick anything that isn't right."}</p>
       <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
         {cands.map((c) => (
           <div key={c.key} className={`rounded-2xl bg-paper p-3 transition-opacity ${c.include ? "" : "opacity-45"}`}>
             <div className="stage relative aspect-square rounded-xl">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               {c.url && (
-                <img src={showBack[c.key] && c.back ? c.back.url : c.url} alt={c.name} className="garment h-full w-full object-contain p-3" />
+                <img src={showBack[c.key] && c.back ? c.back.url : c.url} alt={c.name} className={`h-full w-full object-contain ${c.draft ? "rounded-xl p-1" : "garment p-3"}`} />
+              )}
+              {c.draft && !c.pending && (
+                <span className="absolute bottom-2 left-2 rounded-full bg-paper/90 px-2.5 py-0.5 text-xs text-mute shadow-sm">Photo crop</span>
               )}
               {c.back && (
                 <div className="absolute bottom-2 left-2 flex gap-1 rounded-full bg-paper/90 p-1 shadow-sm">
@@ -475,7 +513,7 @@ export default function AddPage() {
                 Add
               </label>
             </div>
-            {!c.pending && (
+            {!c.pending && !c.draft && (
               <div className="mt-2 flex items-start justify-between gap-3">
                 <p className="min-w-0 flex-1 text-xs text-mute">{c.note}</p>
                 <button type="button" className="shrink-0 text-sm font-medium text-cobalt hover:underline disabled:opacity-50" disabled={backBusy !== null}
@@ -491,6 +529,15 @@ export default function AddPage() {
             )}
             <div className="mt-3 space-y-2">
               <input className="field" value={c.name} onChange={(e) => update(c.key, { name: e.target.value })} aria-label="Name" />
+              {(drapeKind(c.name) || (c.category === "accessory" && /\b(scarf|shawl|stole|wrap|hijab|dupatta|pashmina)\b/i.test(c.aiDescription ?? ""))) && (
+                <div role="radiogroup" aria-label="What is it?" className="grid grid-cols-3 gap-1.5">
+                  {(["hijab", "dupatta", "scarf"] as const).map((k) => (
+                    <button key={k} type="button" role="radio" aria-checked={drapeKind(c.name) === k} className="chip !py-1 text-sm capitalize"
+                      aria-pressed={drapeKind(c.name) === k} onClick={() => setKind(c, k)}>{k}</button>
+                  ))}
+                </div>
+              )}
+              {c.draft && c.note && <p className="text-xs text-mute">{c.note}</p>}
               <div className="flex gap-2">
                 <input className="field" placeholder="Brand (optional)" value={c.brand ?? ""} onChange={(e) => update(c.key, { brand: e.target.value, brandEvidence: undefined })} aria-label="Brand" />
                 <input className="field w-24 shrink-0" placeholder="Size" value={c.size ?? ""} onChange={(e) => update(c.key, { size: e.target.value })} aria-label="Size" />
@@ -534,9 +581,15 @@ export default function AddPage() {
         </label>
         <div className="flex gap-2">
           <button className="btn !text-on-ink/80 hover:!text-on-ink" onClick={reset}>Start over</button>
-          <button className="btn bg-paper text-ink hover:bg-manila hover:text-on-manila" onClick={save} disabled={!count || waiting || busy}>
-            Add {count} to closet
-          </button>
+          {drafts > 0 ? (
+            <button className="btn bg-paper text-ink hover:bg-manila hover:text-on-manila" onClick={makeStudio} disabled={making || busy}>
+              {making ? "Making studio photos…" : `Make ${drafts} studio photo${drafts === 1 ? "" : "s"}`}
+            </button>
+          ) : (
+            <button className="btn bg-paper text-ink hover:bg-manila hover:text-on-manila" onClick={save} disabled={!count || waiting || busy || making}>
+              Add {count} to closet
+            </button>
+          )}
         </div>
       </div>
       <div className="mt-3"><ErrorNote>{error}</ErrorNote></div>

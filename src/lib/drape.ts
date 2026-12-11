@@ -14,3 +14,32 @@ Smooth, even drape so the full colour, pattern, texture and borders (embroidery,
 Framing (always the same, so every dupatta lines up): the invisible wearer faces the camera squarely, centred; the two shoulders, where the fabric bends over them, are level and span about 40% of the image width, about one sixth from the top edge; the ends reach close to the bottom edge.
 Before finishing, check: the front is only the narrow V band ending above the armpits, with no fabric hanging in front below it, and below the V there are just two separate strips with plain background between them.`;
 }
+
+// ── Hijab, dupatta or scarf: the piece's name decides how it's drawn and worn ──
+
+export type DrapeKind = "hijab" | "dupatta" | "scarf";
+
+const HIJAB_WORDS = /\b(hijabs?|hijaab|head ?scarf|shaylas?|khimars?|underscarf|al-?amira|turbans?)\b/i;
+const SCARF_WORDS = /\b(scarf|scarves|bandanas?|neckerchiefs?|snoods?|mufflers?)\b/i;
+
+/** Which of the three a piece is, from its name, or null if it's none of them. */
+export function drapeKind(name: string): DrapeKind | null {
+  if (HIJAB_WORDS.test(name)) return "hijab";
+  if (DUPATTA.test(name)) return "dupatta";
+  if (SCARF_WORDS.test(name)) return "scarf";
+  return null;
+}
+
+// the words that name the kind (turbans keep their own word: "turban" isn't swapped)
+const KIND_WORDS = /\b(hijabs?|hijaab|head ?scarf|shaylas?|khimars?|underscarf|dupattas?|chunn?is?|chunris?|odhnis?|orhnis?|shawls?|stoles?|pashminas?|scarf|scarves|bandanas?|neckerchiefs?|mufflers?)\b/gi;
+
+/** The name with its kind word swapped ("Pink chiffon scarf" → "Pink chiffon hijab"), or the word added. */
+export function withDrapeKind(name: string, kind: DrapeKind): string {
+  let done = false;
+  const out = name.replace(KIND_WORDS, (m) => {
+    if (done) return "";
+    done = true;
+    return /^[A-Z]/.test(m) ? kind[0].toUpperCase() + kind.slice(1) : kind;
+  }).replace(/\s{2,}/g, " ").trim();
+  return done ? out : `${name.trim()} ${kind}`.trim();
+}
