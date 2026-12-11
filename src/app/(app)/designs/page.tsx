@@ -10,6 +10,7 @@ import type { Design } from "@/lib/designs";
 import { supabase } from "@/lib/supabase";
 import { shareTailorCard } from "@/lib/tailor";
 import { useSignedUrls } from "@/lib/useSignedUrls";
+import { ask } from "@/components/Ask";
 
 const STATUS: Record<Design["status"], string> = { idea: "Idea", tailor: "At the tailor", made: "Made" };
 
@@ -80,7 +81,7 @@ function DesignCard({ d, urls, profile, onChange }: { d: Design; urls: Record<st
     onChange();
   });
 
-  const remove = () => { if (confirm("Delete this design?")) run("Deleting…", async () => {
+  const remove = async () => { if (await ask("Delete this design?", { yes: "Delete", danger: true })) run("Deleting…", async () => {
     // the design first: if that fails, its pictures are left alone
     const { error } = await db.from("designs").delete().eq("id", d.id);
     if (error) throw error;

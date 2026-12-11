@@ -4,6 +4,7 @@ import { ThemeWatcher } from "@/components/ThemeWatcher";
 import "./globals.css";
 import { AuthProvider } from "@/lib/auth";
 import { THEME_SCRIPT } from "@/lib/theme";
+import { AskHost } from "@/components/Ask";
 
 export const metadata: Metadata = {
   title: "HangTag: your closet, online",
@@ -36,6 +37,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <AuthProvider>
           <NativeBridge />
           <ThemeWatcher />
+          <AskHost />
           <div className="statusbar-shim" aria-hidden="true" />
           {children}
         </AuthProvider>

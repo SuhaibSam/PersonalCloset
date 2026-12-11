@@ -8,6 +8,7 @@ import { supabase } from "@/lib/supabase";
 import { bodyOf } from "@/lib/types";
 import { forgetShape } from "@/features/avatar";
 import { ErrorNote } from "./ui";
+import { ask } from "./Ask";
 
 type Units = "cm" | "in";
 
@@ -86,7 +87,7 @@ export function BodyMeasurements({ bare = false }: { bare?: boolean } = {}) {
   }
 
   async function remove() {
-    if (!profile || !confirm("Remove your measurements? Outfits go back to an average build.")) return;
+    if (!profile || !(await ask("Remove your measurements? Outfits go back to an average build.", { yes: "Remove", danger: true }))) return;
     setBusy(true);
     const { error } = await supabase().from("body_profiles").delete().eq("user_id", profile.id);
     setBusy(false);

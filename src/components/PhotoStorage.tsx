@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { ErrorNote, Spinner } from "./ui";
+import { ask } from "./Ask";
 
 // Me → Photo storage (site owner only): move everyone's photos from Supabase to Cloudflare R2,
 // then delete Supabase's old copies. Safe to stop and continue at any time.
@@ -29,7 +30,7 @@ export function PhotoStorage() {
   useEffect(() => { load(); }, [load]);
 
   async function run(kind: "copy" | "clean") {
-    if (kind === "clean" && !confirm("Delete the old copies from Supabase? Every photo is safely in Cloudflare now, so this only frees up space.")) return;
+    if (kind === "clean" && !(await ask("Delete the old copies from Supabase? Every photo is safely in Cloudflare now, so this only frees up space.", { yes: "Delete old copies", danger: true }))) return;
     setBusy(kind); setError("");
     try {
       // a batch at a time, until there's nothing left (or something goes wrong)

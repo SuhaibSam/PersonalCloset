@@ -14,6 +14,7 @@ import { displayPath, personName, type Item, type Profile } from "@/lib/types";
 import { useSignedUrls } from "@/lib/useSignedUrls";
 import { aiReadLabel, aiStatus } from "@/lib/ai";
 import { makeStudioCutout, saveStudioCutout } from "@/lib/redrawItem";
+import { ask } from "@/components/Ask";
 
 export default function ItemPage() {
   const { id } = useParams<{ id: string }>();
@@ -147,7 +148,7 @@ export default function ItemPage() {
   }
 
   async function remove() {
-    if (!confirm(`Remove “${item!.name}” from your closet? This can't be undone.`)) return;
+    if (!(await ask(`Remove “${item!.name}” from your closet? This can't be undone.`, { yes: "Remove", danger: true }))) return;
     const db = supabase();
     // delete the item first, then all of its pictures (so a failed delete never leaves an item without photos)
     const { error } = await db.from("items").delete().eq("id", item!.id);

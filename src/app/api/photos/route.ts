@@ -39,7 +39,7 @@ export async function POST(req: Request) {
         if (!ownPath(user.id, path)) return json({ error: "Not allowed" }, 403);
         if (!/^image\/(jpeg|png|webp|gif|avif|heic|heif)$/.test(type) || !Number.isInteger(size) || size <= 0 || size > MAX) return json({ error: "Send a photo under 15 MB." }, 400);
         const { data: me } = await admin().from("profiles").select("approved").eq("id", user.id).maybeSingle();
-        if (me && (me as { approved?: boolean }).approved === false) return json({ error: "Join with an invite code first." }, 403);
+        if (!me || (me as { approved?: boolean }).approved !== true) return json({ error: "Join with an invite code first." }, 403);
         // note where it lives BEFORE handing out the upload link: a photo in Cloudflare that
         // isn't noted here would be looked for in Supabase and show as broken
         const { error: noted } = await admin().from("photos_r2").upsert({ path });

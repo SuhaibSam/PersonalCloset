@@ -5,6 +5,7 @@ import { useAuth } from "@/lib/auth";
 import { inviteLink } from "@/lib/invite";
 import { supabase } from "@/lib/supabase";
 import { ErrorNote } from "./ui";
+import { tell } from "./Ask";
 
 type Invite = { code: string; created_at: string; expires_at: string; used_by: string | null; used_at: string | null };
 
@@ -54,7 +55,7 @@ export function InviteFriends({ bare = false }: { bare?: boolean } = {}) {
 
   async function cancel(code: string) {
     const { error } = await supabase().from("invites").delete().eq("code", code);
-    if (error) alert(`Couldn't cancel the invite: ${error.message}`);
+    if (error) await tell(`Couldn't cancel the invite: ${error.message}`);
     load();
   }
 

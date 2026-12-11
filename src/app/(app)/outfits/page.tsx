@@ -11,6 +11,7 @@ import { supabase } from "@/lib/supabase";
 import { displayPath, personName, type Item, type Outfit, type Profile } from "@/lib/types";
 import { useSignedUrls } from "@/lib/useSignedUrls";
 import { AVATAR_ENABLED, AvatarView, type OutfitAvatarOptions } from "@/features/avatar"; // avatar add-on
+import { ask, tell } from "@/components/Ask";
 
 export default function OutfitsPage() {
   const { session, partner, refresh } = useAuth();
@@ -51,19 +52,19 @@ export default function OutfitsPage() {
 
   async function respond(o: Outfit, status: "accepted" | "declined", reply: string) {
     const { error } = await supabase().from("outfits").update({ status, reply }).eq("id", o.id);
-    if (error) alert(`Couldn't save your answer: ${error.message}`);
+    if (error) await tell(`Couldn't save your answer: ${error.message}`);
     await load(); await refresh();
   }
   async function wore(o: Outfit, undo = false) {
     const ids = o.layout.map((l) => l.item_id).filter((id) => items[id]?.owner_id === uid);
     try { await (undo ? unmarkWorn(ids) : markWorn(ids)); }
-    catch (e) { alert((e as Error).message); }
+    catch (e) { await tell((e as Error).message); }
     await load();
   }
   async function remove(o: Outfit) {
-    if (!confirm(`Delete “${o.title}”?`)) return;
+    if (!(await ask(`Delete “${o.title}”?`, { yes: "Delete", danger: true }))) return;
     const { error } = await supabase().from("outfits").delete().eq("id", o.id);
-    if (error) alert(`Couldn't delete it: ${error.message}`);
+    if (error) await tell(`Couldn't delete it: ${error.message}`);
     await load(); await refresh();
   }
 

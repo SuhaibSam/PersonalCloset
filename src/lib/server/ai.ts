@@ -401,7 +401,8 @@ export async function guard(req: Request, reserve: number) {
   // Only members who joined with an invite can use AI (it's billed to the site owner).
   const { data: me, error: meErr } = await admin().from("profiles").select("approved").eq("id", user.id).maybeSingle();
   if (meErr) console.error("Member check:", meErr.message);
-  if (!meErr && me && (me as { approved?: boolean }).approved === false) {
+  // (no profile at all counts as not approved: every account gets one when it signs up)
+  if (!meErr && (!me || (me as { approved?: boolean }).approved !== true)) {
     return { error: json({ error: "Join with an invite code to use AI.", code: "invite" }, 403) };
   }
   // their own allowance, or (with no limit) the shared pool: what's left after everyone's allowances

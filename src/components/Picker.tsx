@@ -10,7 +10,7 @@ import { createPortal } from "react-dom";
 export type PickerOption = { value: string; label: string; hint?: string; swatch?: string };
 
 /** A sheet over the page: backdrop, title, close button. Closes on Escape or a tap outside. */
-function Sheet({ title, onClose, children, labelledBy }: { title: string; onClose: () => void; children: React.ReactNode; labelledBy: string }) {
+export function Sheet({ title, onClose, children, labelledBy }: { title: string; onClose: () => void; children: React.ReactNode; labelledBy: string }) {
   const panel = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const key = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { outfitPicture, sharePicture } from "@/lib/shareOutfit";
+import { tell } from "./Ask";
 
 /** Shares the outfit look found inside `target` (its SVG) as a picture. */
 export function ShareLookButton({ target, title, subtitle, className = "btn btn-ghost !py-1.5 text-sm" }: {
@@ -13,7 +14,7 @@ export function ShareLookButton({ target, title, subtitle, className = "btn btn-
     if (!svg) return;
     setBusy(true);
     try { await sharePicture(await outfitPicture(svg, title, subtitle), title); }
-    catch (e) { alert(`Couldn't make the picture: ${(e as Error).message}`); }
+    catch (e) { void tell(`Couldn't make the picture: ${(e as Error).message}`); }
     finally { setBusy(false); }
   }
   return <button className={className} onClick={go} disabled={busy}>{busy ? "Making picture…" : "Share"}</button>;

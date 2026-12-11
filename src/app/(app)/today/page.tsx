@@ -15,6 +15,7 @@ import { markWorn } from "@/lib/wear";
 import { findCity, locate, savedCity, weatherAt, weatherText, type Weather } from "@/lib/weather";
 import { AVATAR_ENABLED, AvatarView } from "@/features/avatar"; // avatar add-on
 import { OutfitBoard } from "@/components/OutfitBoard";
+import { tell } from "@/components/Ask";
 
 const OCCASIONS = ["Anything", "Work", "Casual", "Going out", "Formal", "Sport"];
 
@@ -176,7 +177,7 @@ function Idea({ idea, byId, occasion, uid }: { idea: TodayOutfit; byId: Record<s
       owner_id: uid, created_by: uid, title: idea.title, occasion: occasion === "Anything" ? "" : occasion,
       note: idea.why, planned_for: date, layout, status: "saved",
     });
-    if (error) { setState(""); alert(error.message); return; }
+    if (error) { setState(""); await tell(error.message); return; }
     if (wear) {
       await markWorn(pieces.map((p) => p.id)).catch(() => {});
       setState("wearing");

@@ -7,6 +7,7 @@ import { useAuth } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
 import { tell } from "@/lib/notify";
 import { personName, type Link as LinkRow, type Profile } from "@/lib/types";
+import { ask } from "@/components/Ask";
 
 type Data = { friends: LinkRow[]; partners: LinkRow[]; people: Record<string, Profile> };
 
@@ -76,7 +77,7 @@ export default function FriendsPage() {
     if (!r.error) tell(table === "partnerships" ? "partner_accepted" : "friend_accepted", id);
     return r;
   });
-  const drop = (table: string, id: string, ask?: string) => { if (!ask || confirm(ask)) act(() => db.from(table).delete().eq("id", id)); };
+  const drop = async (table: string, id: string, question?: string) => { if (!question || (await ask(question, { yes: "Remove", danger: true }))) act(() => db.from(table).delete().eq("id", id)); };
   const askPartner = (pid: string) => act(async () => {
     const r = await db.from("partnerships").insert({ requester_id: uid, addressee_id: pid }).select("id").single();
     if (!r.error && r.data) tell("partner_request", r.data.id);
