@@ -15,7 +15,7 @@ import { takeHandOff } from "@/lib/handoff";
 import { supabase } from "@/lib/supabase";
 import { bodyOf } from "@/lib/types";
 
-type Version = { key: string; garment: string; notes: string; cutout: Blob; url: string; saved?: boolean };
+type Version = { key: string; garment: string; notes: string; cutout: Blob; url: string; saved?: boolean; shaped?: boolean };
 
 const matchMaterial = (guess: string) => MATERIALS.find((m) => guess.toLowerCase().includes(m.toLowerCase().split(" ")[0])) ?? "Other";
 
@@ -28,6 +28,8 @@ export default function FabricPage() {
   const [detailPhoto, setDetailPhoto] = useState<Blob | null>(null);
   const [fabricUrl, setFabricUrl] = useState("");
   const [detailUrl, setDetailUrl] = useState("");
+  const [shapePhoto, setShapePhoto] = useState<Blob | null>(null); // optional: a picture of the cut they want
+  const [shapeUrl, setShapeUrl] = useState("");
   const [info, setInfo] = useState<FabricInfo | null>(null);
   const [material, setMaterial] = useState("");
   const [garment, setGarment] = useState("");
@@ -40,21 +42,23 @@ export default function FabricPage() {
   const [savedDesigns, setSavedDesigns] = useState(0);
   const fabricRef = useRef<HTMLInputElement>(null);
   const detailRef = useRef<HTMLInputElement>(null);
+  const shapeRef = useRef<HTMLInputElement>(null);
   const browseRef = useRef<HTMLInputElement>(null);
-  const [gallery, setGallery] = useState<"fabric" | "detail" | null>(null); // the app's own gallery (Android app)
+  const [gallery, setGallery] = useState<"fabric" | "detail" | "shape" | null>(null); // the app's own gallery (Android app)
   const resultRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => { aiStatus().then((s) => setAiOff(!s.enabled)); }, []);
   useEffect(() => { const [f] = takeHandOff("/fabric"); if (f) pick(f, "fabric"); }, []); // a fabric photo shared from another app
 
-  async function pick(file: File | undefined, which: "fabric" | "detail") {
+  async function pick(file: File | undefined, which: "fabric" | "detail" | "shape") {
     if (!file) return;
     if (!(file.type.startsWith("image/") || /\.(heic|heif|jpe?g|png|webp|gif|avif)$/i.test(file.name))) { setError("That isn't a photo. Choose an image (JPG, PNG, HEIC…)."); return; }
     const { loadPhoto, toBlob } = await import("@/lib/vision/process");
     const blob = await toBlob(await loadPhoto(file, 1600), "image/jpeg", 0.9);
     const url = URL.createObjectURL(blob);
     if (which === "fabric") { setFabricPhoto(blob); setFabricUrl(url); setInfo(null); setVersions([]); }
-    else { setDetailPhoto(blob); setDetailUrl(url); }
+    else if (which === "detail") { setDetailPhoto(blob); setDetailUrl(url); }
+    else { setShapePhoto(blob); setShapeUrl(url); }
   }
 
   const fail = (e: unknown) => setError(e instanceof AiError && e.code === "budget"
@@ -76,10 +80,10 @@ export default function FabricPage() {
     if (!fabricPhoto || !info || !piece || !session) return;
     setBusy(`Making your ${piece.toLowerCase()}…`); setError("");
     try {
-      const img = await aiDesign(fabricPhoto, detailPhoto, { garment: piece, notes: notes.trim(), fabric: info, material }, session.access_token);
+      const img = await aiDesign(fabricPhoto, detailPhoto, { garment: piece, notes: notes.trim(), fabric: info, material, shape: shapePhoto }, session.access_token);
       const { cutoutFromStudio } = await import("@/lib/vision/process");
       const cutout = await cutoutFromStudio(img);
-      const v = { key: crypto.randomUUID(), garment: piece, notes: notes.trim(), cutout, url: URL.createObjectURL(cutout) };
+      const v = { key: crypto.randomUUID(), garment: piece, notes: notes.trim(), cutout, url: URL.createObjectURL(cutout), shaped: !!shapePhoto };
       setVersions((all) => [v, ...all]);
       setShown(0);
       setTimeout(() => resultRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
@@ -113,9 +117,10 @@ export default function FabricPage() {
     <>
       <input ref={fabricRef} type="file" accept="image/*" className="hidden" onChange={(e) => { pick(e.target.files?.[0], "fabric"); e.target.value = ""; }} />
       <input ref={detailRef} type="file" accept="image/*" className="hidden" onChange={(e) => { pick(e.target.files?.[0], "detail"); e.target.value = ""; }} />
+      <input ref={shapeRef} type="file" accept="image/*" className="hidden" onChange={(e) => { pick(e.target.files?.[0], "shape"); e.target.value = ""; }} />
       <input ref={browseRef} type="file" className="hidden" onChange={(e) => { pick(e.target.files?.[0], fabricPhoto ? "detail" : "fabric"); e.target.value = ""; }} />
-      <PhotoPicker open={gallery !== null} title={gallery === "detail" ? "Choose the close-up" : "Choose the fabric photo"} onClose={() => setGallery(null)}
-        onOtherApps={() => (gallery === "detail" ? detailRef : fabricRef).current?.click()} onPick={(files) => pick(files[0], gallery ?? "fabric")} />
+      <PhotoPicker open={gallery !== null} title={gallery === "detail" ? "Choose the close-up" : gallery === "shape" ? "Choose the shape you love" : "Choose the fabric photo"} onClose={() => setGallery(null)}
+        onOtherApps={() => (gallery === "detail" ? detailRef : gallery === "shape" ? shapeRef : fabricRef).current?.click()} onPick={(files) => pick(files[0], gallery ?? "fabric")} />
     </>
   );
 
@@ -202,6 +207,22 @@ export default function FabricPage() {
             <span className="mb-1 block text-sm font-medium">How do you want it? <span className="font-normal text-mute">(optional)</span></span>
             <textarea className="field min-h-20" value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={500} placeholder={hint} />
           </label>
+          <div className="mt-4">
+            <p className="text-sm font-medium">A shape you love <span className="font-normal text-mute">(optional)</span></p>
+            <p className="mb-2 text-xs text-mute">A screenshot from a shop or a photo of a dress you like. Only its cut is copied, never its colours or fabric.</p>
+            <div className="flex items-center gap-3">
+              <button className="stage grid h-28 w-24 shrink-0 place-items-center overflow-hidden rounded-2xl text-xs text-mute shadow-[inset_0_0_0_1px_var(--color-line)]"
+                onClick={() => (isNativeApp() ? setGallery("shape") : shapeRef.current?.click())} aria-label={shapeUrl ? "Change the shape photo" : "Add a shape photo"}>
+                {shapeUrl ? <img src={shapeUrl} alt="Shape you love" className="h-full w-full object-contain" /> : <span className="px-2 text-center"><b className="block text-ink">Add photo</b>of the shape</span>}
+              </button>
+              {shapeUrl && (
+                <div className="flex flex-col items-start gap-1 text-sm">
+                  <button className="font-medium text-cobalt" onClick={() => (isNativeApp() ? setGallery("shape") : shapeRef.current?.click())}>Change</button>
+                  <button className="font-medium text-mute hover:text-ink" onClick={() => { setShapePhoto(null); setShapeUrl(""); }}>Remove</button>
+                </div>
+              )}
+            </div>
+          </div>
           <button className="btn btn-primary mt-4 w-full !py-3 sm:w-auto" onClick={design} disabled={!!busy || !piece}>
             {busy && info ? busy : versions.length ? "Make another version" : "Design it"}
           </button>
@@ -219,6 +240,7 @@ export default function FabricPage() {
           <div className="stage mt-3 grid aspect-square max-h-[34rem] w-full place-items-center rounded-2xl p-4">
             <img src={v.url} alt={v.garment} className="garment max-h-full max-w-full object-contain" />
           </div>
+          {v.shaped && <p className="mt-2 text-sm text-mute">Cut copied from your shape photo.</p>}
           {v.notes && <p className="mt-2 text-sm text-mute">“{v.notes}”</p>}
           <div className="mt-3 flex flex-wrap gap-2">
             {v.saved

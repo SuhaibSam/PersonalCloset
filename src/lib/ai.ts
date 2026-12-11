@@ -170,10 +170,11 @@ export const fabricText = (f: FabricInfo) => [
 ].filter(Boolean).join(" ");
 
 /** Make a piece out of a fabric (about 0.15 AED). */
-export async function aiDesign(fabric: Blob, detail: Blob | null, d: { garment: string; notes: string; fabric: FabricInfo; material: string }, token: string): Promise<Blob> {
+export async function aiDesign(fabric: Blob, detail: Blob | null, d: { garment: string; notes: string; fabric: FabricInfo; material: string; shape?: Blob | null }, token: string): Promise<Blob> {
   const form = new FormData();
   form.append("fabric", fabric, "fabric.jpg");
   if (detail) form.append("detail", detail, "detail.jpg");
+  if (d.shape) form.append("shape", d.shape, "shape.jpg"); // a picture of the cut they want
   form.append("garment", d.garment);
   form.append("notes", d.notes);
   form.append("fabric_text", fabricText(d.fabric));
