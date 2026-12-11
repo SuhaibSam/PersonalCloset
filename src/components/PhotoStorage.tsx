@@ -2,18 +2,22 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
+import { forgetAllUrls } from "@/lib/photos";
 import { ErrorNote, Spinner } from "./ui";
 import { ask } from "./Ask";
 
 // Me → Photo storage (site owner only): move everyone's photos from Supabase to Cloudflare R2,
 // then delete Supabase's old copies. Safe to stop and continue at any time.
 
+type Lost = { path: string; kind: string; piece: string; owner: string };
 type Status = {
   configured?: boolean; problem?: string; error?: string;
   total?: number; inCloud?: number; toCopy?: number; toClean?: number;
+  // check / forget
+  checked?: number; toCheck?: number; finished?: boolean; repaired?: number; lost?: Lost[]; fixed?: number; missing?: number;
 };
 
-async function step(s: "status" | "copy" | "clean"): Promise<Status> {
+async function step(s: "status" | "copy" | "clean" | "check" | "forget"): Promise<Status> {
   const { data: { session } } = await supabase().auth.getSession();
   const r = await fetch("/api/photos/move", {
     method: "POST", headers: { authorization: `Bearer ${session?.access_token ?? ""}`, "content-type": "application/json" }, body: JSON.stringify({ step: s }),
@@ -23,8 +27,9 @@ async function step(s: "status" | "copy" | "clean"): Promise<Status> {
 
 export function PhotoStorage() {
   const [st, setSt] = useState<Status | null>(null);
-  const [busy, setBusy] = useState<"" | "copy" | "clean">("");
+  const [busy, setBusy] = useState<"" | "copy" | "clean" | "check" | "forget">("");
   const [error, setError] = useState("");
+  const [check, setCheck] = useState<Status | null>(null);
 
   const load = useCallback(async () => setSt(await step("status")), []);
   useEffect(() => { load(); }, [load]);
@@ -40,6 +45,19 @@ export function PhotoStorage() {
         if (s.error || s.problem) { setError(s.error ?? s.problem ?? ""); break; }
         if (kind === "copy" ? !s.toCopy : !s.toClean) break;
       }
+    } finally {
+      setBusy("");
+      forgetAllUrls(); // links made before the move point to the old copies
+    }
+  }
+
+  async function verify(kind: "check" | "forget") {
+    if (kind === "forget" && !(await ask("Point these pieces back at the photos they still have? A lost studio photo goes back to the plain cut-out, and you can make a new one from the piece's page.", { yes: "Fix the pieces" }))) return;
+    setBusy(kind); setError(""); setCheck(null);
+    try {
+      const s = await step(kind);
+      if (s.error || s.problem) setError(s.error ?? s.problem ?? "");
+      else { setCheck(s); setSt(s); if (s.repaired || s.fixed) forgetAllUrls(); }
     } finally { setBusy(""); }
   }
 
@@ -92,6 +110,31 @@ export function PhotoStorage() {
         <button className="btn btn-ghost w-full justify-center" disabled={busy !== ""} onClick={() => run("clean")}>
           {busy === "clean" ? "Deleting old copies…" : "Delete the old copies from Supabase"}
         </button>
+      )}
+      {toCopy === 0 && (
+        <button className="btn btn-ghost w-full justify-center" disabled={busy !== ""} onClick={() => verify("check")}>
+          {busy === "check" ? "Checking every photo…" : "Check all photos"}
+        </button>
+      )}
+      {check && (
+        <div className="rounded-2xl bg-chalk p-4" role="status">
+          {!check.finished && <p>Checked {check.checked} of {check.toCheck} photos. Tap Check all photos again to carry on.</p>}
+          {check.finished && !check.lost?.length && (
+            <p>All {check.toCheck} photos are safely in Cloudflare.{check.repaired ? ` ${check.repaired} that weren't there were copied back from Supabase.` : ""}{check.fixed ? ` ${check.fixed} piece${check.fixed === 1 ? " was" : "s were"} fixed.` : ""}</p>
+          )}
+          {!!check.lost?.length && (
+            <>
+              <p>{check.repaired ? `${check.repaired} photo${check.repaired === 1 ? " was" : "s were"} copied back from Supabase. ` : ""}These photos aren&apos;t in Cloudflare or Supabase any more, so they can&apos;t be brought back:</p>
+              <ul className="mt-2 list-disc space-y-1 pl-5">
+                {check.lost.map((l) => <li key={l.path}><b>{l.piece}</b>: {l.kind}{l.owner ? ` (${l.owner})` : ""}</li>)}
+              </ul>
+              {check.finished && check.fixed === undefined && (
+                <button className="btn btn-primary mt-3" disabled={busy !== ""} onClick={() => verify("forget")}>{busy === "forget" ? "Fixing…" : "Fix the pieces"}</button>
+              )}
+              {check.fixed !== undefined && <p className="mt-2">Fixed {check.fixed} {check.fixed === 1 ? "piece" : "pieces"}. Open them to make a new studio photo.</p>}
+            </>
+          )}
+        </div>
       )}
       {busy && <p className="text-xs text-mute">Keep this page open until it finishes. If it stops, tap the button again: it carries on where it left off.</p>}
       <ErrorNote>{error}</ErrorNote>

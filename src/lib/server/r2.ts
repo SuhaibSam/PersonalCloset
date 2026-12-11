@@ -71,6 +71,14 @@ export async function getObject(path: string): Promise<Blob | null> {
   return new Blob([await r.arrayBuffer()], { type: r.headers.get("content-type") ?? "application/octet-stream" });
 }
 
+/** Is this photo really in Cloudflare? (Checked before deleting any other copy of it.) */
+export async function headObject(path: string): Promise<boolean> {
+  const r = await send(objectUrl(path), { method: "HEAD" });
+  if (r.status === 404) return false;
+  if (!r.ok) throw new Error(`Cloudflare check failed (${r.status})`);
+  return true;
+}
+
 export async function deleteObject(path: string) {
   const r = await send(objectUrl(path), { method: "DELETE" });
   if (!r.ok && r.status !== 404) throw new Error(`Cloudflare delete failed (${r.status})`);

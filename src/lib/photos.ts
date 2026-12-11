@@ -10,13 +10,22 @@ import { supabase } from "./supabase";
 
 const DAY = 86_400;
 
+let mode: boolean | null = null;
 let modeP: Promise<boolean> | null = null;
-/** Is Cloudflare set up on the server? (Asked once per visit.) */
+/** Is Cloudflare set up on the server? Only a real answer is remembered: if the server can't be
+ *  reached (no signal, a server hiccup), it asks again next time, and meanwhile assumes Cloudflare,
+ *  so a photo is never quietly saved to Supabase. (Before, one failed check at app start sent
+ *  every photo of that visit to Supabase.) */
 function onCloudflare(): Promise<boolean> {
+  if (mode !== null) return Promise.resolve(mode);
   return (modeP ??= fetch("/api/photos", { cache: "no-store" })
-    .then((r) => (r.ok ? r.json() : { r2: false }))
-    .then((j) => Boolean(j.r2))
-    .catch(() => false));
+    .then(async (r) => {
+      const j = r.ok ? await r.json().catch(() => null) : null;
+      if (j && typeof j.r2 === "boolean") mode = j.r2;
+      return j && typeof j.r2 === "boolean" ? j.r2 : true;
+    })
+    .catch(() => true)
+    .finally(() => { modeP = null; }));
 }
 
 async function token() {
@@ -102,6 +111,36 @@ export function forgetUrl(path: string) {
   persist();
 }
 
+/** Forget every saved link (after photos were moved, so old links point to the old place). */
+export function forgetAllUrls() {
+  mem.clear();
+  persist();
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(STALE));
+}
+
+// A saved link can stop working before it expires: when a photo was moved to Cloudflare and its
+// Supabase copy deleted, a link made before the move points to the deleted copy. When a picture
+// fails to load, forget its link and tell the pages to ask for a fresh one (once per photo every
+// few minutes, so a photo that really is missing doesn't loop).
+export const STALE = "hangtag:photo-links-stale";
+const retried = new Map<string, number>();
+if (typeof window !== "undefined") {
+  document.addEventListener("error", (e) => {
+    const el = e.target as Element | null;
+    if (!el || !(el instanceof HTMLImageElement || el instanceof SVGImageElement)) return;
+    const src = el instanceof HTMLImageElement ? el.currentSrc || el.src : el.getAttribute("href") ?? "";
+    if (!src) return;
+    for (const [p, hit] of mem) {
+      if (hit.url !== src) continue;
+      if (Date.now() - (retried.get(p) ?? 0) < 300_000) return;
+      retried.set(p, Date.now());
+      forgetUrl(p);
+      window.dispatchEvent(new CustomEvent(STALE, { detail: p }));
+      return;
+    }
+  }, true);
+}
+
 // ── Saving, copying, deleting ────────────────────────────────────────────────────
 
 /** Save a photo at `path` (in your own folder). */
@@ -148,8 +187,12 @@ export async function copyPhoto(from: string, to: string): Promise<{ error: Erro
 /** The photo itself (to redraw it, put it on a card, back it up…). */
 export async function downloadPhoto(path: string | null | undefined): Promise<Blob | null> {
   if (!path) return null;
-  const url = (await photoUrls([path]))[path];
-  if (!url) return null;
-  const r = await fetch(url).catch(() => null);
-  return r?.ok ? r.blob() : null;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const url = (await photoUrls([path]))[path];
+    if (!url) return null;
+    const r = await fetch(url).catch(() => null);
+    if (r?.ok) return r.blob();
+    forgetUrl(path); // an old link: try once more with a fresh one
+  }
+  return null;
 }

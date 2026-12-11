@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { useAuth } from "@/lib/auth";
 import { signedUrls, supabase } from "@/lib/supabase";
+import { downloadPhoto, forgetUrl } from "@/lib/photos";
+import type { Design } from "@/lib/designs";
 import type { Item, Outfit } from "@/lib/types";
 import { isNativeApp, shareFileNative } from "@/lib/native";
 import { ErrorNote } from "./ui";
@@ -16,7 +18,7 @@ const csvCell = (v: unknown) => {
   return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 
-/** Me → Download my closet: every item's photos plus a spreadsheet and a data file, in one zip. */
+/** Me → Download my closet: every item's photos, your Fabric Studio designs, a spreadsheet and a data file, in one zip. */
 /** `bare`: no card or heading (when shown inside a collapsible row on Me). */
 export function BackupCloset({ bare = false }: { bare?: boolean } = {}) {
   const { session, profile } = useAuth();
@@ -33,12 +35,14 @@ export function BackupCloset({ bare = false }: { bare?: boolean } = {}) {
       const { zip, strToU8 } = await import("fflate");
       const db = supabase();
       const uid = session.user.id;
-      const [{ data: items, error: e1 }, { data: outfits, error: e2 }] = await Promise.all([
+      const [{ data: items, error: e1 }, { data: outfits, error: e2 }, { data: designRows }] = await Promise.all([
         db.from("items").select("*").eq("owner_id", uid).order("created_at"),
         db.from("outfits").select("*").eq("owner_id", uid).order("created_at"),
+        db.from("designs").select("*").eq("owner_id", uid).order("created_at"),
       ]);
       if (e1 || e2) throw new Error((e1 ?? e2)!.message);
       const list = (items ?? []) as Item[];
+      const designs = (designRows ?? []) as Design[];
 
       // which pictures go in, and where
       const files: Record<string, Uint8Array | [Uint8Array, { level: 0 }]> = {};
@@ -53,6 +57,14 @@ export function BackupCloset({ bare = false }: { bare?: boolean } = {}) {
         add(it.back_path, "back");
         if (originals) { add(it.original_path, "original photo"); add(it.back_original_path, "original photo (back)"); }
       }
+      const designFolders = new Map<string, string>();
+      for (const d of designs) {
+        const folder = `designs/${safe(d.title || d.garment)} ${d.id.slice(0, 6)}`;
+        designFolders.set(d.id, folder);
+        if (d.image_path) jobs.push({ path: d.image_path, name: `${folder}/design.${ext(d.image_path)}` });
+        if (d.fabric_path) jobs.push({ path: d.fabric_path, name: `${folder}/fabric.${ext(d.fabric_path)}` });
+        if (d.detail_path) jobs.push({ path: d.detail_path, name: `${folder}/close-up.${ext(d.detail_path)}` });
+      }
       setProgress({ done: 0, total: jobs.length });
 
       const urls = await signedUrls(jobs.map((j) => j.path));
@@ -62,9 +74,11 @@ export function BackupCloset({ bare = false }: { bare?: boolean } = {}) {
         while (next < jobs.length) {
           const job = jobs[next++];
           try {
-            const r = await fetch(urls[job.path]);
-            if (!r.ok) throw new Error(String(r.status));
-            files[job.name] = [new Uint8Array(await r.arrayBuffer()), { level: 0 }]; // photos are already compressed
+            const r = urls[job.path] ? await fetch(urls[job.path]).catch(() => null) : null;
+            let data: Blob | null = r?.ok ? await r.blob() : null;
+            if (!data) { forgetUrl(job.path); data = await downloadPhoto(job.path); } // an old link: try a fresh one
+            if (!data) throw new Error("missing");
+            files[job.name] = [new Uint8Array(await data.arrayBuffer()), { level: 0 }]; // photos are already compressed
           } catch { failed.push(job.name); }
           setProgress({ done: ++count, total: jobs.length });
         }
@@ -79,13 +93,16 @@ export function BackupCloset({ bare = false }: { bare?: boolean } = {}) {
         profile: { username: profile?.username, display_name: profile?.display_name },
         items: list.map((it) => ({ ...it, photo_folder: folders.get(it.id) })),
         outfits: (outfits ?? []) as Outfit[],
+        designs: designs.map((d) => ({ ...d, design_folder: designFolders.get(d.id) })),
       }, null, 2));
       files["READ ME.txt"] = strToU8([
         `HangTag closet backup for ${profile?.display_name || profile?.username}, made ${new Date().toLocaleString()}.`,
-        "", `${list.length} pieces and ${(outfits ?? []).length} outfits.`,
+        "", `${list.length} pieces, ${(outfits ?? []).length} outfits and ${designs.length} Fabric Studio designs.`,
         "", "closet.csv  - all your pieces in a spreadsheet (opens in Excel, Numbers or Google Sheets)",
-        "closet.json - everything, including outfits, in a format apps can read",
+        "closet.json - everything, including outfits and designs, in a format apps can read",
         "photos/     - one folder per piece: the cut-out, the studio look and the back side (and the original photos if you chose them)",
+        "designs/    - one folder per Fabric Studio design: the design, the fabric photo and the close-up",
+        "", "To put it back: HangTag → Me → Back up and restore → Restore from a backup.",
         ...(failed.length ? ["", `${failed.length} photo(s) couldn't be downloaded:`, ...failed] : []),
       ].join("\n"));
 
@@ -114,7 +131,7 @@ export function BackupCloset({ bare = false }: { bare?: boolean } = {}) {
   return (
     <section className={bare ? "" : "mt-5 rounded-2xl bg-paper p-5"}>
       {!bare && <h2 className="text-lg font-bold">Download my closet</h2>}
-      <p className="mt-1 text-sm text-mute">A zip with every piece&apos;s photos, a spreadsheet of your closet and your outfits. Keep it as a backup.</p>
+      <p className="mt-1 text-sm text-mute">A zip with every piece&apos;s photos, your outfits, your Fabric Studio designs and a spreadsheet of your closet. Keep it as a backup.</p>
       <label className="mt-3 flex items-start gap-3">
         <input type="checkbox" className="mt-1" checked={originals} onChange={(e) => setOriginals(e.target.checked)} disabled={!!progress} />
         <span className="text-sm">Include the original photos <span className="text-mute">(a much bigger download)</span></span>

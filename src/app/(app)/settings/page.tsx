@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { AppUpdates } from "@/components/AppUpdates";
 import { BackupCloset } from "@/components/BackupCloset";
+import { RestoreCloset } from "@/components/RestoreCloset";
 import { BodyMeasurements } from "@/components/BodyMeasurements";
 import { InviteFriends } from "@/components/InviteFriends";
 import { AiBudget } from "@/components/AiBudget";
@@ -185,8 +186,9 @@ export default function SettingsPage() {
         <Panel title="HangTag app" hint="Updates and notifications." open={openApp}>
           <AppUpdates bare />
         </Panel>
-        <Panel title="Download my closet" hint="A backup of all your clothes and outfits.">
+        <Panel title="Back up and restore" hint="Download your clothes and outfits, or put a backup back.">
           <BackupCloset bare />
+          <RestoreCloset />
         </Panel>
         <Panel title="Change password">
           <form onSubmit={changePassword} className="space-y-3">
