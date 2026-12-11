@@ -100,17 +100,17 @@ export default function ClearOutPage() {
   return (
     <div>
       {choosing && (
-        <Sheet title="Choose pieces to clear out" onClose={() => setChoosing(null)} labelledBy="clearout-pick">
-          <div className="px-1">
-            <ClosetBrowser items={others} dense selectable selectedIds={choosing} linkToItem={false}
-              onPick={(it) => setChoosing((s) => { const n = new Set(s); if (n.has(it.id)) n.delete(it.id); else n.add(it.id); return n; })} />
-          </div>
-          <div className="sticky bottom-0 flex justify-end gap-2 bg-paper px-1 pt-3">
+        <Sheet title="Choose pieces to clear out" onClose={() => setChoosing(null)} labelledBy="clearout-pick"
+          footer={<>
             <button className="btn btn-ghost" onClick={() => setChoosing(null)}>Cancel</button>
             <button className="btn btn-primary" disabled={!choosing.size}
               onClick={() => { setPicked((s) => new Set([...s, ...choosing])); setChoosing(null); }}>
               {choosing.size ? `Add ${choosing.size} ${choosing.size === 1 ? "piece" : "pieces"}` : "Add pieces"}
             </button>
+          </>}>
+          <div className="px-1">
+            <ClosetBrowser items={others} dense selectable selectedIds={choosing} linkToItem={false}
+              onPick={(it) => setChoosing((s) => { const n = new Set(s); if (n.has(it.id)) n.delete(it.id); else n.add(it.id); return n; })} />
           </div>
         </Sheet>
       )}
