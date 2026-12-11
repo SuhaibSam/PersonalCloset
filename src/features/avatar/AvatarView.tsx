@@ -132,18 +132,7 @@ function Piece({ d, url, id, shadow }: { d: Draw; url: string; id: string; shado
           {d.clipPath ? <path d={d.clipPath} clipRule="evenodd" /> : <rect x={d.clipRect!.x} y={d.clipRect!.y} width={d.clipRect!.w} height={d.clipRect!.h} />}
         </clipPath>
       )}
-      {d.fade && (
-        <>
-          <linearGradient id={`${id}-g`} gradientUnits="userSpaceOnUse" x1="0" y1={d.fade.y0} x2="0" y2={d.fade.y1}>
-            <stop offset="0" stopColor="#fff" />
-            <stop offset="1" stopColor="#000" />
-          </linearGradient>
-          <mask id={`${id}-m`} maskUnits="userSpaceOnUse" x={x - 10} y={y - 10} width={w + 20} height={h + 20}>
-            <rect x={x - 10} y={y - 10} width={w + 20} height={h + 20} fill={`url(#${id}-g)`} />
-          </mask>
-        </>
-      )}
-      <g clipPath={d.clipRect || d.clipPath ? `url(#${id}-c)` : undefined} mask={d.fade ? `url(#${id}-m)` : undefined}>
+      <g clipPath={d.clipRect || d.clipPath ? `url(#${id}-c)` : undefined}>
         <image href={url} x={x} y={y} width={w} height={h} preserveAspectRatio="none" transform={flip} />
       </g>
     </g>

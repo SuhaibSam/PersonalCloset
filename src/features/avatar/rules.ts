@@ -28,7 +28,6 @@ export type Draw = {
   rect: Rect; // where the whole picture is drawn
   clipRect?: Rect; // only show this part (body of an under-layer)
   clipPath?: string; // only show inside this SVG path (a tucked-in top)
-  fade?: { y0: number; y1: number }; // fade out going down, from fully shown at y0 to gone at y1
   flip?: boolean; // mirror horizontally (shoes all point the same way)
 };
 
@@ -198,10 +197,10 @@ function fitHijab(mm: Measure, fit?: HijabFit, under = 0): { rect: Rect; clipPat
 /**
  * A dupatta, drawn worn (see lib/drape.ts): its shoulder points go on the mannequin's shoulders,
  * as wide as the clothes underneath, like a hijab. Returns where the picture goes and the part
- * of it in front of the clothes (down to just below the V) and the part behind them (down to
- * the chest; the ends further down the back are out of sight from the front).
+ * of it in front of the clothes (down to just below the V) and the part behind them (the ends
+ * falling down the back, about as wide as the shoulders).
  */
-function fitDupatta(mm: Measure, fit: HijabFit, under: number): { rect: Rect; front: string; back: Rect; fade: { y0: number; y1: number } } | null {
+function fitDupatta(mm: Measure, fit: HijabFit, under: number): { rect: Rect; front: string; back: Rect } | null {
   const lx = fit.ls[0] * mm.w, ly = fit.ls[1] * mm.h, rx = fit.rs[0] * mm.w, ry = fit.rs[1] * mm.h;
   const span = rx - lx;
   if (span < mm.w * 0.1) return null;
@@ -219,11 +218,10 @@ function fitDupatta(mm: Measure, fit: HijabFit, under: number): { rect: Rect; fr
   const L = rect.x + lx * s, R = rect.x + rx * s, side = shoulderY + target * 0.08, top = rect.y - 50;
   const f = (n: number) => n.toFixed(1);
   const front = `M${f(L - target * 0.22)},${f(top)} H${f(R + target * 0.22)} V${f(side)} L${f(R)},${f(side)} L${f(vx)},${f(bottom)} L${f(L)},${f(side)} L${f(L - target * 0.22)},${f(side)} Z`;
-  // behind: inside the shoulders (sleeves slope in below them, so never out past them), fading out softly by
-  // the chest, so the ends seem to carry on down the back but never show beside the waist or hips
-  const back: Rect = { x: L + target * 0.1, y: top, w: R - L - target * 0.2, h: shoulderY + target * 0.6 - top };
-  const fade = { y0: Math.max(bottom, shoulderY + target * 0.2), y1: Math.max(bottom, shoulderY + target * 0.2) + target * 0.3 };
-  return { rect, front, back, fade };
+  // the ends hang behind the back, about as wide as the shoulders: only a little shows beside
+  // the body (never a cape, even if the picture spreads them wider)
+  const back: Rect = { x: L - target * 0.04, y: top, w: R - L + target * 0.08, h: rect.h + 100 };
+  return { rect, front, back };
 }
 
 /** Where the item itself (not the transparent margin) ends up. */
@@ -392,11 +390,10 @@ export function buildLook(items: Item[], measures: Map<string, Measure>, opts: O
     const fit = fits[dupatta.id];
     const placed = fit ? fitDupatta(dm, fit, under) : null;
     if (placed) {
-      // The same picture twice: its top behind the clothes (where the ends start down the back,
-      // so the drape over the shoulders carries on behind instead of being cut off), and the V and
-      // the fabric over the shoulders in front of the clothes. The ends further down stay hidden:
-      // shown, they peeked out beside the waist and looked like the trousers poking out.
-      draws.push({ item: dupatta, slot: "dupatta", z: 10, rect: placed.rect, clipRect: placed.back, fade: placed.fade });
+      // The same picture twice: whole, behind everything (the ends hanging down the back show
+      // beside the body and arms), and its top part in front of the clothes (the V and the fabric
+      // over the shoulders).
+      draws.push({ item: dupatta, slot: "dupatta", z: 10, rect: placed.rect, clipRect: placed.back });
       draws.push({ item: dupatta, slot: "dupatta", z: 52, rect: placed.rect, clipPath: placed.front });
     } else {
       tiles.push({ item: dupatta, big: false });
@@ -447,8 +444,6 @@ export function buildLook(items: Item[], measures: Map<string, Measure>, opts: O
   for (const d of draws) {
     const mm = m(d.item); if (!mm) continue;
     const b = itemBox(mm, d.rect);
-    // a dupatta shows only down to its V, not its whole (long) picture
-    if (d.slot === "dupatta") b.y1 = Math.min(b.y1, SHOULDER + S * 0.6);
     y0 = Math.min(y0, b.y0); y1 = Math.max(y1, b.y1);
   }
   if (!isFinite(y0)) { y0 = COLLAR - 40; y1 = COLLAR + S * 2; }
@@ -477,14 +472,21 @@ function belowHem(mm: Measure, rect: Rect) {
   const body = bodyNearHem(mm);
   const pts: [number, number][] = [];
   const n = 24;
+  // sample just inside the body's edges: the run's right end is one past its last column, and
+  // a column outside the hem can stop at the waist, which let the trousers' hips show beside it
+  const inset = Math.max(1, (body.r - body.l) * 0.01);
   for (let i = 0; i <= n; i++) {
-    const x = body.l + ((body.r - body.l) * i) / n;
+    const x = body.l + inset + ((body.r - body.l - 2 * inset) * i) / n;
     const b = mm.bottomAt(x);
     if (b !== null) pts.push([rect.x + x * s, rect.y + b * s - 3]); // a little under the hem, so no gap shows
   }
   if (pts.length < 2) return undefined;
   const f = (v: number) => v.toFixed(1);
-  const [xl, yl] = pts[0], [xr, yr] = pts[pts.length - 1];
+  // beside the top, hide the trousers down to the hem's usual height (never higher, e.g. at a side slit)
+  const usual = pts.map((p) => p[1]).sort((p, q) => p - q)[Math.floor(pts.length / 2)];
+  const [xl] = pts[0], [xr] = pts[pts.length - 1];
+  const yl = Math.max(pts[0][1], usual), yr = Math.max(pts[pts.length - 1][1], usual);
+  pts[0] = [xl, yl]; pts[pts.length - 1] = [xr, yr];
   const hem = pts.slice().reverse().map(([x, y]) => `L${f(x)},${f(y)}`).join(" ");
   return [
     "M-2000,-2000 H3000 V4000 H-2000 Z",
