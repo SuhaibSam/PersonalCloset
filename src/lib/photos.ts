@@ -124,6 +124,20 @@ export function forgetAllUrls() {
 // few minutes, so a photo that really is missing doesn't loop).
 export const STALE = "hangtag:photo-links-stale";
 const retried = new Map<string, number>();
+
+/**
+ * This photo's link didn't work (a picture failed to load, or a download for measuring it did):
+ * forget it and ask the pages for a fresh one. Once per photo every few minutes.
+ * Returns false if it was already retried just now (so the caller can stop waiting for it).
+ */
+export function photoLinkFailed(path: string): boolean {
+  if (Date.now() - (retried.get(path) ?? 0) < 300_000) return false;
+  retried.set(path, Date.now());
+  forgetUrl(path);
+  if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent(STALE, { detail: path }));
+  return true;
+}
+
 if (typeof window !== "undefined") {
   document.addEventListener("error", (e) => {
     const el = e.target as Element | null;
@@ -131,12 +145,7 @@ if (typeof window !== "undefined") {
     const src = el instanceof HTMLImageElement ? el.currentSrc || el.src : el.getAttribute("href") ?? "";
     if (!src) return;
     for (const [p, hit] of mem) {
-      if (hit.url !== src) continue;
-      if (Date.now() - (retried.get(p) ?? 0) < 300_000) return;
-      retried.set(p, Date.now());
-      forgetUrl(p);
-      window.dispatchEvent(new CustomEvent(STALE, { detail: p }));
-      return;
+      if (hit.url === src) { photoLinkFailed(p); return; }
     }
   }, true);
 }

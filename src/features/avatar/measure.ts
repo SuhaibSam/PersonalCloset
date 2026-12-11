@@ -1,5 +1,7 @@
 "use client";
 
+import { photoLinkFailed } from "@/lib/photos";
+
 // Reads an item's cut-out (transparent PNG/WebP) to find where the item actually is
 // in the picture, and how wide it is at a given height (e.g. a shirt's hem, a waistband).
 
@@ -32,12 +34,22 @@ const cache = new Map<string, Promise<Measure | null>>();
 export function measure(key: string, url: string): Promise<Measure | null> {
   // try-on pieces reuse names like "try:0" from one try to the next: key those by the picture too
   const k = key.startsWith("try:") ? `${key}|${url}` : key;
-  if (!cache.has(k)) cache.set(k, load(url).catch(() => null));
+  if (!cache.has(k)) {
+    cache.set(k, load(url).catch(() => {
+      // Couldn't download it (e.g. an old link to a copy that was moved): don't remember the
+      // failure, so a fresh link gets measured, and ask for one.
+      cache.delete(k);
+      if (!key.startsWith("try:")) photoLinkFailed(key);
+      return null;
+    }));
+  }
   return cache.get(k)!;
 }
 
 async function load(url: string): Promise<Measure | null> {
-  const blob = await (await fetch(url)).blob();
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(`photo ${r.status}`);
+  const blob = await r.blob();
   const bmp = await createImageBitmap(blob);
   const scale = Math.min(1, 256 / Math.max(bmp.width, bmp.height));
   const W = Math.max(1, Math.round(bmp.width * scale)), H = Math.max(1, Math.round(bmp.height * scale));

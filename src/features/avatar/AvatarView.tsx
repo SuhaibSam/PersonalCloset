@@ -27,7 +27,9 @@ export function AvatarView({ items, urls, pathOf, options = {}, onOptions, compa
   const [measures, setMeasures] = useState<Map<string, Measure>>(new Map());
   const [measuredKey, setMeasuredKey] = useState("");
 
-  const key = items.map((i) => i.id + (urls[pathOf(i)] ? "1" : "0")).join(",");
+  // the links themselves are part of the key: when a fresh link arrives for a photo that
+  // couldn't be downloaded, it's measured again (ones that worked come from the cache)
+  const key = items.map((i) => `${i.id}=${urls[pathOf(i)] ?? ""}`).join(",");
   useEffect(() => {
     let alive = true;
     (async () => {
@@ -46,9 +48,9 @@ export function AvatarView({ items, urls, pathOf, options = {}, onOptions, compa
   const fits = useHijabFits(items, urls, pathOf); // a hijab's shoulders and chin, found by AI once
   const look = useMemo(() => buildLook(items, measures, options, shape, fits), [items, measures, options, shape, fits]);
 
-  // Nothing could be placed on the mannequin (an unusual picture): show the pieces as they are
-  // instead of an empty frame.
-  if (measuredKey === key && !look.draws.length && !look.tiles.length) {
+  // Nothing could be placed on the mannequin (an unusual picture, or photos that couldn't be
+  // downloaded yet): show the pieces as they are instead of an empty frame.
+  if (measuredKey === key && !look.draws.length && !look.tiles.some((t) => measures.has(t.item.id))) {
     const shown = items.filter((i) => urls[pathOf(i)]);
     if (shown.length) return (
       <div className={`flex flex-wrap items-center justify-center gap-3 ${className}`}>
