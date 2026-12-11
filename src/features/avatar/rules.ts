@@ -130,7 +130,9 @@ function fitHijab(mm: Measure, fit?: HijabFit, under = 0): { rect: Rect; clipPat
     if (span > mm.w * 0.1) {
       // shoulder dent to shoulder dent = the shoulders of the clothes underneath, as drawn
       // (a little inside their tips, so they're covered), or a typical width on its own
-      const target = under > S * 0.8 && under < S * 1.6 ? under * 0.97 : S * 1.08;
+      // (clothes with narrow or sloping shoulders, like a smocked maxi dress, get a hijab to match,
+      // not a standard-size one that swamps them)
+      const target = under > S * 0.5 ? Math.min(under * 0.97, S * 1.55) : S * 1.08;
       let s = target / span;
       // Real proportions win over a perfect shoulder match: from the top of the head to the
       // chin is ≈ 0.6 of the shoulder width. If the picture's head is bigger (or smaller) than
@@ -204,7 +206,7 @@ function fitDupatta(mm: Measure, fit: HijabFit, under: number): { rect: Rect; fr
   const lx = fit.ls[0] * mm.w, ly = fit.ls[1] * mm.h, rx = fit.rs[0] * mm.w, ry = fit.rs[1] * mm.h;
   const span = rx - lx;
   if (span < mm.w * 0.1) return null;
-  const target = under > S * 0.8 && under < S * 1.6 ? under * 0.97 : S * 1.08;
+  const target = under > S * 0.5 ? Math.min(under * 0.97, S * 1.55) : S * 1.08;
   const s = target / span;
   const rect: Rect = { x: CX - ((lx + rx) / 2) * s, y: SHOULDER - S * 0.02 - ((ly + ry) / 2) * s, w: mm.w * s, h: mm.h * s };
   const shoulderY = rect.y + ((ly + ry) / 2) * s;
