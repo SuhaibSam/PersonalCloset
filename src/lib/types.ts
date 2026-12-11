@@ -59,6 +59,9 @@ export type HijabFit = {
   rs: [number, number]; // [x, y] shoulder on the image's right
   chin?: [number, number] | null;
   crown?: [number, number] | null;
+  v?: [number, number] | null; // dupatta: the lowest point of the V at the front of the neck
+  kind?: "hijab" | "dupatta"; // which points these are (missing = hijab)
+  none?: boolean; // checked: this picture isn't worn (no points), so the AI isn't asked again
 };
 
 export type Link = {

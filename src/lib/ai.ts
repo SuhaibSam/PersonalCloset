@@ -104,7 +104,7 @@ export const setDefaultBody = (b?: string | null) => { defaultBody = b ?? ""; };
 let defaultBuild = "";
 export const setDefaultBuild = (b?: string | null) => { defaultBuild = b ?? ""; };
 
-export async function aiRedraw(photo: Blob, item: Pick<AiItem, "description" | "color"> & { box_2d?: number[] | null; category?: string; backdrop?: string; side?: "front" | "back"; fit?: string; build?: string }, token: string): Promise<Blob> {
+export async function aiRedraw(photo: Blob, item: Pick<AiItem, "description" | "color"> & { name?: string; box_2d?: number[] | null; category?: string; backdrop?: string; side?: "front" | "back"; fit?: string; build?: string }, token: string): Promise<Blob> {
   const form = new FormData();
   form.append("category", item.category ?? "");
   form.append("backdrop", item.backdrop ?? "");
@@ -115,7 +115,9 @@ export async function aiRedraw(photo: Blob, item: Pick<AiItem, "description" | "
   const build = item.build ?? (fit && defaultBody && fit !== defaultBody ? "" : defaultBuild);
   form.append("build", build);
   form.append("image", photo, "photo.jpg");
-  form.append("description", item.description);
+  // with its name too when the description doesn't say it ("dupatta" decides how it's drawn worn)
+  const name = item.name?.trim();
+  form.append("description", name && !item.description.toLowerCase().includes(name.toLowerCase()) ? `${name}: ${item.description}` : item.description);
   form.append("color", item.color ?? "");
   form.append("box", JSON.stringify(item.box_2d ?? null));
   const r = await post("/api/ai/redraw", token, form);

@@ -29,7 +29,7 @@ export async function makeStudioCutout(item: Item, token: string): Promise<Blob>
   const body = bodyOf(owner?.avatar as Profile["avatar"]);
   const { data: shape } = await supabase().rpc("body_shape", { uid: item.owner_id });
   const build = (shape as { build?: string } | null)?.build ?? "";
-  const img = await aiRedraw(photo, { description: describeItem(item), color: item.color ?? "", box_2d: null, category: item.category, fit: body, build }, token);
+  const img = await aiRedraw(photo, { description: describeItem(item), name: item.name, color: item.color ?? "", box_2d: null, category: item.category, fit: body, build }, token);
   return cutoutFromStudio(img);
 }
 

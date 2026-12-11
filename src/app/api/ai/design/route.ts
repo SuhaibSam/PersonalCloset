@@ -1,4 +1,5 @@
 import { BACKDROPS } from "@/lib/vision/matte";
+import { DUPATTA, dupattaWorn } from "@/lib/drape";
 import { friendlyGeminiError, generate, guard, IMAGE_MODEL, imageCallCost, json, recordUsage, REDRAW_RESERVE } from "@/lib/server/ai";
 
 export const runtime = "nodejs";
@@ -11,6 +12,7 @@ function presentation(garment: string, wearer: string) {
   const g = garment.toLowerCase();
   if (/saree|sari/.test(g)) return `draped on an invisible ${wearer} mannequin in the classic Nivi style: pleats tucked at the front waist, the pallu taken over the left shoulder and falling down the back so its border and design show, worn with a matching fitted blouse in the same fabric (or a complementary plain blouse if the fabric is heavily patterned)`;
   if (/lehenga|ghagra/.test(g)) return `as a full lehenga set on an invisible ${wearer} mannequin: a flared floor-length skirt with volume, a fitted choli in the same or coordinating fabric, and a dupatta draped over one shoulder`;
+  if (DUPATTA.test(g)) return `worn as described below.\n${dupattaWorn(wearer)}\n`;
   if (/dupatta|shawl|stole|scarf|hijab|shayla/.test(g)) return `draped over the shoulders of an invisible ${wearer} mannequin so the full width, pattern and border show`;
   if (/abaya|kaftan|kandura|thobe|dishdasha|jalabiya|gown|maxi/.test(g)) return `on an invisible ${wearer} mannequin, full length to the floor, falling naturally with real volume and movement`;
   return `on an invisible ${wearer} mannequin (ghost mannequin), filled out with real 3D volume, NOT a flat lay`;

@@ -4,6 +4,7 @@
 // shirt's shoulders, a waistband and a hem can be lined up directly.
 
 import type { HijabFit, Item } from "@/lib/types";
+import { DUPATTA } from "@/lib/drape";
 import { COLLAR, CX, DEFAULT_SHAPE, S, SHOULDER, type MannequinShape, type OutfitAvatarOptions } from "./config";
 
 // The wearer's proportions (set at the start of buildLook; everything here runs in one go).
@@ -15,7 +16,7 @@ import type { Measure } from "./measure";
 
 export type Slot =
   | "top" | "inner" | "outer" | "bottoms" | "tights" | "dress" | "robe"
-  | "shoes" | "socks" | "hat" | "hijab" | "glasses" | "earrings" | "necklace" | "scarf" | "tie" | "belt"
+  | "shoes" | "socks" | "hat" | "hijab" | "glasses" | "earrings" | "necklace" | "scarf" | "dupatta" | "tie" | "belt"
   | "watch" | "bracelet" | "ring" | "gloves" | "handbag" | "shoulderbag" | "backpack" | "other";
 
 export type Rect = { x: number; y: number; w: number; h: number };
@@ -69,7 +70,8 @@ export function slotOf(item: Item): Slot {
       if (/\bbelt\b/.test(n)) return "belt";
       if (/\btie\b|bow ?tie|necktie/.test(n)) return "tie";
       if (/glove|mitten/.test(n)) return "gloves";
-      if (/scarf|shawl|pashmina|stole|dupatta|snood/.test(n)) return "scarf";
+      if (DUPATTA.test(n)) return "dupatta";
+      if (/scarf|snood/.test(n)) return "scarf";
       if (/\bsocks?\b/.test(n)) return "socks";
       if (/tights|stockings/.test(n)) return "tights";
       if (/watch/.test(n)) return "watch";
@@ -192,6 +194,40 @@ function fitHijab(mm: Measure, fit?: HijabFit, under = 0): { rect: Rect; clipPat
   return bottom - top < S * 0.12 ? { rect } : { rect, clipPath: oval(rect, CX, top, bottom) };
 }
 
+/**
+ * A dupatta, drawn worn (see lib/drape.ts): its shoulder points go on the mannequin's shoulders,
+ * as wide as the clothes underneath, like a hijab. Returns where the picture goes and the part
+ * of it that's in front of the clothes: from the top down to just below the V, between the
+ * shoulders (the rest, the ends falling down the back, is behind).
+ */
+function fitDupatta(mm: Measure, fit: HijabFit, under: number): { rect: Rect; front: string; back: Rect } | null {
+  const lx = fit.ls[0] * mm.w, ly = fit.ls[1] * mm.h, rx = fit.rs[0] * mm.w, ry = fit.rs[1] * mm.h;
+  const span = rx - lx;
+  if (span < mm.w * 0.1) return null;
+  const target = under > S * 0.8 && under < S * 1.6 ? under * 0.97 : S * 1.08;
+  const s = target / span;
+  const rect: Rect = { x: CX - ((lx + rx) / 2) * s, y: SHOULDER - S * 0.02 - ((ly + ry) / 2) * s, w: mm.w * s, h: mm.h * s };
+  const shoulderY = rect.y + ((ly + ry) / 2) * s;
+  // the V's lowest point, if found and sensible (below the shoulders, not halfway down the body)
+  const vy = fit.v ? rect.y + fit.v[1] * mm.h * s : NaN;
+  const ok = vy > shoulderY + target * 0.05 && vy < shoulderY + target * 0.6;
+  const bottom = ok ? vy + target * 0.05 : shoulderY + target * 0.3;
+  const vx = ok && fit.v ? rect.x + fit.v[0] * mm.w * s : CX;
+  // In front: a V from each shoulder (just past it, so the fabric over the shoulder is whole)
+  // down to just below the bottom of the V. Below those lines, the clothes are on top.
+  const L = rect.x + lx * s, R = rect.x + rx * s, side = shoulderY + target * 0.08, top = rect.y - 50;
+  const f = (n: number) => n.toFixed(1);
+  const front = `M${f(L - target * 0.22)},${f(top)} H${f(R + target * 0.22)} V${f(side)} L${f(R)},${f(side)} L${f(vx)},${f(bottom)} L${f(L)},${f(side)} L${f(L - target * 0.22)},${f(side)} Z`;
+  // the ends hang behind the back, about as wide as the shoulders: only a little shows beside
+  // the body (never a cape, even if the picture spreads them wider)
+  const b0 = rect.x + lx * s - target * 0.04, b1 = rect.x + rx * s + target * 0.04;
+  return {
+    rect,
+    front,
+    back: { x: b0, y: rect.y - 50, w: b1 - b0, h: rect.h + 100 },
+  };
+}
+
 /** Where the item itself (not the transparent margin) ends up. */
 function itemBox(m: Measure, r: Rect) {
   const s = r.w / m.w;
@@ -226,7 +262,7 @@ function fitTop(mm: Measure, widthFactor: number, shoulderOffset = 0): { rect: R
   return { rect, hemW };
 }
 
-export function buildLook(items: Item[], measures: Map<string, Measure>, opts: OutfitAvatarOptions, shape: MannequinShape = DEFAULT_SHAPE, fits: Record<string, HijabFit> = {}): Look {
+export function buildLook(items: Item[], measures: Map<string, Measure>, opts: OutfitAvatarOptions, shape: MannequinShape = DEFAULT_SHAPE, fits: Record<string, HijabFit | null> = {}): Look {
   WAIST = COLLAR + S * shape.torso;
   HEM = shape.hem;
   WAISTBAND = shape.waistband;
@@ -350,7 +386,25 @@ export function buildLook(items: Item[], measures: Map<string, Measure>, opts: O
     const sc = d.rect.w / dm.w;
     under = Math.max(under, dm.rowWidthAt((SHOULDER + S * 0.04 - d.rect.y) / sc) * sc);
   }
-  if (hijab && hm) draws.push({ item: hijab, slot: "hijab", z: 58, ...fitHijab(hm, fits[hijab.id], under) });
+  if (hijab && hm) draws.push({ item: hijab, slot: "hijab", z: 58, ...fitHijab(hm, fits[hijab.id] ?? undefined, under) });
+
+  // ── dupatta: over both shoulders, a small V at the front, the ends down the back ──
+  const dupatta = last("dupatta"), dm = m(dupatta);
+  if (dupatta && dm) {
+    const fit = fits[dupatta.id];
+    const placed = fit ? fitDupatta(dm, fit, under) : null;
+    if (placed) {
+      // The same picture twice: whole, behind everything (the ends hanging down the back show
+      // beside the body and arms), and its top part in front of the clothes (the V and the fabric
+      // over the shoulders).
+      draws.push({ item: dupatta, slot: "dupatta", z: 10, rect: placed.rect, clipRect: placed.back });
+      draws.push({ item: dupatta, slot: "dupatta", z: 52, rect: placed.rect, clipPath: placed.front });
+    } else {
+      tiles.push({ item: dupatta, big: false });
+      // checked, and it's a folded product photo: a redraw shows it worn
+      if (fit === null) notes.push(`Redraw "${dupatta.name}" to see it draped on the shoulders.`);
+    }
+  }
   const hat = last("hat"), hatm = m(hat);
   if (hat && hatm) {
     const rect = place(hatm, S * (hijab ? 0.56 : 0.5), hatm.box.x1 - hatm.box.x0, { x: (hatm.box.x0 + hatm.box.x1) / 2, y: hatm.box.y1 }, { x: CX, y: COLLAR - S * 0.42 });
@@ -385,7 +439,7 @@ export function buildLook(items: Item[], measures: Map<string, Measure>, opts: O
   for (const s of tileOrder) for (const it of by.get(s) ?? []) tiles.push({ item: it, big: s === "handbag" || s === "shoulderbag" || s === "backpack" });
 
   // pieces replaced by a later one of the same kind
-  for (const s of ["bottoms", "outer", "shoes", "hat", "hijab", "scarf", "belt", "dress", "robe"] as Slot[]) {
+  for (const s of ["bottoms", "outer", "shoes", "hat", "hijab", "scarf", "dupatta", "belt", "dress", "robe"] as Slot[]) {
     if (extra(s).length) notes.push(`Showing the last ${s === "robe" ? "abaya" : s === "bottoms" ? "trousers or skirt" : s} you added.`);
   }
 

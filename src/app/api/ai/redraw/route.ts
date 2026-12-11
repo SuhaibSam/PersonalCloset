@@ -1,4 +1,5 @@
 import { BACKDROPS } from "@/lib/vision/matte";
+import { DUPATTA, dupattaWorn } from "@/lib/drape";
 import {
   friendlyGeminiError, generate, guard, IMAGE_MODEL, imageCallCost, json, readImage, recordUsage, REDRAW_RESERVE,
 } from "@/lib/server/ai";
@@ -22,6 +23,8 @@ function arrangement(category: string, description: string, back: boolean, weare
 Framing (always the same, so every hijab lines up): the invisible wearer faces the camera squarely, centred, with the head, neck and BOTH shoulders inside the picture; the hijab clearly shows the shape of both shoulders where it bends over them. The two shoulders span about half the width of the image, the top of the head is about one tenth from the top edge, and the drape continues below the shoulders (it may reach the bottom edge if it is long).
 Real adult proportions, never a big or doll-like head: the wrapped head is about 45% as wide as the shoulders, the face opening about 30% as wide as the shoulders, and from the top of the head to the chin is about 60% of the shoulder width, with a normal neck length between the chin and the shoulders.`;
     }
+    // a dupatta: worn on the shoulders, so the Look can drape it the same way
+    if (GHOST && DUPATTA.test(description)) return dupattaWorn(wearer);
     return "Present it like a hijab and scarf boutique catalogue photo: the fabric neatly folded into a soft, even rectangle, with one end draped open in a gentle loose fold so the full colour, pattern, texture and edge finish (hem, fringe, lace, embroidery) are clearly visible. Smooth, no creases, no person, no mannequin, no pins.";
   }
   if (category === "jewelry") {
