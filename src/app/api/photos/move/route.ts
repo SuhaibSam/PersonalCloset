@@ -52,7 +52,11 @@ export async function POST(req: Request) {
   if (keyProblem) return json({ configured: r2Configured(), problem: keyProblem });
   if (!r2Configured()) return json({ configured: false });
 
-  const { step } = (await req.json().catch(() => ({}))) as { step?: string };
+  const { step, from: fromRaw, paths: lostPaths } = (await req.json().catch(() => ({}))) as { step?: string; from?: number; paths?: string[] };
+  const from = Number.isInteger(fromRaw) && fromRaw! > 0 ? fromRaw! : 0;
+  // Each request does a few seconds of work and reports back, so the count on screen keeps moving;
+  // the app asks again until it's done.
+  const ROUND = 8_000;
   const started = Date.now();
   try {
     const problem = await r2Check();
@@ -66,7 +70,7 @@ export async function POST(req: Request) {
     if (step === "copy") {
       let n = 0;
       for (const p of todo) {
-        if (Date.now() - started > 40_000) break; // stay well inside the time limit; the app asks again
+        if (Date.now() - started > ROUND) break; // report back; the app asks again
         const { data, error } = await admin().storage.from(BUCKET).download(p);
         if (error || !data) {
           // Only a photo that's in neither place is "missing". Anything else (a slow answer, a
@@ -98,11 +102,11 @@ export async function POST(req: Request) {
       }
       const old = [...done].filter(([, deleted]) => !deleted).map(([p]) => p);
       let n = 0;
-      for (let i = 0; i < old.length && Date.now() - started < 40_000; i += 100) {
+      for (let i = 0; i < old.length && Date.now() - started < ROUND; i += 100) {
         const batch: string[] = [];
         // never delete the only copy: make sure each photo is really in Cloudflare (copy it again if not)
         for (const p of old.slice(i, i + 100)) {
-          if (Date.now() - started > 40_000) break;
+          if (Date.now() - started > ROUND) break;
           if (await headObject(p)) { batch.push(p); continue; }
           const { data } = await admin().storage.from(BUCKET).download(p);
           if (!data) {
@@ -124,28 +128,36 @@ export async function POST(req: Request) {
       return json({ configured: true, cleaned: n, ...counts(paths, done, []) });
     }
 
-    if (step === "check" || step === "forget") {
-      // every photo noted as being in Cloudflare: is it really there?
-      const inCloud = paths.filter((p) => done.has(p));
+    // is it really there? `from`: carry on where the last round stopped
+    const verify = async (list: string[]) => {
       const lost: string[] = [];
       let repaired = 0, checked = 0;
-      for (let i = 0; i < inCloud.length; i += 10) {
-        if (Date.now() - started > 45_000) break;
-        await Promise.all(inCloud.slice(i, i + 10).map(async (p) => {
+      for (let i = 0; i < list.length; i += 10) {
+        if (Date.now() - started > ROUND) break;
+        await Promise.all(list.slice(i, i + 10).map(async (p) => {
           if (await headObject(p)) return;
           const { data } = await admin().storage.from(BUCKET).download(p); // the Supabase copy, if it's still there
           if (data) { await putObject(p, data, data.type || "application/octet-stream"); repaired++; }
           else lost.push(p);
         }));
-        checked = Math.min(inCloud.length, i + 10);
+        checked = Math.min(list.length, i + 10);
       }
-      const finished = checked >= inCloud.length;
-      const pieces = await whose(lost);
-      if (step === "forget" && finished) {
-        const fixed = await forget(lost);
-        return json({ configured: true, checked, toCheck: inCloud.length, finished, repaired, lost: pieces, fixed, ...counts(paths, done, []) });
-      }
-      return json({ configured: true, checked, toCheck: inCloud.length, finished, repaired, lost: pieces, ...counts(paths, done, []) });
+      return { lost, repaired, checked };
+    };
+
+    if (step === "check") {
+      const inCloud = paths.filter((p) => done.has(p));
+      const v = await verify(inCloud.slice(from));
+      const checked = from + v.checked;
+      return json({ configured: true, checked, toCheck: inCloud.length, finished: checked >= inCloud.length, repaired: v.repaired, lost: await whose(v.lost), ...counts(paths, done, []) });
+    }
+
+    if (step === "forget") {
+      // the photos "check" found gone: make sure they really are, then point their pieces elsewhere
+      const asked = (Array.isArray(lostPaths) ? lostPaths : []).filter((p) => typeof p === "string" && paths.includes(p)).slice(0, 500);
+      const v = await verify(asked);
+      const fixed = await forget(v.lost);
+      return json({ configured: true, checked: v.checked, toCheck: asked.length, finished: true, repaired: v.repaired, lost: await whose(v.lost), fixed, ...counts(paths, done, []) });
     }
 
     return json({ configured: true, ...counts(paths, done, []) });

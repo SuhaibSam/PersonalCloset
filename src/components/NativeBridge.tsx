@@ -36,7 +36,13 @@ export function NativeBridge() {
         return;
       }
       // a HangTag link (invite, outfit…) opened from another app
-      if (url.startsWith(SITE)) router.push(url.slice(SITE.length) || "/closet");
+      if (url.startsWith(SITE)) {
+        const path = url.slice(SITE.length) || "/closet";
+        // a server address (e.g. back from Google Drive): load it once, as a page. (The app's own
+        // navigation would ask for it twice, and a one-time link only works the first time.)
+        if (path.startsWith("/api/")) location.href = url;
+        else router.push(path);
+      }
     }
 
     async function onShare() {

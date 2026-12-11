@@ -82,7 +82,7 @@ export async function exchangeCode(code: string, origin: string) {
     body: new URLSearchParams({ code, client_id: CLIENT_ID, client_secret: CLIENT_SECRET, redirect_uri: redirectUri(origin), grant_type: "authorization_code" }),
   });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok || !j.access_token) throw new Error(j.error_description ?? j.error ?? `Google answered ${r.status}`);
+  if (!r.ok || !j.access_token) throw Object.assign(new Error(j.error_description ?? j.error ?? `Google answered ${r.status}`), { code: String(j.error ?? "") });
   let email: string | null = null;
   try { email = JSON.parse(Buffer.from(String(j.id_token).split(".")[1], "base64url").toString("utf8")).email ?? null; } catch { /* no email */ }
   return { access: j.access_token as string, refresh: (j.refresh_token as string | undefined) ?? null, email, scope: String(j.scope ?? "") };
@@ -257,8 +257,12 @@ export type Progress = { done: boolean; copied: number; total: number; left: num
 
 const typeOf = (name: string) => /\.png$/i.test(name) ? "image/png" : /\.webp$/i.test(name) ? "image/webp" : /\.jpe?g$/i.test(name) ? "image/jpeg" : "application/octet-stream";
 
-/** Copy what's new or changed to this person's Drive, until `deadline` (ms). Safe to stop and repeat. */
-export async function runBackup(userId: string, deadline: number): Promise<Progress> {
+/**
+ * Copy what's new or changed to this person's Drive, until `deadline` (ms). Safe to stop and repeat.
+ * `quick`: "Back up now" asks every few seconds so the count on screen keeps moving.
+ */
+export async function runBackup(userId: string, deadline: number, quick = false): Promise<Progress> {
+  const stopAt = deadline - (quick ? 1_500 : 8_000); // room to save progress before the time is up
   const db = admin();
   const { data: row } = await db.from("drive_backups").select("*").eq("user_id", userId).maybeSingle<BackupRow>();
   if (!row || !row.enabled) return { done: true, copied: 0, total: 0, left: 0, failed: 0 };
@@ -284,12 +288,19 @@ export async function runBackup(userId: string, deadline: number): Promise<Progr
     const folders = (state.folders ??= {});
     const files = (state.files ??= {});
     const texts = (state.texts ??= {});
-    const folderFor = async (path: string): Promise<string> => {
-      if (folders[path]) return folders[path];
-      const i = path.lastIndexOf("/");
-      const parent = i < 0 ? root! : await folderFor(path.slice(0, i));
-      folders[path] = await drive.folder(path.slice(i + 1), parent);
-      return folders[path];
+    // folders are made when first needed; one at a time per folder, so none is made twice
+    const making = new Map<string, Promise<string>>();
+    const folderFor = (path: string): Promise<string> => {
+      if (folders[path]) return Promise.resolve(folders[path]);
+      if (!making.has(path)) {
+        making.set(path, (async () => {
+          const i = path.lastIndexOf("/");
+          const parent = i < 0 ? root! : await folderFor(path.slice(0, i));
+          folders[path] = await drive.folder(path.slice(i + 1), parent);
+          return folders[path];
+        })());
+      }
+      return making.get(path)!;
     };
 
     const [{ data: items }, { data: outfits }, { data: designs }, { data: wears }, { data: profile }] = await Promise.all([
@@ -311,12 +322,11 @@ export async function runBackup(userId: string, deadline: number): Promise<Progr
     const todo = jobs.filter((j) => files[j.path]?.name !== j.name);
     let copied = 0, failed = 0, i = 0, sinceSave = 0;
 
-    // a few at a time; folders are made one by one first, so none is made twice
-    for (const j of todo.slice(0, 400)) if (Date.now() < deadline - 20_000) await folderFor(j.folder);
+    // a few at a time
     const worker = async () => {
-      while (i < todo.length && Date.now() < deadline - 8_000) {
+      while (i < todo.length && Date.now() < stopAt) {
         const j = todo[i++];
-        if (!folders[j.folder]) continue; // its folder wasn't made in time: next run
+        await folderFor(j.folder);
         const base = j.name.slice(j.name.lastIndexOf("/") + 1);
         const had = files[j.path];
         if (had && (await drive.move(had.id, base, folders[j.folder], had.parent))) {
@@ -328,7 +338,7 @@ export async function runBackup(userId: string, deadline: number): Promise<Progr
           files[j.path] = { id, name: j.name, parent: folders[j.folder] };
         }
         copied++;
-        if (++sinceSave >= 15) { sinceSave = 0; await save({ state }); }
+        if (++sinceSave >= (quick ? 5 : 15)) { sinceSave = 0; await save({ state }); }
       }
     };
     await Promise.all([worker(), worker(), worker()]);

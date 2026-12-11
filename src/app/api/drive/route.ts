@@ -37,7 +37,7 @@ export async function POST(req: Request) {
         return json({ url: authUrl(new URL(req.url).origin, makeState(user.id, Boolean(app))) });
       }
       case "run": {
-        const p = await runBackup(user.id, Date.now() + 50_000);
+        const p = await runBackup(user.id, Date.now() + 9_000, true); // short rounds: the count on screen keeps moving
         return json({ ...p, ...(await status(user.id)) });
       }
       case "pause":

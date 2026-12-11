@@ -17,6 +17,11 @@ a{display:inline-block;background:#1b2130;color:#fff;border-radius:999px;padding
 export async function GET(req: Request) {
   const url = new URL(req.url);
   const back = `${url.origin}/settings?drive=1#backup`;
+  // Opened inside the HangTag app (Android hands it the link): go straight back to Me.
+  const inApp = /; wv\)/.test(req.headers.get("user-agent") ?? "");
+  const connected = () => (who?.app && !inApp
+    ? page("Google Drive is connected", "Your closet will be backed up there every week. Go back to the HangTag app to start the first backup.", back)
+    : Response.redirect(back.replace("drive=1", "drive=connected"), 302));
   const who = readState(url.searchParams.get("state") ?? "");
   if (!who) return page("That link has expired", "Start again from HangTag → Me → Back up and restore.", back);
   if (url.searchParams.get("error")) {
@@ -32,10 +37,14 @@ export async function GET(req: Request) {
       user_id: who.userId, token: seal(got.refresh), email: got.email, enabled: true, last_error: null, updated_at: new Date().toISOString(),
     });
     if (error) throw new Error(error.message);
-    return who.app
-      ? page("Google Drive is connected", "Your closet will be backed up there every week. Go back to the HangTag app to start the first backup.", back)
-      : Response.redirect(`${back.replace("drive=1", "drive=connected")}`, 302);
+    return connected();
   } catch (e) {
+    // The same link opened twice (Android can open it in the app as well as in Chrome): Google's
+    // one-time code was already used, by the first visit, which connected Drive. That's a success.
+    if ((e as { code?: string }).code === "invalid_grant") {
+      const { data: row } = await admin().from("drive_backups").select("updated_at").eq("user_id", who.userId).maybeSingle();
+      if (row && Date.now() - new Date(row.updated_at as string).getTime() < 10 * 60_000) return connected();
+    }
     return page("Couldn't connect Google Drive", String((e as Error).message).replace(/[<>&]/g, ""), back);
   }
 }

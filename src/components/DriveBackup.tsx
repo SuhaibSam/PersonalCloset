@@ -30,6 +30,7 @@ export function DriveBackup() {
   const [st, setSt] = useState<Status | null>(null);
   const [busy, setBusy] = useState<"" | "connect" | "run" | "toggle" | "disconnect">("");
   const [progress, setProgress] = useState("");
+  const [bar, setBar] = useState<number | null>(null); // 0–1, while backing up
   const [error, setError] = useState("");
 
   const load = useCallback(async () => setSt(await call("GET")), []);
@@ -51,16 +52,18 @@ export function DriveBackup() {
   }
 
   async function runNow() {
-    setBusy("run"); setError(""); setProgress("Starting…");
+    setBusy("run"); setError(""); setProgress("Looking for new photos…");
     try {
-      for (let i = 0; i < 60; i++) {
+      for (let i = 0; i < 400; i++) {
         const r = await call("POST", { action: "run" });
         if (r.error) { setError(r.error); setSt(r); break; }
         setSt(r);
         if (r.done) { setProgress(""); break; }
-        setProgress(`Copied ${(r.total ?? 0) - (r.left ?? 0)} of ${r.total} photos…`);
+        const copied = (r.total ?? 0) - (r.left ?? 0);
+        setProgress(`Copied ${copied} of ${r.total} photos…`);
+        setBar(r.total ? copied / r.total : 0);
       }
-    } finally { setBusy(""); setProgress(""); }
+    } finally { setBusy(""); setProgress(""); setBar(null); }
   }
 
   async function toggle() {
@@ -93,7 +96,16 @@ export function DriveBackup() {
             {st.last_done_at ? `Last backup: ${when(st.last_done_at)}.` : st.enabled ? "The first backup hasn't finished yet." : ""}
           </p>
           {st.last_error && <div className="mt-2"><ErrorNote>{st.last_error}</ErrorNote></div>}
-          {progress && <p className="mt-3 text-sm" role="status">{progress} Keep HangTag open.</p>}
+          {progress && (
+            <>
+              <p className="mt-3 text-sm" role="status">{progress} Keep HangTag open.</p>
+              <div className="mt-2 h-2 overflow-hidden rounded-full bg-chalk" aria-hidden="true">
+                {bar === null
+                  ? <div className="h-2 w-1/3 rounded-full bg-cobalt motion-safe:animate-[busy-slide_1.2s_ease-in-out_infinite]" />
+                  : <div className="h-2 rounded-full bg-cobalt transition-[width] duration-500" style={{ width: `${Math.max(4, bar * 100)}%` }} />}
+              </div>
+            </>
+          )}
           <div className="mt-4 flex flex-wrap gap-2">
             {st.enabled && <button className="btn btn-primary" onClick={runNow} disabled={busy !== ""}>{busy === "run" ? "Backing up…" : "Back up now"}</button>}
             {!st.enabled && /connect it again|Connect Google Drive again/i.test(st.last_error ?? "")
