@@ -372,8 +372,18 @@ export function buildLook(items: Item[], measures: Map<string, Measure>, opts: O
   const over = dressDraw ?? [...draws].reverse().find((d) => (d.slot === "top" || d.slot === "inner") && !d.clipPath && !(d.slot === "inner" && mainTop));
   const overMm = over && m(over.item);
   if (over && overMm && (dressDraw || !(tucked && tuckable(over.item)))) {
-    const cut = belowHem(overMm, over.rect);
-    for (const d of draws) if (d.slot === "bottoms" || d.slot === "tights") d.clipPath = cut;
+    for (const d of draws) {
+      if (d.slot !== "bottoms" && d.slot !== "tights") continue;
+      // Does the top reach down over the legwear's hips (a kurta, a tunic, a dress)? Only then are
+      // the legwear's sides hidden down near the top's lowest point (a slit or a lace edge can make
+      // its sides look shorter than they are). A shirt or T-shirt ends at the waist: the cut follows
+      // its hem exactly, or its rounded corners cut notches out of the trousers' hips.
+      const lm = m(d.item);
+      const legTop = lm ? itemBox(lm, d.rect).y0 : d.rect.y;
+      const legH = lm ? itemBox(lm, d.rect).y1 - legTop : d.rect.h;
+      const long = Boolean(dressDraw) || itemBox(overMm, over.rect).y1 - legTop > legH * 0.5; // shirts, T-shirts, hoodies: about a third of the way down; kurtas: two thirds or more
+      d.clipPath = belowHem(overMm, over.rect, long);
+    }
   }
 
   // ── shoes: under the lowest hem, all pointing left ──
@@ -487,7 +497,7 @@ function bodyNearHem(mm: Measure) {
 }
 
 /** Clip for trousers under an untucked top: only what's below the top's hem shows. */
-function belowHem(mm: Measure, rect: Rect) {
+function belowHem(mm: Measure, rect: Rect, long = true) {
   const s = rect.w / mm.w;
   const body = bodyNearHem(mm);
   const pts: [number, number][] = [];
@@ -505,12 +515,15 @@ function belowHem(mm: Measure, rect: Rect) {
   // make single columns look short, which let the trousers' hips show beside it).
   const bottom = rect.y + mm.box.y1 * s, tall = (mm.box.y1 - mm.box.y0) * s;
   const floor = bottom - tall * 0.06;
-  if (pts.length < 2) return `M-2000,-2000 H3000 V4000 H-2000 Z M-2000,-2000 H3000 V${f(floor)} H-2000 Z`;
-  const usual = pts.map((p) => p[1]).sort((p, q) => p - q)[Math.floor(pts.length / 2)];
-  const side = Math.max(usual, floor);
+  if (pts.length < 2) return `M-2000,-2000 H3000 V4000 H-2000 Z M-2000,-2000 H3000 V${f(long ? floor : bottom - 3)} H-2000 Z`;
   const [xl] = pts[0], [xr] = pts[pts.length - 1];
-  const yl = Math.max(pts[0][1], side), yr = Math.max(pts[pts.length - 1][1], side);
-  pts[0] = [xl, yl]; pts[pts.length - 1] = [xr, yr];
+  let yl = pts[0][1], yr = pts[pts.length - 1][1];
+  if (long) {
+    const usual = pts.map((p) => p[1]).sort((p, q) => p - q)[Math.floor(pts.length / 2)];
+    const side = Math.max(usual, floor);
+    yl = Math.max(yl, side); yr = Math.max(yr, side);
+    pts[0] = [xl, yl]; pts[pts.length - 1] = [xr, yr];
+  }
   const hem = pts.slice().reverse().map(([x, y]) => `L${f(x)},${f(y)}`).join(" ");
   return [
     "M-2000,-2000 H3000 V4000 H-2000 Z",
