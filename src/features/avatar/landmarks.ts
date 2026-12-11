@@ -55,7 +55,7 @@ export function useHemFits(items: Item[], urls: Record<string, string>, pathOf: 
     let alive = true;
     for (const it of tops) {
       const path = pathOf(it), url = urls[path];
-      if (it.fit && it.fit.path === path && it.fit.kind === "hem") {
+      if (it.fit && it.fit.path === path && it.fit.kind === "hem" && (it.fit as HemFit).v === 2) {
         const known = it.fit.none ? null : (it.fit as HemFit);
         setFits((f) => (f[it.id] === known ? f : { ...f, [it.id]: known }));
         continue;
@@ -94,6 +94,6 @@ async function find(item: Item, path: string, url: string, kind: "hijab" | "dupa
   const r = await fetch("/api/ai/landmarks", { method: "POST", headers: { authorization: `Bearer ${session.access_token}` }, body: form });
   if (!r.ok) throw new Error(String(r.status));
   const { fit } = (await r.json()) as { fit?: Record<string, unknown> | null };
-  if (kind === "hem") return fit && Array.isArray(fit.front) && fit.front.length >= 3 ? { path, kind: "hem", front: fit.front as [number, number][] } : null;
+  if (kind === "hem") return fit && Array.isArray(fit.front) && fit.front.length >= 3 ? { path, kind: "hem", v: 2, front: fit.front as [number, number][] } : null;
   return fit && Array.isArray(fit.ls) && Array.isArray(fit.rs) ? ({ ...fit, path } as HijabFit) : null;
 }

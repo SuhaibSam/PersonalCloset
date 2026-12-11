@@ -62,7 +62,7 @@ export type Item = {
  * the front hem's line, left to right, as [x, y] fractions of the picture. On the mannequin the
  * part below it goes behind the trousers or skirt. `none`: checked, an ordinary hem.
  */
-export type HemFit = { path: string; kind: "hem"; front?: [number, number][]; none?: boolean };
+export type HemFit = { path: string; kind: "hem"; v?: number; front?: [number, number][]; none?: boolean };
 
 /** Points on a hijab picture, as fractions (0-1) of its width and height. */
 export type HijabFit = {

@@ -28,14 +28,18 @@ Find these points on the IMAGE, as [y, x] normalised to 0-1000 (y down from the 
 Estimate a shoulder from the drape's shape if needed. If the dupatta is not draped on shoulders (e.g. folded or laid flat), set worn to false and the points to null.`;
 
 const HEM_PROMPT = `This is a product photo of a top (shirt, blouse, peplum top, kurti…) on an invisible wearer, seen from the front.
-Some tops show their BACK or INSIDE below the front: a high-low hem (back longer than front), the back of a peplum, a longer lining, or the inside of the back visible under the front hem. Others have an ordinary hem: the lowest edge you see is the front (this includes shirts whose front tails curve down in the middle).
-- two_layer: true only if some of the garment visible below the front hem is the back or inside, not the front.
-- front_hem: if two_layer, 7 points along the bottom edge of the FRONT of the garment, from its left side to its right side, as [y, x] normalised to 0-1000 (y down from the top, x across from the left). Otherwise an empty list.`;
+Trace the bottom edge of the FRONT of the garment: the outermost layer facing the camera.
+Many tops show something BELOW the front's hem that is not the front: the back hanging lower (high-low hem), the back of a peplum, a lining, or the inside of the back seen under the front (often plainer, a slightly different shade, or the reverse side of the fabric). Do NOT follow those: follow the lower edge of the front itself.
+If the front's hem is the lowest edge of the garment (an ordinary top), trace that.
+- front_hem: 9 points along that edge, from the garment's left side to its right side, as [y, x] normalised to 0-1000 (y down from the top of the image, x across from the left).`;
+
+/** Version of the hem answer: older ones (a yes/no that could miss a peplum's back) are asked again. */
+const HEM_V = 2;
 
 type Kind = "hijab" | "dupatta" | "hem";
 const kindOf = (v: FormDataEntryValue | null): Kind => (v === "dupatta" ? "dupatta" : v === "hem" ? "hem" : "hijab");
 
-type HemPoints = { two_layer?: boolean; front_hem?: unknown };
+type HemPoints = { front_hem?: unknown };
 /** Gemini's front hem → a HemFit (or "ordinary hem", saved so it isn't asked again). */
 function toHem(j: HemPoints, path: string): HemFit {
   const pts = (Array.isArray(j.front_hem) ? j.front_hem : [])
@@ -43,8 +47,9 @@ function toHem(j: HemPoints, path: string): HemFit {
     .map(([y, x]) => [x / 1000, y / 1000] as [number, number])
     .sort((a, b) => a[0] - b[0]);
   // a usable line: several points, spread across the garment
-  if (!j.two_layer || pts.length < 3 || pts[pts.length - 1][0] - pts[0][0] < 0.2) return { path, kind: "hem", none: true };
-  return { path, kind: "hem", front: pts };
+  // (whether anything hangs below it is measured on the picture by the app, not guessed here)
+  if (pts.length < 3 || pts[pts.length - 1][0] - pts[0][0] < 0.2) return { path, kind: "hem", v: HEM_V, none: true };
+  return { path, kind: "hem", v: HEM_V, front: pts };
 }
 
 async function askHem(base64: string, mimeType: string, userId: string): Promise<HemPoints> {
@@ -55,8 +60,8 @@ async function askHem(base64: string, mimeType: string, userId: string): Promise
       responseMimeType: "application/json",
       responseSchema: {
         type: Type.OBJECT,
-        properties: { two_layer: { type: Type.BOOLEAN }, front_hem: { type: Type.ARRAY, items: { type: Type.ARRAY, items: { type: Type.NUMBER } } } },
-        required: ["two_layer"],
+        properties: { front_hem: { type: Type.ARRAY, items: { type: Type.ARRAY, items: { type: Type.NUMBER } } } },
+        required: ["front_hem"],
       },
     },
   }, "LOW");
@@ -129,7 +134,8 @@ export async function POST(req: Request) {
     const paths = [item.image_path, item.original_path, item.studio_path, item.back_path, item.back_original_path].filter(Boolean);
     if (!paths.includes(path)) return json({ error: "Bad request" }, 400);
     const saved = item.fit as HijabFit | HemFit | null;
-    if (saved && saved.path === path && (saved.kind ?? "hijab") === kind) return json({ fit: saved.none ? null : saved }); // already known: free
+    const current = saved && saved.path === path && (saved.kind ?? "hijab") === kind && (kind !== "hem" || (saved as HemFit).v === HEM_V);
+    if (current) return json({ fit: saved.none ? null : saved }); // already known: free
 
     const g = await guard(req, 0.01);
     if ("error" in g) return g.error;

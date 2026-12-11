@@ -377,7 +377,7 @@ export function buildLook(items: Item[], measures: Map<string, Measure>, opts: O
     // behind it (so only the front sits on top, like when it's worn).
     const hem = !dressDraw ? hemFits[over.item.id] : null;
     const front = hem?.front?.length && draws.some((d) => d.slot === "bottoms" || d.slot === "tights")
-      ? hem.front.map(([fx, fy]) => [over.rect.x + fx * over.rect.w, over.rect.y + fy * over.rect.h] as [number, number])
+      ? frontHemLine(hem.front, overMm, over.rect)
       : null;
     if (front) {
       const f = (v: number) => v.toFixed(1);
@@ -510,6 +510,35 @@ function bodyNearHem(mm: Measure) {
   const at = runs.find((r) => r.l <= cx && r.r >= cx);
   // a hem much wider than the body means a sleeve touches it there: use the body's own width
   return at && at.r - at.l <= (narrow.r - narrow.l) * 1.35 ? { l: Math.min(at.l, narrow.l), r: Math.max(at.r, narrow.r) } : narrow;
+}
+
+/**
+ * The front's hem (AI's [x, y] fractions of the picture) on the canvas, if something really hangs
+ * below it on the picture (the back, a peplum's back, a lining); null for an ordinary hem.
+ * Stretched to the body's sides, so nothing of the back pokes out past the ends of the line.
+ */
+function frontHemLine(pts: [number, number][], mm: Measure, rect: Rect): [number, number][] | null {
+  const s = rect.w / mm.w;
+  const px = pts.map(([fx, fy]) => [fx * mm.w, fy * mm.h] as [number, number]).sort((a, b) => a[0] - b[0]);
+  const body = bodyNearHem(mm);
+  const h = mm.box.y1 - mm.box.y0;
+  // how far the picture hangs below the line, across the middle of the body
+  let gap = 0, n = 0;
+  for (let i = 1; i < 6; i++) {
+    const x = body.l + ((body.r - body.l) * i) / 6;
+    const b = mm.bottomAt(x);
+    const j = px.findIndex((p) => p[0] >= x);
+    if (b === null || j <= 0) continue;
+    const [x0, y0] = px[j - 1], [x1, y1] = px[j];
+    const y = y0 + ((y1 - y0) * (x - x0)) / Math.max(1e-6, x1 - x0);
+    gap += b - y; n++;
+  }
+  if (n < 3 || gap / n < h * 0.04) return null; // the front is (about) the bottom: an ordinary hem
+  const pad = (body.r - body.l) * 0.06;
+  const line = [...px];
+  if (line[0][0] > body.l - pad) line.unshift([body.l - pad, line[0][1]]);
+  if (line[line.length - 1][0] < body.r + pad) line.push([body.r + pad, line[line.length - 1][1]]);
+  return line.map(([x, y]) => [rect.x + x * s, rect.y + y * s]);
 }
 
 /** Clip for trousers under an untucked top: only what's below the top's hem shows. */
