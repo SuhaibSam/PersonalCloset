@@ -4,13 +4,14 @@ import { createClient } from "@supabase/supabase-js";
 
 import { SUPABASE_KEY, SUPABASE_URL } from "@/lib/env";
 import { admin, friendlyGeminiError, generate, guard, json, recordUsage, requestUser, VISION_MODEL, visionCallCost } from "@/lib/server/ai";
-import type { HijabFit } from "@/lib/types";
+import type { HemFit, HijabFit } from "@/lib/types";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
 // Reference points on a hijab or dupatta picture, so it can be placed on the mannequin exactly
 // (its shoulders on the mannequin's shoulders) instead of guessing from its outline.
+// And a top's front hem, when its back hangs lower than its front (kind "hem").
 const PROMPT = `This is a product photo of a hijab (head scarf) as it is worn, on an invisible head and shoulders.
 Find these points on the IMAGE, as [y, x] normalised to 0-1000 (y down from the top, x across from the left):
 - left_shoulder: the outer top of the wearer's shoulder on the LEFT side of the image: the point where the fabric bends over the (invisible) shoulder and starts to fall down the arm (the "shoulder dent").
@@ -26,15 +27,55 @@ Find these points on the IMAGE, as [y, x] normalised to 0-1000 (y down from the 
 - v: the lowest point of the V the fabric makes at the front of the neck (the centre of the upper chest).
 Estimate a shoulder from the drape's shape if needed. If the dupatta is not draped on shoulders (e.g. folded or laid flat), set worn to false and the points to null.`;
 
-type Kind = "hijab" | "dupatta";
-const kindOf = (v: FormDataEntryValue | null): Kind => (v === "dupatta" ? "dupatta" : "hijab");
+const HEM_PROMPT = `This is a product photo of a top (shirt, blouse, peplum top, kurti…) on an invisible wearer, seen from the front.
+Some tops show their BACK or INSIDE below the front: a high-low hem (back longer than front), the back of a peplum, a longer lining, or the inside of the back visible under the front hem. Others have an ordinary hem: the lowest edge you see is the front (this includes shirts whose front tails curve down in the middle).
+- two_layer: true only if some of the garment visible below the front hem is the back or inside, not the front.
+- front_hem: if two_layer, 7 points along the bottom edge of the FRONT of the garment, from its left side to its right side, as [y, x] normalised to 0-1000 (y down from the top, x across from the left). Otherwise an empty list.`;
+
+type Kind = "hijab" | "dupatta" | "hem";
+const kindOf = (v: FormDataEntryValue | null): Kind => (v === "dupatta" ? "dupatta" : v === "hem" ? "hem" : "hijab");
+
+type HemPoints = { two_layer?: boolean; front_hem?: unknown };
+/** Gemini's front hem → a HemFit (or "ordinary hem", saved so it isn't asked again). */
+function toHem(j: HemPoints, path: string): HemFit {
+  const pts = (Array.isArray(j.front_hem) ? j.front_hem : [])
+    .filter((v): v is [number, number] => Array.isArray(v) && v.length === 2 && v.every((n) => typeof n === "number" && n >= 0 && n <= 1000))
+    .map(([y, x]) => [x / 1000, y / 1000] as [number, number])
+    .sort((a, b) => a[0] - b[0]);
+  // a usable line: several points, spread across the garment
+  if (!j.two_layer || pts.length < 3 || pts[pts.length - 1][0] - pts[0][0] < 0.2) return { path, kind: "hem", none: true };
+  return { path, kind: "hem", front: pts };
+}
+
+async function askHem(base64: string, mimeType: string, userId: string): Promise<HemPoints> {
+  const res = await generate({
+    model: VISION_MODEL,
+    contents: [{ role: "user", parts: [{ inlineData: { data: base64, mimeType } }, { text: HEM_PROMPT }] }],
+    config: {
+      responseMimeType: "application/json",
+      responseSchema: {
+        type: Type.OBJECT,
+        properties: { two_layer: { type: Type.BOOLEAN }, front_hem: { type: Type.ARRAY, items: { type: Type.ARRAY, items: { type: Type.NUMBER } } } },
+        required: ["two_layer"],
+      },
+    },
+  }, "LOW");
+  await recordUsage(userId, "landmarks", visionCallCost(res.usageMetadata));
+  return JSON.parse(res.text ?? "{}");
+}
+
+/** Points for one picture, of either kind. */
+async function findPoints(base64: string, mimeType: string, userId: string, kind: Kind, path: string): Promise<HijabFit | HemFit | null> {
+  if (kind === "hem") return toHem(await askHem(base64, mimeType, userId), path);
+  return toFit(await ask(base64, mimeType, userId, kind), path, kind);
+}
 
 const point = { type: Type.ARRAY, items: { type: Type.NUMBER }, nullable: true };
 
 type Points = { worn?: boolean; left_shoulder?: unknown; right_shoulder?: unknown; chin?: unknown; crown?: unknown; v?: unknown };
 
 /** Gemini's [y, x] (0-1000) points → a HijabFit ([x, y] as fractions), or null if unusable. */
-function toFit(j: Points, path: string, kind: Kind): HijabFit | null {
+function toFit(j: Points, path: string, kind: "hijab" | "dupatta"): HijabFit | null {
   const pt = (v: unknown): [number, number] | null =>
     Array.isArray(v) && v.length === 2 && v.every((n) => typeof n === "number" && n >= 0 && n <= 1000) ? [v[1] / 1000, v[0] / 1000] : null;
   let ls = pt(j.left_shoulder), rs = pt(j.right_shoulder);
@@ -44,7 +85,7 @@ function toFit(j: Points, path: string, kind: Kind): HijabFit | null {
   return { path, ls, rs, chin: pt(j.chin), crown: pt(j.crown) };
 }
 
-async function ask(base64: string, mimeType: string, userId: string, kind: Kind): Promise<Points> {
+async function ask(base64: string, mimeType: string, userId: string, kind: "hijab" | "dupatta"): Promise<Points> {
   const res = await generate({
     model: VISION_MODEL,
     contents: [{ role: "user", parts: [{ inlineData: { data: base64, mimeType } }, { text: kind === "dupatta" ? DUPATTA_PROMPT : PROMPT }] }],
@@ -87,7 +128,7 @@ export async function POST(req: Request) {
     if (!item) return json({ error: "Not found" }, 404);
     const paths = [item.image_path, item.original_path, item.studio_path, item.back_path, item.back_original_path].filter(Boolean);
     if (!paths.includes(path)) return json({ error: "Bad request" }, 400);
-    const saved = item.fit as HijabFit | null;
+    const saved = item.fit as HijabFit | HemFit | null;
     if (saved && saved.path === path && (saved.kind ?? "hijab") === kind) return json({ fit: saved.none ? null : saved }); // already known: free
 
     const g = await guard(req, 0.01);
@@ -96,10 +137,11 @@ export async function POST(req: Request) {
       const blob = await readPhoto(path);
       if (!blob) return json({ error: "Couldn't open the picture." }, 404);
       if (blob.size > 6_000_000) return json({ error: "Picture too large." }, 400);
-      const fit = toFit(await ask(Buffer.from(await blob.arrayBuffer()).toString("base64"), blob.type || "image/png", g.user.id, kind), path, kind);
+      const found = await findPoints(Buffer.from(await blob.arrayBuffer()).toString("base64"), blob.type || "image/png", g.user.id, kind, path);
       // saved by the server (only this one column), whoever's closet it is
-      // (a dupatta picture that isn't worn is remembered too, so it isn't checked again)
-      const keep = fit ?? (kind === "dupatta" ? ({ path, kind, none: true } as unknown as HijabFit) : null);
+      // (a dupatta that isn't worn, or a top with an ordinary hem, is remembered too, so it isn't checked again)
+      const keep = found ?? (kind === "dupatta" ? ({ path, kind, none: true } as unknown as HijabFit) : null);
+      const fit = found && "none" in found && found.none ? null : found;
       if (keep) {
         const { error: saveErr } = await admin().from("items").update({ fit: keep }).eq("id", itemId);
         if (saveErr) console.error("Shoulder points not saved:", saveErr.message); // still returned, used this time
@@ -117,8 +159,8 @@ export async function POST(req: Request) {
     const image = form.get("image");
     if (!(image instanceof Blob)) return json({ error: "No image sent." }, 400);
     if (image.size > 4_000_000) return json({ error: "Image is too large." }, 400);
-    const fit = toFit(await ask(Buffer.from(await image.arrayBuffer()).toString("base64"), image.type || "image/png", g.user.id, kind), String(form.get("path") ?? ""), kind);
-    return json({ fit });
+    const found = await findPoints(Buffer.from(await image.arrayBuffer()).toString("base64"), image.type || "image/png", g.user.id, kind, String(form.get("path") ?? ""));
+    return json({ fit: found && "none" in found && found.none ? null : found });
   } catch (err) {
     console.error(err);
     return json({ error: friendlyGeminiError(err) }, 502);

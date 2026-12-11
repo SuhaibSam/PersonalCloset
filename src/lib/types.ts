@@ -45,7 +45,7 @@ export type Item = {
   back_path: string | null;
   back_original_path: string | null;
   facing?: string | null; // avatar add-on: shoes, which way the toes point
-  fit?: HijabFit | null; // avatar add-on: a hijab's reference points (found by AI, saved once)
+  fit?: HijabFit | HemFit | null; // avatar add-on: a hijab's points, or a top's front hem (found by AI, saved once)
   wear_count: number;
   last_worn: string | null;
   in_wash_since?: string | null; // laundry: in the wash since this day (set by "I wore this")
@@ -56,6 +56,13 @@ export type Item = {
   prev_worn?: string | null; // for undoing "I wore this"
   created_at: string;
 };
+
+/**
+ * A top whose back (or inside) hangs lower than its front (a high-low hem, a peplum's back):
+ * the front hem's line, left to right, as [x, y] fractions of the picture. On the mannequin the
+ * part below it goes behind the trousers or skirt. `none`: checked, an ordinary hem.
+ */
+export type HemFit = { path: string; kind: "hem"; front?: [number, number][]; none?: boolean };
 
 /** Points on a hijab picture, as fractions (0-1) of its width and height. */
 export type HijabFit = {

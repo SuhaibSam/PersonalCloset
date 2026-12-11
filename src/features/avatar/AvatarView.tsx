@@ -6,7 +6,7 @@ import { CX, WIDTH, type OutfitAvatarOptions } from "./config";
 import { measure, type Measure } from "./measure";
 import { buildLook, type Draw } from "./rules";
 import { useWearerShape } from "./shape";
-import { useHijabFits } from "./landmarks";
+import { useHemFits, useHijabFits } from "./landmarks";
 
 type Props = {
   items: Item[]; // in the order they were added to the outfit
@@ -49,7 +49,8 @@ export function AvatarView({ items, urls, pathOf, options = {}, onOptions, compa
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const fits = useHijabFits(items, urls, pathOf); // a hijab's shoulders and chin, found by AI once
-  const look = useMemo(() => buildLook(ready.items, measures, options, shape, fits), [ready.items, measures, options, shape, fits]);
+  const hems = useHemFits(items, urls, pathOf); // a top's front hem, if its back hangs lower (found by AI once)
+  const look = useMemo(() => buildLook(ready.items, measures, options, shape, fits, hems), [ready.items, measures, options, shape, fits, hems]);
 
   // Nothing could be placed on the mannequin (an unusual picture, or photos that couldn't be
   // downloaded yet): show the pieces as they are instead of an empty frame.

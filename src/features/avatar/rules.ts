@@ -3,7 +3,7 @@
 // Clothes photos are "ghost mannequin" shots (worn 3D shape, front view), so a
 // shirt's shoulders, a waistband and a hem can be lined up directly.
 
-import type { HijabFit, Item } from "@/lib/types";
+import type { HemFit, HijabFit, Item } from "@/lib/types";
 import { DUPATTA } from "@/lib/drape";
 import { COLLAR, CX, DEFAULT_SHAPE, S, SHOULDER, type MannequinShape, type OutfitAvatarOptions } from "./config";
 
@@ -273,7 +273,7 @@ function fitTop(mm: Measure, widthFactor: number, shoulderOffset = 0): { rect: R
   return { rect, hemW };
 }
 
-export function buildLook(items: Item[], measures: Map<string, Measure>, opts: OutfitAvatarOptions, shape: MannequinShape = DEFAULT_SHAPE, fits: Record<string, HijabFit | null> = {}): Look {
+export function buildLook(items: Item[], measures: Map<string, Measure>, opts: OutfitAvatarOptions, shape: MannequinShape = DEFAULT_SHAPE, fits: Record<string, HijabFit | null> = {}, hemFits: Record<string, HemFit | null> = {}): Look {
   WAIST = COLLAR + S * shape.torso;
   HEM = shape.hem;
   WAISTBAND = shape.waistband;
@@ -372,6 +372,21 @@ export function buildLook(items: Item[], measures: Map<string, Measure>, opts: O
   const over = dressDraw ?? [...draws].reverse().find((d) => (d.slot === "top" || d.slot === "inner") && !d.clipPath && !(d.slot === "inner" && mainTop));
   const overMm = over && m(over.item);
   if (over && overMm && (dressDraw || !(tucked && tuckable(over.item)))) {
+    // A top whose back hangs lower than its front (found once by AI): the front's hem is where the
+    // legwear starts, the front is drawn over the legwear, and the back below the front's hem
+    // behind it (so only the front sits on top, like when it's worn).
+    const hem = !dressDraw ? hemFits[over.item.id] : null;
+    const front = hem?.front?.length && draws.some((d) => d.slot === "bottoms" || d.slot === "tights")
+      ? hem.front.map(([fx, fy]) => [over.rect.x + fx * over.rect.w, over.rect.y + fy * over.rect.h] as [number, number])
+      : null;
+    if (front) {
+      const f = (v: number) => v.toFixed(1);
+      const [x0, y0] = front[0], [x1, y1] = front[front.length - 1];
+      const line = front.map(([x, y]) => `L${f(x)},${f(y)}`).join(" ");
+      const below = `M${f(x0)},${f(y0)} ${line} L${f(x1)},4000 L${f(x0)},4000 Z`; // under the front hem, across the body
+      draws.push({ item: over.item, slot: over.slot, z: 24, rect: over.rect, clipPath: below }); // the back: behind the legwear
+      over.clipPath = `M-2000,-2000 H3000 V4000 H-2000 Z ${below}`; // the front: everything but that (even-odd)
+    }
     for (const d of draws) {
       if (d.slot !== "bottoms" && d.slot !== "tights") continue;
       // Does the top reach down over the legwear's hips (a kurta, a tunic, a dress)? Only then are
@@ -381,8 +396,9 @@ export function buildLook(items: Item[], measures: Map<string, Measure>, opts: O
       const lm = m(d.item);
       const legTop = lm ? itemBox(lm, d.rect).y0 : d.rect.y;
       const legH = lm ? itemBox(lm, d.rect).y1 - legTop : d.rect.h;
-      const long = Boolean(dressDraw) || itemBox(overMm, over.rect).y1 - legTop > legH * 0.5; // shirts, T-shirts, hoodies: about a third of the way down; kurtas: two thirds or more
-      d.clipPath = belowHem(overMm, over.rect, long, lm ? { mm: lm, rect: d.rect } : undefined);
+      const hemY = front ? Math.max(...front.map((p) => p[1])) : itemBox(overMm, over.rect).y1;
+      const long = Boolean(dressDraw) || hemY - legTop > legH * 0.5; // shirts, T-shirts, hoodies: about a third of the way down; kurtas: two thirds or more
+      d.clipPath = belowHem(overMm, over.rect, long, lm ? { mm: lm, rect: d.rect } : undefined, front ?? undefined);
     }
   }
 
@@ -497,17 +513,22 @@ function bodyNearHem(mm: Measure) {
 }
 
 /** Clip for trousers under an untucked top: only what's below the top's hem shows. */
-function belowHem(mm: Measure, rect: Rect, long = true, leg?: { mm: Measure; rect: Rect }) {
+function belowHem(mm: Measure, rect: Rect, long = true, leg?: { mm: Measure; rect: Rect }, front?: [number, number][]) {
   const s = rect.w / mm.w;
-  const body = bodyNearHem(mm);
   const pts: [number, number][] = [];
-  const n = 24;
-  // sample just inside the body's edges (the run's right end is one past its last column)
-  const inset = Math.max(1, (body.r - body.l) * 0.01);
-  for (let i = 0; i <= n; i++) {
-    const x = body.l + inset + ((body.r - body.l - 2 * inset) * i) / n;
-    const b = mm.bottomAt(x);
-    if (b !== null) pts.push([rect.x + x * s, rect.y + b * s - 3]); // a little under the hem, so no gap shows
+  if (front) {
+    // the front's hem, as found by AI (the back below it is drawn behind the legwear)
+    for (const [x, y] of front) pts.push([x, y - 3]);
+  } else {
+    const body = bodyNearHem(mm);
+    const n = 24;
+    // sample just inside the body's edges (the run's right end is one past its last column)
+    const inset = Math.max(1, (body.r - body.l) * 0.01);
+    for (let i = 0; i <= n; i++) {
+      const x = body.l + inset + ((body.r - body.l - 2 * inset) * i) / n;
+      const b = mm.bottomAt(x);
+      if (b !== null) pts.push([rect.x + x * s, rect.y + b * s - 3]); // a little under the hem, so no gap shows
+    }
   }
   const f = (v: number) => v.toFixed(1);
   // The bottom of the top's own outline: beside the top, the trousers are always hidden down to
