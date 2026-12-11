@@ -60,13 +60,22 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   useEffect(() => { if (session) aiStatus(); }, [session]);
   useEffect(() => { rememberAppVersion(); }, []);
   // your time zone, so evening reminders come at 8 pm where you are (saved when it changes)
+  // Checked when HangTag opens and every time it comes back to the front, so moving country
+  // (or travelling) updates it by itself: the phone's time zone changes, and so does this.
   useEffect(() => {
     if (!session) return;
-    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    const key = `hangtag-tz:${session.user.id}`;
-    try { if (localStorage.getItem(key) === tz) return; } catch { /* no storage */ }
-    supabase().from("user_prefs").upsert({ user_id: session.user.id, tz, updated_at: new Date().toISOString() })
-      .then(({ error }) => { if (!error) try { localStorage.setItem(key, tz); } catch { /* no storage */ } });
+    const uid = session.user.id;
+    const save = () => {
+      const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      const key = `hangtag-tz:${uid}`;
+      try { if (localStorage.getItem(key) === tz) return; } catch { /* no storage */ }
+      supabase().from("user_prefs").upsert({ user_id: uid, tz, updated_at: new Date().toISOString() })
+        .then(({ error }) => { if (!error) try { localStorage.setItem(key, tz); } catch { /* no storage */ } });
+    };
+    save();
+    const again = () => { if (document.visibilityState === "visible") save(); };
+    document.addEventListener("visibilitychange", again);
+    return () => document.removeEventListener("visibilitychange", again);
   }, [session]);
 
   // the home-screen widget: when HangTag opens, and whenever it comes back to the front
