@@ -333,12 +333,6 @@ export function buildLook(items: Item[], measures: Map<string, Measure>, opts: O
   addTop(innerTop, "inner");
   addTop(mainTop, "top");
 
-  // A top worn over the trousers hides them up to its hem: trousers wider than the
-  // top (jeans' hips, a slim T-shirt) mustn't peek out beside it.
-  const over = [...draws].reverse().find((d) => (d.slot === "top" || d.slot === "inner") && !d.clipPath && !(d.slot === "inner" && mainTop));
-  const pants = draws.find((d) => d.slot === "bottoms");
-  const overMm = over && m(over.item);
-  if (over && pants && overMm && !(tucked && tuckable(over.item))) pants.clipPath = belowHem(overMm, over.rect);
 
   const outer = last("outer"), om = m(outer);
   if (outer && om) {
@@ -354,6 +348,17 @@ export function buildLook(items: Item[], measures: Map<string, Measure>, opts: O
     draws.push({ item: dress, slot: slotOf(dress), z: 35, rect });
     hems.push(itemBox(mm, rect).y1);
     if (by.get("dress")?.length && by.get("robe")?.length) notes.push("Only one dress or abaya is shown at once.");
+  }
+
+  // A top or dress worn over trousers, leggings or tights hides them up to its hem: legwear
+  // wider than it (jeans' hips, a slim T-shirt or kurta) mustn't peek out beside it.
+  // (not an abaya: worn open, what's under it shows down the front)
+  const dressDraw = draws.find((d) => d.slot === "dress");
+  const over = dressDraw ?? [...draws].reverse().find((d) => (d.slot === "top" || d.slot === "inner") && !d.clipPath && !(d.slot === "inner" && mainTop));
+  const overMm = over && m(over.item);
+  if (over && overMm && (dressDraw || !(tucked && tuckable(over.item)))) {
+    const cut = belowHem(overMm, over.rect);
+    for (const d of draws) if (d.slot === "bottoms" || d.slot === "tights") d.clipPath = cut;
   }
 
   // ── shoes: under the lowest hem, all pointing left ──
@@ -472,20 +477,24 @@ function belowHem(mm: Measure, rect: Rect) {
   const body = bodyNearHem(mm);
   const pts: [number, number][] = [];
   const n = 24;
-  // sample just inside the body's edges: the run's right end is one past its last column, and
-  // a column outside the hem can stop at the waist, which let the trousers' hips show beside it
+  // sample just inside the body's edges (the run's right end is one past its last column)
   const inset = Math.max(1, (body.r - body.l) * 0.01);
   for (let i = 0; i <= n; i++) {
     const x = body.l + inset + ((body.r - body.l - 2 * inset) * i) / n;
     const b = mm.bottomAt(x);
     if (b !== null) pts.push([rect.x + x * s, rect.y + b * s - 3]); // a little under the hem, so no gap shows
   }
-  if (pts.length < 2) return undefined;
   const f = (v: number) => v.toFixed(1);
-  // beside the top, hide the trousers down to the hem's usual height (never higher, e.g. at a side slit)
+  // The bottom of the top's own outline: beside the top, the trousers are always hidden down to
+  // near it, however the hem was measured (a see-through lace hem, a side slit or a soft edge can
+  // make single columns look short, which let the trousers' hips show beside it).
+  const bottom = rect.y + mm.box.y1 * s, tall = (mm.box.y1 - mm.box.y0) * s;
+  const floor = bottom - tall * 0.06;
+  if (pts.length < 2) return `M-2000,-2000 H3000 V4000 H-2000 Z M-2000,-2000 H3000 V${f(floor)} H-2000 Z`;
   const usual = pts.map((p) => p[1]).sort((p, q) => p - q)[Math.floor(pts.length / 2)];
+  const side = Math.max(usual, floor);
   const [xl] = pts[0], [xr] = pts[pts.length - 1];
-  const yl = Math.max(pts[0][1], usual), yr = Math.max(pts[pts.length - 1][1], usual);
+  const yl = Math.max(pts[0][1], side), yr = Math.max(pts[pts.length - 1][1], side);
   pts[0] = [xl, yl]; pts[pts.length - 1] = [xr, yr];
   const hem = pts.slice().reverse().map(([x, y]) => `L${f(x)},${f(y)}`).join(" ");
   return [
