@@ -45,7 +45,8 @@ export async function POST(req: Request) {
         if (!me || (me as { approved?: boolean }).approved !== true) return json({ error: "Join with an invite code first." }, 403);
         // note where it lives BEFORE handing out the upload link: a photo in Cloudflare that
         // isn't noted here would be looked for in Supabase and show as broken
-        const { error: noted } = await admin().from("photos_r2").upsert({ path });
+        // (a new photo goes straight to Cloudflare: there's no Supabase copy to clean up later)
+        const { error: noted } = await admin().from("photos_r2").upsert({ path, supabase_deleted: true }, { onConflict: "path", ignoreDuplicates: true });
         if (noted) throw new Error(`Couldn't save where the photo lives: ${noted.message}`);
         const url = await signedPut(path, type, size);
         return json({ url });
@@ -78,7 +79,7 @@ export async function POST(req: Request) {
           if (error || !data) return json({ error: "Couldn't open the picture." }, 404);
           await putObject(to, data, data.type || "image/png");
         }
-        const { error: noted } = await admin().from("photos_r2").upsert({ path: to });
+        const { error: noted } = await admin().from("photos_r2").upsert({ path: to, supabase_deleted: true }, { onConflict: "path", ignoreDuplicates: true });
         if (noted) throw new Error(`Couldn't save where the photo lives: ${noted.message}`);
         return json({ ok: true });
       }

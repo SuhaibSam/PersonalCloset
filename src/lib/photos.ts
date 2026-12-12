@@ -175,12 +175,19 @@ export async function uploadPhoto(path: string, blob: Blob): Promise<{ error: Er
     if (await onCloudflare()) {
       const { url } = await api({ action: "upload", path, type, size: blob.size });
       const r = await fetch(url, { method: "PUT", body: blob, headers: { "content-type": type } });
-      if (!r.ok) throw new Error(`Upload failed (${r.status})`);
+      if (!r.ok) {
+        // Cloudflare refused it: the person sees an error to try again, and the owner hears about it
+        reportProblem("error", `A photo upload to Cloudflare failed (${r.status})`, path);
+        throw new Error(`Upload failed (${r.status})`);
+      }
       return { error: null };
     }
     const { error } = await supabase().storage.from(BUCKET).upload(path, blob, { contentType: type });
     return { error: error ? new Error(error.message) : null };
   } catch (e) {
+    // couldn't get an upload link (e.g. "Cloudflare isn't working right now"): worth knowing about too
+    const m = (e as Error).message ?? "";
+    if (!/^Upload failed|fetch|network|load failed/i.test(m) && (typeof navigator === "undefined" || navigator.onLine !== false)) reportProblem("error", `A photo couldn't be saved: ${m}`.slice(0, 300), path);
     return { error: e as Error };
   }
 }
