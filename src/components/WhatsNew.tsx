@@ -11,7 +11,7 @@ import { ArtBackup, ArtEvents, COBALT, INK, LINE, MANILA, MANILA_D, MUTE, ROSE, 
  * Opens by itself once after an update (for anyone who hasn't seen it), and from Me → What's new
  * any time. New members get the welcome tour instead (it covers everything).
  */
-export function WhatsNew({ uid, auto }: { uid: string; auto: boolean }) {
+export function WhatsNew({ uid, auto, owner = false }: { uid: string; auto: boolean; owner?: boolean }) {
   const router = useRouter();
   const [open, setOpen] = useState<"auto" | "all" | null>(null);
 
@@ -30,19 +30,19 @@ export function WhatsNew({ uid, auto }: { uid: string; auto: boolean }) {
   const close = useCallback(() => { markUpdatesSeen(uid); setOpen(null); }, [uid]);
   if (!open) return null;
 
-  // after an update: every update they haven't seen yet (usually just the newest);
-  // from Me: the newest one
+  // after an update: every update they haven't seen yet (usually just the newest)
   const seen = seenUpdate(uid);
   const upTo = seen ? UPDATES.findIndex((u) => u.id === seen) : -1;
-  const updates = open === "auto" && upTo > 0 ? UPDATES.slice(0, upTo) : [LATEST];
-  const things = updates.flatMap((u) => u.things);
+  // (never seen any: the last few updates; from Me: the last two, so a small one doesn't hide the big one before it)
+  const updates = open === "auto" ? (upTo > 0 ? UPDATES.slice(0, upTo) : upTo === -1 ? UPDATES.slice(0, 3) : [LATEST]) : UPDATES.slice(0, 2);
+  const things = updates.flatMap((u) => u.things).filter((t) => owner || !t.owner);
   const native = isNativeApp();
   const go = (href: string) => { close(); router.push(href); };
 
   const steps: TourStep[] = [
     {
       title: "What's new in HangTag",
-      body: `${updates[0].date}: ${things.length} new things. Here's a quick look at each one.`,
+      body: things.length === 1 ? `${updates[0].date}: one new thing. Here's a quick look.` : `${updates[0].date}: ${things.length} new things. Here's a quick look at each one.`,
       art: ArtNew,
     },
     ...things.map((t): TourStep => ({
@@ -83,7 +83,61 @@ const ART: Record<NewArt, () => React.ReactElement> = {
   backup: ArtBackup,
   widget: ArtWidget,
   looks: ArtLooks,
+  feedback: ArtFeedback,
+  dashboard: ArtDashboard,
 };
+
+function ArtFeedback() {
+  return (
+    <svg viewBox="0 0 300 240" className="h-full w-full" aria-hidden="true">
+      <rect x="44" y="14" width="132" height="216" rx="20" fill="#fff" stroke={INK} strokeWidth="3" />
+      {/* their message, with a screenshot */}
+      <g transform="translate(60 40)">
+        <rect width="100" height="64" rx="12" fill="#f1ede6" />
+        <rect x="10" y="12" width="70" height="7" rx="3.5" fill={MUTE} opacity=".45" />
+        <rect x="10" y="25" width="56" height="7" rx="3.5" fill={MUTE} opacity=".45" />
+        <rect x="10" y="38" width="28" height="18" rx="4" fill="#dfe6f5" stroke={LINE} />
+        <Tee x={24} y={47} s={0.28} fill={COBALT} />
+      </g>
+      <g transform="translate(60 118)">
+        <rect width="100" height="22" rx="11" fill={INK} /><text x="50" y="15" textAnchor="middle" fontSize="10" fontWeight="600" fill="#fff">Send feedback</text>
+      </g>
+      {/* the reply, as a notification */}
+      <g transform="translate(120 150)"><g className="motion-safe:animate-[guide-in_600ms_ease-out]">
+        <rect width="150" height="60" rx="14" fill={INK} />
+        <rect x="12" y="12" width="16" height="16" rx="5" fill={MANILA} stroke={MANILA_D} />
+        <text x="36" y="24" fontSize="10.5" fontWeight="700" fill="#fff">HangTag replied</text>
+        <text x="12" y="45" fontSize="9.5" fill="rgba(255,255,255,.75)">Fixed it, thanks for telling us!</text>
+      </g></g>
+    </svg>
+  );
+}
+
+function ArtDashboard() {
+  return (
+    <svg viewBox="0 0 300 240" className="h-full w-full" aria-hidden="true">
+      {[["5", "People"], ["212", "Clothes"], ["18 AED", "AI"]].map(([v, l], k) => (
+        <g key={l} transform={`translate(${24 + k * 86} 24)`}>
+          <rect width="78" height="58" rx="12" fill="#fff" stroke={LINE} />
+          <text x="12" y="28" fontFamily="var(--font-display)" fontWeight="800" fontSize="17" fill={INK}>{v}</text>
+          <text x="12" y="45" fontSize="9.5" fill={MUTE}>{l}</text>
+        </g>
+      ))}
+      <g transform="translate(24 96)">
+        <rect width="250" height="120" rx="14" fill="#fff" stroke={LINE} />
+        <text x="14" y="24" fontSize="11" fontWeight="700" fill={INK}>Needs a look</text>
+        {[["2 new feedback messages", ROSE], ["1 open problem", MANILA_D], ["Sara: backup done", "#1e6b3a"]].map(([t, c], k) => (
+          <g key={t} transform={`translate(14 ${42 + k * 25})`}>
+            <circle cx="5" cy="0" r="5" fill={c} />
+            <text x="18" y="4" fontSize="10" fill={INK}>{t}</text>
+            <rect x="182" y="-9" width="40" height="18" rx="9" fill="#fff" stroke={LINE} />
+            <text x="202" y="4" textAnchor="middle" fontSize="8.5" fontWeight="600" fill={INK}>Look</text>
+          </g>
+        ))}
+      </g>
+    </svg>
+  );
+}
 
 function ArtNew() {
   const spark = (x: number, y: number, r: number) => (

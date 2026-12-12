@@ -16,3 +16,11 @@ Bug fixes and behind-the-scenes changes don't need an entry, unless people will 
 - Only the owner account has `profiles.can_invite`.
 - Signing keys, the service role key, the Gemini key and the Firebase service-account JSON never go into this repo.
 - Use buttons, not text links. Use the app's own sheets, never native pickers, dropdowns or confirm boxes. Nothing may go off-screen.
+
+## Database changes
+
+New tables or columns go in a new `supabase/<name>.sql` file that is safe to run more than once. Add the same SQL to the end of `supabase/schema.sql`, and add any new table to `TABLES` in `src/lib/server/health.ts` so the health check notices if it's missing.
+
+## Problems and feedback
+
+Errors on people's phones are reported automatically (`src/lib/errorReports.ts`) and show in Me → Admin dashboard → Problems. Server jobs log their failures with `logServerError()`. Check the dashboard after an update.

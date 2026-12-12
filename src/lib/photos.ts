@@ -1,6 +1,7 @@
 "use client";
 
 import { BUCKET } from "./constants";
+import { reportProblem } from "./errorReports";
 import { supabase } from "./supabase";
 
 // Every photo save, open, copy and delete in the app goes through here.
@@ -142,7 +143,11 @@ const retried = new Map<string, number>();
  * Returns false if it was already retried just now (so the caller can stop waiting for it).
  */
 export function photoLinkFailed(path: string): boolean {
-  if (Date.now() - (retried.get(path) ?? 0) < 300_000) return false;
+  if (Date.now() - (retried.get(path) ?? 0) < 300_000) {
+    // a fresh link didn't help either: worth the owner knowing
+    if (typeof navigator === "undefined" || navigator.onLine !== false) reportProblem("photo", "A photo didn't load, even with a fresh link", path);
+    return false;
+  }
   retried.set(path, Date.now());
   forgetUrl(path);
   if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent(STALE, { detail: path }));

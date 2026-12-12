@@ -166,6 +166,7 @@ export default function SettingsPage() {
         <Panel title="Your measurements" hint="Optional. Makes the mannequin your shape.">
           <BodyMeasurements bare />
         </Panel>
+        {profile.can_invite && <RowLink title="Admin dashboard" hint="Everyone at a glance, feedback, and problems." href="/admin" />}
         {profile.can_invite && (
           <Panel title="Invite a friend" hint="Only you can invite people.">
             <InviteFriends bare />
@@ -188,6 +189,7 @@ export default function SettingsPage() {
         )}
         <RowLink title="Wear stats" hint="Most worn, never worn, and more." href="/stats" />
         <RowLink title="Clear out" hint="Let go of pieces you don't wear." href="/clearout" />
+        <RowLink title="Send feedback" hint="Report a problem or share an idea." href="/feedback" />
         <RowLink title="What's new" hint="What's changed in the latest updates." onClick={openWhatsNew} />
         <RowLink title="How HangTag works" hint="A short tour of everything HangTag does." onClick={openGuide} />
       </section>

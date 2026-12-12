@@ -7,7 +7,7 @@ import { Wordmark } from "@/components/ui";
 export const metadata: Metadata = { title: "Privacy · HangTag" };
 
 const CONTACT = "suhaib3146@gmail.com";
-const UPDATED = "11 December 2026";
+const UPDATED = "12 December 2026";
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -36,6 +36,9 @@ export default function PrivacyPage() {
           <li><b>Outfits and designs:</b> outfits you plan, where you wore them and who was there (if you add it), and your Fabric Studio designs.</li>
           <li><b>Body measurements</b>, only if you add them, so outfits can be shown in your shape.</li>
           <li><b>Friends and partners</b> you connect with, and a device code so HangTag can send you notifications.</li>
+          <li><b>Feedback you send</b>, with a screenshot if you attach one, the page you were on and your device type (for example &ldquo;HangTag app on Android&rdquo;).</li>
+          <li><b>Error reports:</b> when something breaks in the app, the technical details (the error message, the page, the app version and device type) are sent automatically so it can be fixed. They don&apos;t include your photos or what you typed.</li>
+          <li><b>When you last opened HangTag</b>, and on what kind of device, so the person who runs it can see that everything works for everyone.</li>
         </ul>
       </Section>
 
@@ -44,6 +47,7 @@ export default function PrivacyPage() {
           Only you, plus the people you choose: friends see the pieces you share with them, and a partner can plan outfits with you.
           Pieces marked &ldquo;Only me&rdquo; are never shown to anyone else. Measurements are only ever shown to you and your partner.
         </p>
+        <p>The person who runs HangTag can see your feedback, error reports, when you last opened the app, and how many pieces and outfits you have (not the pieces themselves), to keep it working well.</p>
         <p>HangTag doesn&apos;t sell your information, show ads, or share it with anyone for marketing.</p>
       </Section>
 

@@ -3,6 +3,7 @@ import { runChecks } from "@/lib/server/health";
 import { notify, pushConfigured } from "@/lib/server/push";
 import { r2Configured } from "@/lib/server/r2";
 import { driveConfigured, runBackup, WEEK } from "@/lib/server/drive";
+import { logServerError } from "@/lib/server/reports";
 import type { Item, Outfit } from "@/lib/types";
 
 export const runtime = "nodejs";
@@ -76,7 +77,7 @@ export async function GET(req: Request) {
       }
     }
     report.reminded = reminded;
-  } catch (e) { report.remindError = (e as Error).message; }
+  } catch (e) { report.remindError = (e as Error).message; await logServerError("Evening reminders", e); }
 
   // 2. anything wrong? (one notification to the site owner a day at most, in their evening)
   try {
@@ -91,6 +92,15 @@ export async function GET(req: Request) {
     const b = await budgetState().catch(() => null);
     if (b?.mode === "wallet" && b.wallet && b.wallet.balance < 2) issues.push(`AI credit is low: ${(b.wallet.balance * AED).toFixed(1)} AED left. Top up in Google AI Studio, then add it in Me → AI budget.`);
     if (b?.mode === "monthly" && b.total >= MONTHLY_LIMIT * 0.9) issues.push(`This month's AI budget is ${Math.round((b.total / MONTHLY_LIMIT) * 100)}% used.`);
+    // feedback nobody has read, and problems on people's phones in the last day
+    const since = new Date(Date.now() - 86_400_000).toISOString();
+    const [{ count: unread }, { data: fresh }] = await Promise.all([
+      db.from("feedback").select("id", { count: "exact", head: true }).eq("status", "new"),
+      db.from("error_reports").select("fingerprint").is("resolved_at", null).gte("last_seen", since),
+    ]);
+    if (unread) issues.push(`${unread} feedback message${unread === 1 ? "" : "s"} waiting. Open Me → Admin dashboard.`);
+    const kinds = new Set((fresh ?? []).map((e) => e.fingerprint as string)).size;
+    if (kinds) issues.push(`${kinds} problem${kinds === 1 ? "" : "s"} in the app in the last day. Open Me → Admin dashboard → Problems.`);
     if (r2Configured()) {
       const stuck = await photosNotInCloudflare().catch(() => 0);
       if (stuck) issues.push(`${stuck} photo${stuck === 1 ? " is" : "s are"} still in Supabase. Open Me → Photo storage to move ${stuck === 1 ? "it" : "them"}.`);
@@ -102,11 +112,11 @@ export async function GET(req: Request) {
         await notify([id], {
           title: "HangTag needs a look",
           body: issues.length === 1 ? issues[0] : `${issues[0]} (and ${issues.length - 1} more)`,
-          url: "/settings?health=1",
+          url: "/admin",
         }, `owner-alert:${id}:${here(id).day}`);
       }
     }
-  } catch (e) { report.alertError = (e as Error).message; }
+  } catch (e) { report.alertError = (e as Error).message; await logServerError("Owner alerts", e); }
 
   // 3. weekly backups to Google Drive
   try {
@@ -122,6 +132,7 @@ export async function GET(req: Request) {
           backups[r.user_id as string] = p.done ? "done" : `${p.left} left`;
         } catch (e) {
           backups[r.user_id as string] = (e as Error).message;
+          await logServerError("Drive backup", e);
           await notify([r.user_id as string], {
             title: "Your Google Drive backup stopped",
             body: (e as Error).message.slice(0, 150),
@@ -131,7 +142,7 @@ export async function GET(req: Request) {
       }
     }
     report.backups = backups;
-  } catch (e) { report.backupError = (e as Error).message; }
+  } catch (e) { report.backupError = (e as Error).message; await logServerError("Drive backups", e); }
 
   return json(report);
 }

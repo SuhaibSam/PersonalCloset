@@ -8,7 +8,7 @@
 // └─────────────────────────────────────────────────────────────────────────────────────┘
 
 /** The picture for each new thing (drawn in components/WhatsNew.tsx; add one for a new feature). */
-export type NewArt = "clearout" | "laundry" | "people" | "reminder" | "backup" | "widget" | "looks";
+export type NewArt = "clearout" | "laundry" | "people" | "reminder" | "backup" | "widget" | "looks" | "feedback" | "dashboard";
 
 export type NewThing = {
   title: string;
@@ -18,11 +18,33 @@ export type NewThing = {
   go?: { label?: string; href: string };
   /** Only in the Android app (shown with a note to everyone else). */
   android?: boolean;
+  /** Only shown to the site owner (e.g. admin tools). */
+  owner?: boolean;
 };
 
 export type Update = { id: string; date: string; title: string; things: NewThing[] };
 
 export const UPDATES: Update[] = [
+  {
+    id: "2026-12-b",
+    date: "December 2026",
+    title: "Send feedback",
+    things: [
+      {
+        title: "Send feedback",
+        art: "feedback",
+        body: "Found a problem or have an idea? Send it from Me → Send feedback, with a screenshot if it helps. You'll get a notification when there's a reply. If something breaks, HangTag also quietly reports it so it can be fixed.",
+        go: { href: "/feedback" },
+      },
+      {
+        title: "Your admin dashboard",
+        art: "dashboard",
+        body: "Everyone at a glance: when they were last here, their closet, AI use and backups. Plus feedback to reply to, and problems from people's phones, grouped and counted.",
+        go: { href: "/admin" },
+        owner: true,
+      },
+    ],
+  },
   {
     id: "2026-12-a",
     date: "December 2026",

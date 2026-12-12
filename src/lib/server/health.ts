@@ -11,7 +11,7 @@ export type Check = { name: string; ok: boolean; detail: string; optional?: bool
 
 const TABLES = [
   "profiles", "items", "outfits", "friendships", "partnerships", "invites", "body_profiles", "designs",
-  "ai_usage", "ai_limits", "ai_settings", "ai_wallet", "push_tokens", "push_sent", "photos_r2", "outfit_wears", "drive_backups", "user_prefs",
+  "ai_usage", "ai_limits", "ai_settings", "ai_wallet", "push_tokens", "push_sent", "photos_r2", "outfit_wears", "drive_backups", "user_prefs", "feedback", "error_reports",
 ];
 
 export async function runChecks(): Promise<Check[]> {
@@ -31,7 +31,7 @@ export async function runChecks(): Promise<Check[]> {
       else missing.push(t);
     }));
     add("Database tables", missing.length
-      ? `Missing or out of date: ${missing.sort().join(", ")}. Run the latest supabase/schema.sql in Supabase → SQL Editor.`
+      ? `Missing or out of date: ${missing.sort().join(", ")}. Run the latest supabase/schema.sql (or the newest .sql file in supabase/) in Supabase → SQL Editor.`
       : refused.length ? `The server isn't allowed to use: ${refused.sort().join(", ")}. Run server_access.sql (or the latest schema.sql).` : null,
       `All ${TABLES.length} tables are there and usable.`);
   }

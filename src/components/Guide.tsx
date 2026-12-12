@@ -237,13 +237,13 @@ export const Trousers = ({ x, y, s = 1, fill, r = 0 }: { x: number; y: number; s
     <path d="M-12 -24 H12 L15 26 H3 L0 -6 L-3 26 H-15 Z" fill={fill} stroke="rgba(0,0,0,.12)" strokeWidth="1" strokeLinejoin="round" />
   </g>
 );
-export const Shoe = ({ x, y, s = 1, fill = "#6b4a33" }: { x: number; y: number; s?: number; fill?: string }) => (
+const Shoe = ({ x, y, s = 1, fill = "#6b4a33" }: { x: number; y: number; s?: number; fill?: string }) => (
   <g transform={`translate(${x} ${y}) scale(${s})`}>
     <path d="M-12 -5 Q-12 -9 -7 -9 L0 -8 Q4 -4 12 -2 Q15 0 14 4 H-12 Z" fill={fill} />
     <rect x="-12" y="3" width="26" height="3" rx="1.5" fill="#f3efe7" />
   </g>
 );
-export const Card = ({ x, y, children }: { x: number; y: number; children: React.ReactNode }) => (
+const Card = ({ x, y, children }: { x: number; y: number; children: React.ReactNode }) => (
   <g transform={`translate(${x} ${y})`}>
     <rect x="-26" y="-30" width="52" height="60" rx="8" fill="#fff" stroke={LINE} />
     {children}
@@ -368,7 +368,7 @@ function ArtFriends() {
   );
 }
 
-export function ArtCare() {
+function ArtCare() {
   return (
     <svg viewBox="0 0 300 240" className="h-full w-full" aria-hidden="true">
       {/* washing machine */}

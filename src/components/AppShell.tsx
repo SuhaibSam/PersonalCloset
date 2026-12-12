@@ -18,6 +18,7 @@ import { SetupNotice } from "./SetupNotice";
 import { Guide, guideSeen } from "./Guide";
 import { WhatsNew } from "./WhatsNew";
 import { markUpdatesSeen } from "@/lib/whatsNew";
+import { deviceInfo, installErrorReports, LAST_PAGE } from "@/lib/errorReports";
 import { Wordmark } from "./ui";
 
 const NAV = [
@@ -44,6 +45,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const introDone = useIntroDone(); // let the opening animation finish on launch
 
+  useEffect(() => { installErrorReports(); }, []); // problems on this phone go to the owner's dashboard
+
   // Get every tab ready in the background as soon as the app starts (during the opening
   // animation), so tapping one switches instantly instead of waiting for it to download.
   useEffect(() => {
@@ -53,6 +56,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   // The tab you tap lights up straight away, even before its page is ready.
   const [tapped, setTapped] = useState<string | null>(null);
   useEffect(() => { setTapped(null); }, [path]);
+  useEffect(() => { // for feedback: where they were before they opened it
+    if (path && !path.startsWith("/feedback") && !path.startsWith("/settings")) try { sessionStorage.setItem(LAST_PAGE, path); } catch { /* no storage */ }
+  }, [path]);
   useEffect(() => { // never stay dimmed if a page couldn't open (e.g. offline)
     if (!tapped) return;
     const t = setTimeout(() => setTapped(null), 10_000);
@@ -68,11 +74,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     if (!session) return;
     const uid = session.user.id;
     const save = () => {
+      // also when they were last here and on what (for the owner's dashboard), at most every 30 minutes
       const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
-      const key = `hangtag-tz:${uid}`;
-      try { if (localStorage.getItem(key) === tz) return; } catch { /* no storage */ }
-      supabase().from("user_prefs").upsert({ user_id: uid, tz, updated_at: new Date().toISOString() })
-        .then(({ error }) => { if (!error) try { localStorage.setItem(key, tz); } catch { /* no storage */ } });
+      const key = `hangtag-tz:${uid}`, seenKey = `hangtag-seen:${uid}`;
+      try {
+        if (localStorage.getItem(key) === tz && Date.now() - Number(localStorage.getItem(seenKey) ?? 0) < 30 * 60_000) return;
+      } catch { /* no storage */ }
+      const now = new Date().toISOString();
+      supabase().from("user_prefs").upsert({ user_id: uid, tz, updated_at: now, last_seen: now, app: deviceInfo() })
+        .then(async ({ error }) => {
+          // before feedback_errors.sql is run there's no last_seen column: save the time zone alone
+          if (error && /last_seen|app/.test(error.message)) ({ error } = await supabase().from("user_prefs").upsert({ user_id: uid, tz, updated_at: now }));
+          if (!error) try { localStorage.setItem(key, tz); localStorage.setItem(seenKey, String(Date.now())); } catch { /* no storage */ }
+        });
     };
     save();
     const again = () => { if (document.visibilityState === "visible") save(); };
@@ -123,7 +137,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <div className="min-h-dvh pb-24 md:pb-10">
       {/* the tour covers everything, so whoever sees it doesn't get "What's new" on top */}
       <Guide autoOpen={isNew} onDone={() => markUpdatesSeen(session.user.id)} />
-      <WhatsNew uid={session.user.id} auto={!(isNew && !guideSeen())} />
+      <WhatsNew uid={session.user.id} auto={!(isNew && !guideSeen())} owner={Boolean(profile?.can_invite)} />
       <header className="sticky top-[env(safe-area-inset-top,0px)] z-30 border-b border-line/70 bg-chalk/85 backdrop-blur">
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4">
           <Link href="/closet" aria-label="HangTag home"><Wordmark /></Link>
