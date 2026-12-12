@@ -7,7 +7,7 @@ import { DatePicker, Picker } from "./Picker";
 import { ErrorNote, Panel, Spinner } from "./ui";
 import { ask } from "./Ask";
 
-// Me → AI budget (site owner only): the wallet (your Google AI Studio credits, as you enter them)
+// Admin dashboard → People → AI budget (site owner only): the wallet (your Google AI Studio credits, as you enter them)
 // or, before the first top-up, the monthly budget from Vercel; and how much each person may use.
 
 const RATE = 3.6725; // AED per USD

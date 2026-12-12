@@ -4,7 +4,7 @@ import { useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { ErrorNote, Spinner } from "./ui";
 
-// Me → Health check (site owner only): tests the setup for real (database access, AI,
+// Admin dashboard → Health check (site owner only): tests the setup for real (database access, AI,
 // photo storage, notifications) and lists anything that needs fixing.
 
 type Check = { name: string; ok: boolean; detail: string; optional?: boolean };

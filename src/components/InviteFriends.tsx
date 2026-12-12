@@ -9,7 +9,7 @@ import { tell } from "./Ask";
 
 type Invite = { code: string; created_at: string; expires_at: string; used_by: string | null; used_at: string | null };
 
-/** Me → Invite a friend: single-use invite links (valid 14 days). */
+/** Admin dashboard → People → Invite a friend: single-use invite links (valid 14 days). */
 /** `bare`: no card or heading (when shown inside a collapsible row on Me). */
 export function InviteFriends({ bare = false }: { bare?: boolean } = {}) {
   const { profile } = useAuth();

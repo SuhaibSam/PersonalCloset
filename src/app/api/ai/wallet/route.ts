@@ -3,7 +3,7 @@ import { admin, budgetState, isOwner, json, requestUser } from "@/lib/server/ai"
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-// Me → AI budget (site owner only): the wallet that mirrors your Google AI Studio credits.
+// Admin dashboard → AI budget (site owner only): the wallet that mirrors your Google AI Studio credits.
 //   { action: "topup", amount_aed, date? }   a top-up you made in AI Studio (date: YYYY-MM-DD, default today)
 //   { action: "correct", balance_aed }       set the balance to what AI Studio shows
 //   { action: "remove", id }                 undo an entry made by mistake

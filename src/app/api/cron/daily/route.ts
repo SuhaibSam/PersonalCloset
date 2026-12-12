@@ -90,7 +90,7 @@ export async function GET(req: Request) {
         if (broken) issues.push(`${c.name}: ${c.detail}`);
     }
     const b = await budgetState().catch(() => null);
-    if (b?.mode === "wallet" && b.wallet && b.wallet.balance < 2) issues.push(`AI credit is low: ${(b.wallet.balance * AED).toFixed(1)} AED left. Top up in Google AI Studio, then add it in Me → AI budget.`);
+    if (b?.mode === "wallet" && b.wallet && b.wallet.balance < 2) issues.push(`AI credit is low: ${(b.wallet.balance * AED).toFixed(1)} AED left. Top up in Google AI Studio, then add it in Me → Admin dashboard → People → AI budget.`);
     if (b?.mode === "monthly" && b.total >= MONTHLY_LIMIT * 0.9) issues.push(`This month's AI budget is ${Math.round((b.total / MONTHLY_LIMIT) * 100)}% used.`);
     // feedback nobody has read, and problems on people's phones in the last day
     const since = new Date(Date.now() - 86_400_000).toISOString();
@@ -103,7 +103,7 @@ export async function GET(req: Request) {
     if (kinds) issues.push(`${kinds} problem${kinds === 1 ? "" : "s"} in the app in the last day. Open Me → Admin dashboard → Problems.`);
     if (r2Configured()) {
       const stuck = await photosNotInCloudflare().catch(() => 0);
-      if (stuck) issues.push(`${stuck} photo${stuck === 1 ? " is" : "s are"} still in Supabase. Open Me → Photo storage to move ${stuck === 1 ? "it" : "them"}.`);
+      if (stuck) issues.push(`${stuck} photo${stuck === 1 ? " is" : "s are"} still in Supabase. Open Me → Admin dashboard → Photo storage to move ${stuck === 1 ? "it" : "them"}.`);
     }
     }
     report.issues = owners.length ? issues : "not evening for the owner";

@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
  * Is AI available to you, and how much is left? Signed-in members only. Shows what you can
  * use: your own allowance (with anything saved up), or, with no limit, the shared part: the
  * wallet (or month's budget) after everyone's allowances. The site owner also gets the whole
- * picture for Me → AI budget.
+ * picture for the admin dashboard's AI budget.
  */
 export async function GET(req: Request) {
   const user = await requestUser(req);

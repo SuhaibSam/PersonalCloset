@@ -176,7 +176,7 @@ export async function spentThisMonthBy(userId: string): Promise<number> {
 
 /**
  * This person's monthly allowance in USD, or null for no limit. Set by the site owner in
- * Me → AI budget: their own amount, "no limit", or the default for everyone. The owner has
+ * Admin dashboard → AI budget: their own amount, "no limit", or the default for everyone. The owner has
  * no limit unless they give themselves one. (Before the allowance tables exist: no limit.)
  */
 export async function allowanceFor(userId: string): Promise<number | null> {
@@ -197,7 +197,7 @@ export async function allowanceFor(userId: string): Promise<number | null> {
 //
 // Two ways, depending on whether the site owner has entered their Google credits:
 //
-// WALLET (Me → AI budget → Add a top-up): the owner enters each Google AI Studio top-up.
+// WALLET (Admin dashboard → AI budget → Add a top-up): the owner enters each Google AI Studio top-up.
 // HangTag counts down from it, oldest top-up first; what's left of a top-up after 12 months
 // expires (like Google's prepaid credits). People with an allowance get it every month and
 // keep what they don't use for up to 12 months; that's set aside for them. Everyone with no

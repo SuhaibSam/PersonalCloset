@@ -17,10 +17,12 @@ export function WhatsNew({ uid, auto, owner = false }: { uid: string; auto: bool
 
   useEffect(() => {
     if (!auto || seenUpdate(uid) === LATEST.id) return;
+    // an update with nothing for them (only owner things): nothing to show
+    if (!pick(seenUpdate(uid), "auto").flatMap((u) => u.things).some((t) => owner || !t.owner)) { markUpdatesSeen(uid); return; }
     // a moment after the app has opened, so it doesn't land on top of the first screen's loading
     const t = setTimeout(() => setOpen("auto"), 900);
     return () => clearTimeout(t);
-  }, [auto, uid]);
+  }, [auto, uid, owner]);
   useEffect(() => {
     const show = () => setOpen("all");
     window.addEventListener(OPEN_WHATS_NEW, show);
@@ -31,11 +33,9 @@ export function WhatsNew({ uid, auto, owner = false }: { uid: string; auto: bool
   if (!open) return null;
 
   // after an update: every update they haven't seen yet (usually just the newest)
-  const seen = seenUpdate(uid);
-  const upTo = seen ? UPDATES.findIndex((u) => u.id === seen) : -1;
-  // (never seen any: the last few updates; from Me: the last two, so a small one doesn't hide the big one before it)
-  const updates = open === "auto" ? (upTo > 0 ? UPDATES.slice(0, upTo) : upTo === -1 ? UPDATES.slice(0, 3) : [LATEST]) : UPDATES.slice(0, 2);
+  const updates = pick(seenUpdate(uid), open).filter((u) => u.things.some((t) => owner || !t.owner));
   const things = updates.flatMap((u) => u.things).filter((t) => owner || !t.owner);
+  if (!things.length) return null;
   const native = isNativeApp();
   const go = (href: string) => { close(); router.push(href); };
 
@@ -61,6 +61,14 @@ export function WhatsNew({ uid, auto, owner = false }: { uid: string; auto: bool
       finish={<button className="btn btn-primary w-full justify-center" onClick={close}>Got it</button>}
     />
   );
+}
+
+/** The updates to show: after an update, the ones not seen yet (never seen any: the last few);
+ *  from Me, the last two, so a small update doesn't hide the big one before it. */
+function pick(seen: string | null, open: "auto" | "all") {
+  if (open === "all") return UPDATES.slice(0, 2);
+  const upTo = seen ? UPDATES.findIndex((u) => u.id === seen) : -1;
+  return upTo > 0 ? UPDATES.slice(0, upTo) : upTo === -1 ? UPDATES.slice(0, 3) : [LATEST];
 }
 
 function Extra({ t, native, onGo }: { t: NewThing; native: boolean; onGo: (href: string) => void }) {

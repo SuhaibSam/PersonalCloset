@@ -5,7 +5,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
 
-// Me → Health check (site owner only): tries each part of the setup for real and says
+// Admin dashboard → Health check (site owner only): tries each part of the setup for real and says
 // plainly what's wrong, so nothing fails quietly behind the scenes.
 
 export async function GET(req: Request) {

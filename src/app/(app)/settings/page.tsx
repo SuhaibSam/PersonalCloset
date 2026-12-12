@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { AppUpdates } from "@/components/AppUpdates";
@@ -7,10 +8,6 @@ import { BackupCloset } from "@/components/BackupCloset";
 import { RestoreCloset } from "@/components/RestoreCloset";
 import { DriveBackup } from "@/components/DriveBackup";
 import { BodyMeasurements } from "@/components/BodyMeasurements";
-import { InviteFriends } from "@/components/InviteFriends";
-import { AiBudget } from "@/components/AiBudget";
-import { PhotoStorage } from "@/components/PhotoStorage";
-import { HealthCheck } from "@/components/HealthCheck";
 import { Appearance } from "@/components/Appearance";
 import { Avatar, ErrorNote, PageTitle, Panel, RowLink, SwitchRow } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
@@ -48,6 +45,11 @@ export default function SettingsPage() {
       db.from("outfits").select("id", { count: "exact", head: true }).eq("owner_id", profile.id),
     ]).then(([a, b]) => setStats({ items: a.count ?? 0, outfits: b.count ?? 0 }));
   }, [profile]);
+
+  // older notifications pointed at the health check here: it's in the admin dashboard now
+  useEffect(() => {
+    if (profile?.can_invite && new URLSearchParams(location.search).get("health") === "1") router.replace("/admin");
+  }, [profile?.can_invite, router]);
 
   if (!profile) return null;
 
@@ -93,7 +95,6 @@ export default function SettingsPage() {
   const openApp = typeof window !== "undefined" && location.hash === "#app";
   // from a notification or back from Google: open the right row
   const query = typeof window !== "undefined" ? new URLSearchParams(location.search) : null;
-  const openHealth = query?.get("health") === "1";
   const openBackup = Boolean(query?.get("drive")) || (typeof window !== "undefined" && location.hash === "#backup");
 
   return (
@@ -129,6 +130,21 @@ export default function SettingsPage() {
           </form>
         )}
       </section>
+
+      {profile.can_invite && (
+        <Link href="/admin" className="mt-4 flex items-center gap-4 rounded-2xl bg-ink p-4 text-on-ink transition-opacity hover:opacity-90">
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-on-ink/10" aria-hidden="true">
+            <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <rect x="3" y="3" width="7" height="9" rx="1.5" /><rect x="14" y="3" width="7" height="5" rx="1.5" /><rect x="14" y="12" width="7" height="9" rx="1.5" /><rect x="3" y="16" width="7" height="5" rx="1.5" />
+            </svg>
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block font-semibold">Admin dashboard</span>
+            <span className="block text-sm opacity-75">People, feedback, problems, AI budget, invites and setup</span>
+          </span>
+          <svg viewBox="0 0 24 24" className="h-5 w-5 shrink-0 opacity-70" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M9 6l6 6-6 6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+        </Link>
+      )}
 
       {/* sharing */}
       <section className="mt-4 rounded-2xl bg-paper px-4 py-1">
@@ -166,27 +182,6 @@ export default function SettingsPage() {
         <Panel title="Your measurements" hint="Optional. Makes the mannequin your shape.">
           <BodyMeasurements bare />
         </Panel>
-        {profile.can_invite && <RowLink title="Admin dashboard" hint="Everyone at a glance, feedback, and problems." href="/admin" />}
-        {profile.can_invite && (
-          <Panel title="Invite a friend" hint="Only you can invite people.">
-            <InviteFriends bare />
-          </Panel>
-        )}
-        {profile.can_invite && (
-          <Panel title="AI budget" hint="The monthly budget, and how much each person can use.">
-            <AiBudget />
-          </Panel>
-        )}
-        {profile.can_invite && (
-          <Panel title="Photo storage" hint="Where everyone's photos are kept.">
-            <PhotoStorage />
-          </Panel>
-        )}
-        {profile.can_invite && (
-          <Panel title="Health check" hint="Tests the setup: database, AI, photos, notifications." open={openHealth}>
-            <HealthCheck />
-          </Panel>
-        )}
         <RowLink title="Wear stats" hint="Most worn, never worn, and more." href="/stats" />
         <RowLink title="Clear out" hint="Let go of pieces you don't wear." href="/clearout" />
         <RowLink title="Send feedback" hint="Report a problem or share an idea." href="/feedback" />

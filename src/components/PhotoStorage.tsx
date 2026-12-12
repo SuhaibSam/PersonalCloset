@@ -6,7 +6,7 @@ import { forgetAllUrls } from "@/lib/photos";
 import { ErrorNote, Spinner } from "./ui";
 import { ask } from "./Ask";
 
-// Me → Photo storage (site owner only): move everyone's photos from Supabase to Cloudflare R2,
+// Admin dashboard → Photo storage (site owner only): move everyone's photos from Supabase to Cloudflare R2,
 // then delete Supabase's old copies. Safe to stop and continue at any time.
 
 type Lost = { path: string; kind: string; piece: string; owner: string };

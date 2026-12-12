@@ -2,7 +2,10 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { AiBudget } from "@/components/AiBudget";
 import { HealthCheck } from "@/components/HealthCheck";
+import { InviteFriends } from "@/components/InviteFriends";
+import { PhotoStorage } from "@/components/PhotoStorage";
 import { Avatar, ErrorNote, PageTitle, Panel, Spinner } from "@/components/ui";
 import type { AdminData, AdminError, AdminFeedback, AdminPerson } from "@/app/api/admin/route";
 import { useAuth } from "@/lib/auth";
@@ -90,7 +93,7 @@ function Dashboard() {
       {!data && !error && <div className="mt-10"><Spinner label="Loading the dashboard" /></div>}
       {data && (
         <div className="mt-5">
-          {tab === "overview" && <Overview d={data} groups={groups} newFeedback={newFeedback} go={go} />}
+          {tab === "overview" && <Overview d={data} groups={groups} newFeedback={newFeedback} go={go} openHealth={params.get("health") === "1"} />}
           {tab === "people" && <People people={data.people} />}
           {tab === "feedback" && <FeedbackList items={data.feedback} reload={load} />}
           {tab === "problems" && <Problems groups={groups} reload={load} />}
@@ -113,7 +116,7 @@ function Stat({ value, label, sub }: { value: string; label: string; sub?: strin
   );
 }
 
-function Overview({ d, groups, newFeedback, go }: { d: AdminData; groups: ErrorGroup[]; newFeedback: number; go: (t: Tab) => void }) {
+function Overview({ d, groups, newFeedback, go, openHealth }: { d: AdminData; groups: ErrorGroup[]; newFeedback: number; go: (t: Tab) => void; openHealth: boolean }) {
   const week = Date.now() - 7 * 86_400_000;
   const active = d.people.filter((p) => p.lastSeen && new Date(p.lastSeen).getTime() > week).length;
   const clothes = d.people.reduce((s, p) => s + p.items, 0);
@@ -153,8 +156,11 @@ function Overview({ d, groups, newFeedback, go }: { d: AdminData; groups: ErrorG
       </section>
 
       <section className="mt-4 rounded-2xl bg-paper px-4">
-        <Panel title="Health check" hint="Tests the setup: database, AI, photos, notifications.">
+        <Panel title="Health check" hint="Tests the setup: database, AI, photos, notifications." open={openHealth}>
           <HealthCheck />
+        </Panel>
+        <Panel title="Photo storage" hint="Where everyone's photos are kept.">
+          <PhotoStorage />
         </Panel>
       </section>
     </>
@@ -166,6 +172,15 @@ function Overview({ d, groups, newFeedback, go }: { d: AdminData; groups: ErrorG
 function People({ people }: { people: AdminPerson[] }) {
   const sorted = useMemo(() => [...people].sort((a, b) => (b.lastSeen ?? "").localeCompare(a.lastSeen ?? "")), [people]);
   return (
+    <>
+    <section className="mb-4 rounded-2xl bg-paper px-4">
+      <Panel title="Invite a friend" hint="Only you can invite people.">
+        <InviteFriends bare />
+      </Panel>
+      <Panel title="AI budget" hint="The monthly budget, and how much each person can use.">
+        <AiBudget />
+      </Panel>
+    </section>
     <ul className="space-y-3">
       {sorted.map((p) => (
         <li key={p.id} className="rounded-2xl bg-paper p-4">
@@ -189,6 +204,7 @@ function People({ people }: { people: AdminPerson[] }) {
         </li>
       ))}
     </ul>
+    </>
   );
 }
 

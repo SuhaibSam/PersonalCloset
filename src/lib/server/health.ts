@@ -4,7 +4,7 @@ import { pushCheck } from "./push";
 import { r2Check, r2Configured } from "./r2";
 import { driveConfigured } from "./drive";
 
-// The setup checks behind Me → Health check, also run every evening by the daily job, which
+// The setup checks behind Admin dashboard → Health check, also run every evening by the daily job, which
 // notifies the site owner when something is wrong.
 
 export type Check = { name: string; ok: boolean; detail: string; optional?: boolean };
