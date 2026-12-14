@@ -84,6 +84,27 @@ export async function deleteObject(path: string) {
   if (!r.ok && r.status !== 404) throw new Error(`Cloudflare delete failed (${r.status})`);
 }
 
+/** Every file under a folder ("" for the whole bucket), with its size. 1,000 per request. */
+export async function listObjects(prefix: string): Promise<{ key: string; size: number }[]> {
+  const out: { key: string; size: number }[] = [];
+  let token: string | null = null;
+  for (let page = 0; page < 200; page++) {
+    const q = new URLSearchParams({ "list-type": "2", "max-keys": "1000", ...(prefix ? { prefix } : {}), ...(token ? { "continuation-token": token } : {}) });
+    const r = await send(`${ENDPOINT}/${encodeURIComponent(BUCKET_NAME)}?${q}`, { method: "GET" });
+    if (!r.ok) throw new Error(`Cloudflare list failed (${r.status})`);
+    const xml = await r.text();
+    for (const m of xml.matchAll(/<Contents>([\s\S]*?)<\/Contents>/g)) {
+      const key = m[1].match(/<Key>([\s\S]*?)<\/Key>/)?.[1], size = m[1].match(/<Size>(\d+)<\/Size>/)?.[1];
+      if (key) out.push({ key: decodeXml(key), size: Number(size ?? 0) });
+    }
+    token = /<IsTruncated>true<\/IsTruncated>/.test(xml) ? (xml.match(/<NextContinuationToken>([\s\S]*?)<\/NextContinuationToken>/)?.[1] ?? null) : null;
+    if (!token) break;
+    token = decodeXml(token);
+  }
+  return out;
+}
+const decodeXml = (s: string) => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, "&");
+
 export async function copyObject(from: string, to: string) {
   const r = await send(objectUrl(to), {
     method: "PUT",

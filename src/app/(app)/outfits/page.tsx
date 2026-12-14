@@ -17,6 +17,7 @@ import { forgetWear, knownPeople, myWears, rememberWear } from "@/lib/events";
 import type { OutfitWear } from "@/lib/types";
 import { useSearchParams } from "next/navigation";
 import { updateWidget } from "@/lib/widget";
+import { pollsApi, type PollView } from "@/lib/polls";
 
 export default function OutfitsPage() {
   const { session, partner, refresh } = useAuth();
@@ -47,6 +48,11 @@ export default function OutfitsPage() {
   }, [uid]);
 
   useEffect(() => { load(); }, [load]);
+  // friends' polls still waiting for a vote (shown on the "Help me choose" tile)
+  const [pollsWaiting, setPollsWaiting] = useState(0);
+  useEffect(() => {
+    pollsApi<{ forMe: PollView[] }>().then((r) => setPollsWaiting(r.forMe.filter((p) => p.open && p.myVote === null).length)).catch(() => {});
+  }, []);
 
   // opened from "Did you wear it today?": /outfits?wore=<outfit id>&day=YYYY-MM-DD
   const askedFor = params.get("wore");
@@ -144,6 +150,14 @@ export default function OutfitsPage() {
           <svg viewBox="0 0 24 24" className="h-6 w-6 text-mute" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 8h14l-1 12H6z" /><path d="M9 8V6a3 3 0 0 1 6 0v2" /></svg>
           <span className="mt-2 block font-display font-bold leading-tight">Try before you buy</span>
           <span className="block text-sm text-mute">With your clothes ›</span>
+        </Link>
+        <Link href="/polls" className="col-span-2 flex items-center gap-3 rounded-2xl bg-paper p-4 shadow-[inset_0_0_0_1px_var(--color-line)] hover:shadow-[inset_0_0_0_1px_var(--color-ink)]">
+          <svg viewBox="0 0 24 24" className="h-6 w-6 shrink-0 text-mute" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="4" width="7" height="16" rx="2" /><rect x="14" y="4" width="7" height="16" rx="2" /><path d="M5.5 14l1.5 1.5L9 12.5" /></svg>
+          <span className="min-w-0 flex-1">
+            <span className="block font-display font-bold leading-tight">Help me choose</span>
+            <span className="block text-sm text-mute">Let friends vote between outfits ›</span>
+          </span>
+          {pollsWaiting > 0 && <span className="shrink-0 rounded-full bg-rose px-2.5 py-1 text-xs font-semibold text-on-ink">{pollsWaiting} to vote on</span>}
         </Link>
       </div>
 

@@ -24,3 +24,7 @@ New tables or columns go in a new `supabase/<name>.sql` file that is safe to run
 ## Problems and feedback
 
 Errors on people's phones are reported automatically (`src/lib/errorReports.ts`) and show in Me → Admin dashboard → Problems. Server jobs log their failures with `logServerError()`. Check the dashboard after an update.
+
+## Automatic checks
+
+Every upload runs `.github/workflows/checks.yml` (types, lint, unit tests, build, database security). Vercel waits for it (`scripts/wait-for-checks.mjs`, via `vercel.json`) and doesn't publish an upload that fails, so the live site keeps the last good version. When you add a table or change who can see something, add a check to `tests/sql/security.sql`.

@@ -19,6 +19,7 @@ import { Guide, guideSeen } from "./Guide";
 import { WhatsNew } from "./WhatsNew";
 import { markUpdatesSeen } from "@/lib/whatsNew";
 import { deviceInfo, installErrorReports, LAST_PAGE } from "@/lib/errorReports";
+import { offlineCopiesFor } from "@/lib/offline";
 import { Wordmark } from "./ui";
 
 const NAV = [
@@ -46,6 +47,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const introDone = useIntroDone(); // let the opening animation finish on launch
 
   useEffect(() => { installErrorReports(); }, []); // problems on this phone go to the owner's dashboard
+
+  // offline: say so, and keep the offline copies to the person signed in
+  const [offline, setOffline] = useState(false);
+  useEffect(() => {
+    const check = () => setOffline(navigator.onLine === false);
+    check();
+    window.addEventListener("online", check); window.addEventListener("offline", check);
+    return () => { window.removeEventListener("online", check); window.removeEventListener("offline", check); };
+  }, []);
+  const who = session?.user.id;
+  useEffect(() => { if (who) offlineCopiesFor(who); }, [who]);
 
   // Get every tab ready in the background as soon as the app starts (during the opening
   // animation), so tapping one switches instantly instead of waiting for it to download.
@@ -107,7 +119,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     if (session) startPush((url) => router.push(url), () => { refresh(); });
   }, [session]); // eslint-disable-line react-hooks/exhaustive-deps
   // service worker: lets other apps share photos to HangTag (Share → HangTag)
-  useEffect(() => { if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {}); }, []);
+  useEffect(() => { if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" }).catch(() => {}); }, []);
   useEffect(() => { setDefaultBody(bodyOf(profile?.avatar)); }, [profile]);
   useEffect(() => {
     if (!profile?.id) return;
@@ -159,6 +171,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       </header>
 
+      {offline && (
+        <div className="sticky top-[calc(env(safe-area-inset-top,0px)+3.5rem)] z-20 bg-ink px-4 py-2 text-center text-sm text-on-ink" role="status">
+          You&apos;re offline. You can look around; changes need the internet.
+        </div>
+      )}
       {switching && <div className="fixed inset-x-0 top-[env(safe-area-inset-top,0px)] z-40 h-0.5 animate-pulse bg-cobalt" aria-hidden="true" />}
       <main className={`mx-auto max-w-6xl px-4 pt-6 transition-opacity duration-150 ${switching ? "pointer-events-none opacity-40" : ""}`}>{children}</main>
 

@@ -99,7 +99,91 @@ const ART: Record<NewArt, () => React.ReactElement> = {
   feedback: ArtFeedback,
   dashboard: ArtDashboard,
   measure: ArtMeasure,
+  poll: ArtPoll,
+  offline: ArtOffline,
+  account: ArtAccount,
+  limits: ArtLimits,
 };
+
+function ArtPoll() {
+  const card = (x: number, fill: string, votes: number, win: boolean) => (
+    <g transform={`translate(${x} 26)`}>
+      <rect width="104" height="176" rx="14" fill="#fff" stroke={win ? COBALT : LINE} strokeWidth={win ? 3 : 1.5} />
+      <g transform="translate(52 62)"><Tee x={0} y={0} s={0.8} fill={fill} /></g>
+      <g transform="translate(52 108)"><Trousers x={0} y={0} s={0.6} fill="#3b4a6b" /></g>
+      <rect x="12" y="148" width="80" height="8" rx="4" fill="#eef0f4" />
+      <rect x="12" y="148" width={votes * 20} height="8" rx="4" fill={COBALT} />
+      <text x="12" y="170" fontSize="10" fill={MUTE}>{votes} vote{votes === 1 ? "" : "s"}</text>
+      {win && <g transform="translate(86 4)"><circle r="13" fill={COBALT} /><path d="M-5 0 l3.5 3.5 l6.5 -7" fill="none" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" /></g>}
+    </g>
+  );
+  return (
+    <svg viewBox="0 0 300 240" className="h-full w-full" aria-hidden="true">
+      {card(32, ROSE, 1, false)}{card(164, COBALT, 4, true)}
+      <g transform="translate(150 222)"><rect x="-70" y="-14" width="140" height="24" rx="12" fill={INK} /><text y="3" textAnchor="middle" fontSize="10.5" fontWeight="600" fill="#fff">Which one for tonight?</text></g>
+    </svg>
+  );
+}
+
+function ArtOffline() {
+  return (
+    <svg viewBox="0 0 300 240" className="h-full w-full" aria-hidden="true">
+      <rect x="86" y="14" width="128" height="214" rx="20" fill="#fff" stroke={INK} strokeWidth="3" />
+      <rect x="96" y="40" width="108" height="20" rx="6" fill={INK} />
+      <text x="150" y="54" textAnchor="middle" fontSize="8.5" fill="#fff">You're offline</text>
+      {[0, 1, 2, 3].map((k) => (
+        <g key={k} transform={`translate(${104 + (k % 2) * 50} ${70 + Math.floor(k / 2) * 66})`}>
+          <rect width="42" height="58" rx="8" fill="#f1ede6" />
+          <Tee x={21} y={29} s={0.5} fill={[COBALT, ROSE, "#c9b48a", "#3b4a6b"][k]} />
+        </g>
+      ))}
+      {/* no signal */}
+      <g transform="translate(244 58)">
+        <path d="M-22 -2 a32 32 0 0 1 44 0 M-14 8 a20 20 0 0 1 28 0" fill="none" stroke={MUTE} strokeWidth="3.5" strokeLinecap="round" />
+        <circle cx="0" cy="17" r="3.5" fill={MUTE} />
+        <path d="M-24 -16 L24 26" stroke={ROSE} strokeWidth="3.5" strokeLinecap="round" />
+      </g>
+    </svg>
+  );
+}
+
+function ArtAccount() {
+  return (
+    <svg viewBox="0 0 300 240" className="h-full w-full" aria-hidden="true">
+      <rect x="40" y="52" width="160" height="110" rx="16" fill="#fff" stroke={LINE} strokeWidth="1.5" />
+      <circle cx="76" cy="90" r="18" fill="#dbe7fb" /><text x="76" y="95" textAnchor="middle" fontSize="13" fontWeight="700" fill={COBALT}>S</text>
+      <rect x="104" y="80" width="76" height="8" rx="4" fill={INK} opacity=".8" /><rect x="104" y="95" width="52" height="7" rx="3.5" fill={LINE} />
+      <rect x="58" y="124" width="124" height="22" rx="11" fill="#fff" stroke="#b4342d" /><text x="120" y="139" textAnchor="middle" fontSize="9.5" fontWeight="600" fill="#b4342d">Delete my account</text>
+      {/* a bin */}
+      <g transform="translate(232 150)">
+        <rect x="-22" y="-30" width="44" height="54" rx="6" fill="#fff" stroke={INK} strokeWidth="3" />
+        <path d="M-28 -36 H28 M-8 -36 v-6 h16 v6" fill="none" stroke={INK} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+        <path d="M-9 -18 v32 M0 -18 v32 M9 -18 v32" stroke={MUTE} strokeWidth="2.2" strokeLinecap="round" />
+      </g>
+    </svg>
+  );
+}
+
+function ArtLimits() {
+  return (
+    <svg viewBox="0 0 300 240" className="h-full w-full" aria-hidden="true">
+      <rect x="26" y="26" width="248" height="128" rx="14" fill="#fff" stroke={LINE} />
+      {[["Database", 0.22, COBALT], ["File storage", 0.48, COBALT], ["Photo storage", 0.84, MANILA_D]].map(([t, v, c], k) => (
+        <g key={String(t)} transform={`translate(42 ${48 + k * 36})`}>
+          <text x="0" y="0" fontSize="10" fontWeight="600" fill={INK}>{t}</text>
+          <text x="216" y="0" textAnchor="end" fontSize="9.5" fill={MUTE}>{Math.round(Number(v) * 100)}%</text>
+          <rect x="0" y="7" width="216" height="9" rx="4.5" fill="#eef0f4" />
+          <rect x="0" y="7" width={216 * Number(v)} height="9" rx="4.5" fill={String(c)} />
+        </g>
+      ))}
+      <g transform="translate(150 192)">
+        <rect x="-86" y="-20" width="172" height="40" rx="20" fill="#e6f4ea" />
+        <circle cx="-62" cy="0" r="11" fill="#1e6b3a" /><path d="M-67 0 l3.5 3.5 l6.5 -7" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+        <text x="-44" y="4" fontSize="11" fontWeight="700" fill="#1e6b3a">Checks passed</text>
+      </g>
+    </svg>
+  );
+}
 
 function ArtMeasure() {
   return (

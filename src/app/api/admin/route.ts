@@ -1,5 +1,7 @@
 import { admin, budgetState, isOwner, json, MONTHLY_LIMIT, requestUser } from "@/lib/server/ai";
 import { notify } from "@/lib/server/push";
+import { latestChecks, type Checks } from "@/lib/server/checks";
+import { planLimits, type Limit } from "@/lib/server/limits";
 import { deleteScreenshot, screenshotUrl } from "@/lib/server/screenshots";
 
 export const runtime = "nodejs";
@@ -27,6 +29,7 @@ export type AdminError = {
 export type AdminData = {
   people: AdminPerson[]; feedback: AdminFeedback[]; errors: AdminError[];
   totals: { photos: number; invitesOpen: number; aiSpent: number; aiLeft: number | null; aiMode: "wallet" | "monthly" };
+  limits: Limit[]; limitProblems: string[]; checks: Checks | null;
   at: string;
 };
 
@@ -51,6 +54,10 @@ export async function GET(req: Request) {
     db.from("photos_r2").select("path", { count: "exact", head: true }),
     db.from("invites").select("code", { count: "exact", head: true }).is("used_by", null).gt("expires_at", new Date().toISOString()),
     budgetState().catch(() => null),
+  ]);
+  const [plan, checks] = await Promise.all([
+    planLimits().catch((e) => ({ limits: [] as Limit[], problems: [(e as Error).message] })),
+    latestChecks().catch(() => null),
   ]);
   if (profiles.error) return json({ error: `Couldn't read people: ${profiles.error.message}` }, 500);
 
@@ -99,6 +106,7 @@ export async function GET(req: Request) {
       aiLeft: budget ? (budget.wallet ? budget.wallet.balance : Math.max(0, MONTHLY_LIMIT - budget.total)) : null,
       aiMode: budget?.mode ?? "monthly",
     },
+    limits: plan.limits, limitProblems: plan.problems, checks,
     at: new Date().toISOString(),
   };
   return json(out);

@@ -1,5 +1,6 @@
 "use client";
 
+import { clearOfflineCopies } from "@/lib/offline";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -77,6 +78,7 @@ export default function SettingsPage() {
 
   async function signOut() {
     await stopPush();
+    await clearOfflineCopies();
     await supabase().auth.signOut();
     await updateWidget(true); // the widget shows nothing once you're signed out
     router.replace("/");
@@ -206,7 +208,10 @@ export default function SettingsPage() {
         </Panel>
       </section>
 
-      <button className="btn btn-ghost mt-6" onClick={signOut}>Log out</button>
+      <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
+        <button className="btn btn-ghost" onClick={signOut}>Log out</button>
+        {!profile.can_invite && <Link href="/account/delete" className="btn btn-ghost btn-sm text-err">Delete my account</Link>}
+      </div>
     </div>
   );
 }

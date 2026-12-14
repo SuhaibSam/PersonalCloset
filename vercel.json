@@ -1,6 +1,10 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "crons": [
-    { "path": "/api/cron/daily", "schedule": "0 16 * * *" }
-  ]
+    {
+      "path": "/api/cron/daily",
+      "schedule": "0 16 * * *"
+    }
+  ],
+  "ignoreCommand": "node scripts/wait-for-checks.mjs"
 }

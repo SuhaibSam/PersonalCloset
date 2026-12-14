@@ -7,7 +7,7 @@ import { Wordmark } from "@/components/ui";
 export const metadata: Metadata = { title: "Privacy · HangTag" };
 
 const CONTACT = "suhaib3146@gmail.com";
-const UPDATED = "12 December 2026";
+const UPDATED = "14 December 2026";
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -36,6 +36,8 @@ export default function PrivacyPage() {
           <li><b>Outfits and designs:</b> outfits you plan, where you wore them and who was there (if you add it), and your Fabric Studio designs.</li>
           <li><b>Body measurements</b>, only if you add them, so outfits can be shown in your shape.</li>
           <li><b>Friends and partners</b> you connect with, and a device code so HangTag can send you notifications.</li>
+          <li><b>Polls</b> you start (a picture of each outfit, your question and who you asked) and your votes on friends&apos; polls. Only the person who asked and the friends they asked can see a poll; only the person who asked sees who voted for what.</li>
+          <li><b>Copies on your device</b> so HangTag works offline: your closet, outfits and photos as you last saw them, stored in your browser or the app on that device only. They&apos;re deleted when you log out.</li>
           <li><b>Feedback you send</b>, with a screenshot if you attach one, the page you were on and your device type (for example &ldquo;HangTag app on Android&rdquo;).</li>
           <li><b>Error reports:</b> when something breaks in the app, the technical details (the error message, the page, the app version and device type) are sent automatically so it can be fixed. They don&apos;t include your photos or what you typed.</li>
           <li><b>When you last opened HangTag</b>, and on what kind of device, so the person who runs it can see that everything works for everyone.</li>
@@ -80,8 +82,9 @@ export default function PrivacyPage() {
 
       <Section title="Removing your information">
         <p>
-          You can delete any piece, outfit or design at any time, and its photos are deleted with it. To delete your whole account,
-          email <a className="font-medium text-cobalt underline" href={`mailto:${CONTACT}`}>{CONTACT}</a> and everything will be removed.
+          You can delete any piece, outfit or design at any time, and its photos are deleted with it. To delete your whole account and
+          everything in it, open <b>Me → Delete my account</b> (see <a className="font-medium text-cobalt underline" href="/delete-account">how to delete your account</a>),
+          or email <a className="font-medium text-cobalt underline" href={`mailto:${CONTACT}`}>{CONTACT}</a>.
         </p>
       </Section>
 

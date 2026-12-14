@@ -4,6 +4,8 @@ import { notify, pushConfigured } from "@/lib/server/push";
 import { r2Configured } from "@/lib/server/r2";
 import { driveConfigured, runBackup, WEEK } from "@/lib/server/drive";
 import { logServerError } from "@/lib/server/reports";
+import { planLimits, size, WARN_AT } from "@/lib/server/limits";
+import { latestChecks } from "@/lib/server/checks";
 import type { Item, Outfit } from "@/lib/types";
 
 export const runtime = "nodejs";
@@ -100,6 +102,14 @@ export async function GET(req: Request) {
     ]);
     if (unread) issues.push(`${unread} feedback message${unread === 1 ? "" : "s"} waiting. Open Me → Admin dashboard.`);
     const kinds = new Set((fresh ?? []).map((e) => e.fingerprint as string)).size;
+    // the last upload didn't pass the automatic checks (so it wasn't published)
+    const checks = await latestChecks().catch(() => null);
+    if (checks?.ok === false) issues.push(`Automatic checks failed on your last upload (“${checks.title}”), so it wasn't published. Open Me → Admin dashboard to see why.`);
+    // free plans filling up
+    const plan = await planLimits().catch(() => null);
+    for (const l of plan?.limits ?? []) {
+      if (l.used >= l.limit * WARN_AT) issues.push(`${l.name} is ${Math.round((l.used / l.limit) * 100)}% full (${size(l.used)} of ${size(l.limit)}). Open Me → Admin dashboard to see what to do.`);
+    }
     if (kinds) issues.push(`${kinds} problem${kinds === 1 ? "" : "s"} in the app in the last day. Open Me → Admin dashboard → Problems.`);
     if (r2Configured()) {
       const stuck = await photosNotInCloudflare().catch(() => 0);

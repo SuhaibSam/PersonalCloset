@@ -41,6 +41,9 @@ function LoginForm() {
 
   return (
     <>
+    {params.get("deleted") === "1" && (
+      <p className="mt-6 rounded-xl bg-ok-soft px-4 py-3 text-sm text-ink" role="status">Your account and everything in it have been deleted. Thank you for using HangTag.</p>
+    )}
     <div className="mt-8"><GoogleButton next={next} onError={setError} /></div>
     <OrDivider />
     <form onSubmit={submit} className="space-y-4">

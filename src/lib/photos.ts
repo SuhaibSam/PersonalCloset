@@ -98,9 +98,20 @@ export async function photoUrls(paths: (string | null | undefined)[]): Promise<R
     }
   } else {
     for (let i = 0; i < missing.length; i += 100) {
-      const { data } = await supabase().storage.from(BUCKET).createSignedUrls(missing.slice(i, i + 100), DAY);
-      for (const r of data ?? []) if (r.path && r.signedUrl) add(r.path, r.signedUrl, DAY);
+      try {
+        const { data } = await supabase().storage.from(BUCKET).createSignedUrls(missing.slice(i, i + 100), DAY);
+        for (const r of data ?? []) if (r.path && r.signedUrl) add(r.path, r.signedUrl, DAY);
+      } catch (e) { console.warn("Photo links", e); }
     }
+  }
+  // offline (or the links couldn't be fetched): the last link still finds the photo kept on this
+  // device (the service worker looks photos up by their path, whatever the link), and a photo
+  // with no link at all is asked for by its path
+  for (const p of missing) {
+    if (out[p]) continue;
+    const old = mem.get(p);
+    if (old) out[p] = old.url;
+    else if (typeof navigator !== "undefined" && navigator.onLine === false) out[p] = `${location.origin}/offline-photo/${encodeURIComponent(p)}`;
   }
   persist();
   return out;

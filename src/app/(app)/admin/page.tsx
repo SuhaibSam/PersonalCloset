@@ -15,6 +15,13 @@ import { supabase } from "@/lib/supabase";
 // on people's phones and in the server's jobs.
 
 const AED = 3.6725;
+const ADVICE: Record<string, string> = {
+  db: "Delete old error reports and fixed problems, or upgrade Supabase.",
+  storage: "Move photos to Cloudflare (Photo storage, below).",
+  r2: "Clear out pieces nobody wears, or upgrade Cloudflare's plan.",
+};
+const MB = 1024 * 1024, GB = 1024 * MB;
+const size = (b: number) => (b >= GB ? `${(b / GB).toFixed(b >= 10 * GB ? 0 : 1)} GB` : b >= MB ? `${Math.round(b / MB)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
 const aed = (usd: number) => `${(usd * AED).toFixed(usd * AED < 10 ? 1 : 0)} AED`;
 const TABS = [
   { id: "overview", label: "Overview" },
@@ -126,10 +133,14 @@ function Overview({ d, groups, newFeedback, go, openHealth }: { d: AdminData; gr
   const backupTrouble = d.people.filter((p) => p.drive?.on && p.drive.error);
   const quiet = d.people.filter((p) => !p.owner && (!p.lastSeen || new Date(p.lastSeen).getTime() < Date.now() - 30 * 86_400_000));
 
-  const todo: { text: string; action?: { label: string; tab: Tab } }[] = [];
+  const todo: { text: string; action?: { label: string; tab: Tab }; link?: string }[] = [];
+  if (d.checks?.ok === false) todo.push({ text: `Automatic checks failed on your last upload (“${d.checks.title}”). It wasn't published: the site still runs the version before it.`, link: d.checks.url });
   if (newFeedback) todo.push({ text: `${newFeedback} new feedback message${newFeedback === 1 ? "" : "s"}`, action: { label: "Read", tab: "feedback" } });
   if (openGroups.length) todo.push({ text: `${openGroups.length} open problem${openGroups.length === 1 ? "" : "s"}${recent ? `, ${recent} in the last day` : ""}`, action: { label: "Look", tab: "problems" } });
   for (const p of backupTrouble) todo.push({ text: `${p.name}'s Google Drive backup stopped: ${p.drive!.error}`, action: { label: "See", tab: "people" } });
+  for (const l of d.limits ?? []) {
+    if (l.used >= l.limit * 0.8) todo.push({ text: `${l.name} is ${Math.round((l.used / l.limit) * 100)}% full. ${ADVICE[l.id] ?? ""}` });
+  }
   if (quiet.length) todo.push({ text: `${quiet.map((p) => p.name).join(", ")} ${quiet.length === 1 ? "hasn't" : "haven't"} opened HangTag in a month`, action: { label: "See", tab: "people" } });
 
   return (
@@ -141,6 +152,14 @@ function Overview({ d, groups, newFeedback, go, openHealth }: { d: AdminData; gr
         <Stat value={String(d.totals.photos)} label="Photos in Cloudflare" sub={`${d.totals.invitesOpen} open invite${d.totals.invitesOpen === 1 ? "" : "s"}`} />
       </div>
 
+      {d.checks && (
+        <p className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-2xl bg-paper px-4 py-3 text-sm">
+          <span className={`inline-block h-2.5 w-2.5 rounded-full ${d.checks.running ? "bg-manila-dark" : d.checks.ok ? "bg-ok" : "bg-err"}`} aria-hidden="true" />
+          <span className="font-semibold">Automatic checks</span>
+          <span className="text-mute">{d.checks.running ? "running on your last upload" : d.checks.ok ? `passed on your last upload, ${ago(d.checks.at)}` : `failed on your last upload, ${ago(d.checks.at)}`}</span>
+        </p>
+      )}
+
       <section className="mt-5 rounded-2xl bg-paper p-4">
         <h2 className="font-bold">Needs a look</h2>
         {todo.length === 0 ? <p className="mt-1 text-sm text-mute">Nothing right now. Everyone&apos;s fine.</p> : (
@@ -149,10 +168,37 @@ function Overview({ d, groups, newFeedback, go, openHealth }: { d: AdminData; gr
               <li key={t.text} className="flex items-center justify-between gap-3 py-2.5">
                 <span className="min-w-0 text-sm">{t.text}</span>
                 {t.action && <button className="btn btn-ghost btn-sm shrink-0" onClick={() => go(t.action!.tab)}>{t.action.label}</button>}
+                {t.link && <button className="btn btn-ghost btn-sm shrink-0" onClick={() => window.open(t.link, "_blank", "noopener")}>See why</button>}
               </li>
             ))}
           </ul>
         )}
+      </section>
+
+      <section className="mt-4 rounded-2xl bg-paper p-4">
+        <h2 className="font-bold">Free plans</h2>
+        <p className="mt-0.5 text-sm text-mute">How full Supabase and Cloudflare are. You&apos;ll get an alert at 80%.</p>
+        {(d.limits ?? []).length === 0 && !(d.limitProblems ?? []).length && <p className="mt-3 text-sm text-mute">Not measured yet.</p>}
+        <ul className="mt-3 space-y-4">
+          {(d.limits ?? []).map((l) => {
+            const pct = Math.min(100, (l.used / l.limit) * 100);
+            const tone = pct >= 95 ? "bg-err" : pct >= 80 ? "bg-manila-dark" : "bg-cobalt";
+            return (
+              <li key={l.id}>
+                <div className="flex items-baseline justify-between gap-3 text-sm">
+                  <span className="font-semibold">{l.name}</span>
+                  <span className="shrink-0 tabular-nums text-mute">{size(l.used)} of {size(l.limit)}</span>
+                </div>
+                <div className="mt-1.5 h-2.5 overflow-hidden rounded-full bg-chalk" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pct)} aria-label={`${l.name}: ${Math.round(pct)}% used`}>
+                  <div className={`h-full rounded-full ${tone}`} style={{ width: `${Math.max(pct, 1.5)}%` }} />
+                </div>
+                <p className="mt-1 text-xs text-mute">{Math.round(pct)}% used. {l.note}{pct >= 80 && ADVICE[l.id] ? ` ${ADVICE[l.id]}` : ""}</p>
+              </li>
+            );
+          })}
+        </ul>
+        {(d.limitProblems ?? []).map((p) => <p key={p} className="mt-3 text-sm text-err">{p}</p>)}
+        <p className="mt-4 text-xs text-mute">Data transfer and Vercel&apos;s usage can&apos;t be measured from here. They&apos;re on each service&apos;s own usage page.</p>
       </section>
 
       <section className="mt-4 rounded-2xl bg-paper px-4">

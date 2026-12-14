@@ -9,7 +9,7 @@
 // └─────────────────────────────────────────────────────────────────────────────────────┘
 
 /** The picture for each new thing (drawn in components/WhatsNew.tsx; add one for a new feature). */
-export type NewArt = "clearout" | "laundry" | "people" | "reminder" | "backup" | "widget" | "looks" | "feedback" | "dashboard" | "measure";
+export type NewArt = "clearout" | "laundry" | "people" | "reminder" | "backup" | "widget" | "looks" | "feedback" | "dashboard" | "measure" | "poll" | "offline" | "account" | "limits";
 
 export type NewThing = {
   title: string;
@@ -28,6 +28,36 @@ export type NewThing = {
 export type Update = { id: string; date: string; title: string; things: NewThing[] };
 
 export const UPDATES: Update[] = [
+  {
+    id: "2026-12-d",
+    date: "December 2026",
+    title: "Help me choose, and offline",
+    things: [
+      {
+        title: "Help me choose",
+        art: "poll",
+        body: "Can't decide? Put 2 or 3 of your outfits up and let friends vote. You'll see the votes come in, with what they said.",
+        go: { label: "Start a poll", href: "/polls/new" },
+      },
+      {
+        title: "Works offline",
+        art: "offline",
+        body: "No signal in the mall or on a flight? Your closet, outfits and photos still open. Making changes needs the internet.",
+      },
+      {
+        title: "Delete my account",
+        art: "account",
+        body: "If you ever want to leave, you can delete your account and everything in it yourself, from the bottom of Me.",
+      },
+      {
+        title: "Free plans and automatic checks",
+        art: "limits",
+        body: "The dashboard shows how full Supabase and Cloudflare are, with an alert at 80%. Every upload is now checked first, and one that fails isn't published.",
+        go: { label: "Open the dashboard", href: "/admin" },
+        owner: true,
+      },
+    ],
+  },
   {
     id: "2026-12-c",
     date: "December 2026",

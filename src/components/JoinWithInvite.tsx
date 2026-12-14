@@ -1,5 +1,6 @@
 "use client";
 
+import { clearOfflineCopies } from "@/lib/offline";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "@/lib/auth";
 import { clearInvite, savedInvite } from "@/lib/invite";
@@ -49,7 +50,7 @@ export function JoinWithInvite() {
         <ErrorNote>{error}</ErrorNote>
         <button className="btn btn-primary w-full !py-3" disabled={busy}>{busy ? "Checking…" : "Join"}</button>
       </form>
-      <button className="btn btn-ghost mt-8" onClick={() => supabase().auth.signOut()}>Log out</button>
+      <button className="btn btn-ghost mt-8" onClick={async () => { await clearOfflineCopies(); await supabase().auth.signOut(); }}>Log out</button>
     </main>
   );
 }

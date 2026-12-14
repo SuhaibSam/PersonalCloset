@@ -29,7 +29,7 @@ const loadImage = (blob: Blob) => new Promise<HTMLImageElement>((res, rej) => {
 });
 
 /** The outfit's board (pieces where they were placed), on white, 480×640. Used if the look can't be drawn. */
-async function boardPicture(o: Outfit, items: Record<string, Item>): Promise<string> {
+async function boardPicture(o: Outfit, items: Record<string, Item>): Promise<Blob> {
   const W = 480, H = 640;
   const c = document.createElement("canvas");
   c.width = W; c.height = H;
@@ -47,7 +47,7 @@ async function boardPicture(o: Outfit, items: Record<string, Item>): Promise<str
     ctx.drawImage(img, (l.x / 100) * W - w / 2, (l.y / 100) * H - h / 2, w, h);
     URL.revokeObjectURL(img.src);
   });
-  return toBase64(await new Promise<Blob>((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error("no picture"))), "image/png")));
+  return new Promise<Blob>((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error("no picture"))), "image/png"));
 }
 
 const toDataUrl = (blob: Blob) => new Promise<string>((res, rej) => {
@@ -61,7 +61,7 @@ const toDataUrl = (blob: Blob) => new Promise<string>((res, rej) => {
  * The outfit on the mannequin, exactly like its card on Outfits: the same view is drawn off-screen,
  * and once every piece is in place, turned into a 480×640 picture.
  */
-async function lookPicture(o: Outfit, items: Record<string, Item>): Promise<string> {
+async function lookPicture(o: Outfit, items: Record<string, Item>): Promise<Blob> {
   const [{ createRoot }, { createElement }, { AvatarView, AVATAR_ENABLED }] = await Promise.all([
     import("react-dom/client"), import("react"), import("@/features/avatar"),
   ]);
@@ -108,12 +108,16 @@ async function lookPicture(o: Outfit, items: Record<string, Item>): Promise<stri
     const ctx = c.getContext("2d")!;
     ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, W, H);
     ctx.drawImage(img, (W - dw) / 2, (H - dh) / 2, dw, dh);
-    return toBase64(await new Promise<Blob>((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error("no picture"))), "image/png")));
+    return await new Promise<Blob>((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error("no picture"))), "image/png"));
   } finally {
     root.unmount();
     host.remove();
   }
 }
+
+/** A 480×640 picture of an outfit: on the mannequin, like its card; the board if that can't be drawn.
+ *  (Also used for "Help me choose" polls.) */
+export const outfitImage = (o: Outfit, items: Record<string, Item>) => lookPicture(o, items).catch(() => boardPicture(o, items));
 
 /** Send today's and tomorrow's outfits to the widget (no-op on the website or older app versions). */
 export function updateWidget(force = false): Promise<void> {
@@ -140,7 +144,7 @@ export function updateWidget(force = false): Promise<void> {
         title: o.title,
         subtitle: [o.event || o.occasion, (o.people ?? []).length ? `with ${(o.people ?? []).join(", ")}` : ""].filter(Boolean).join(", "),
         // on the mannequin, like its card; the board if that can't be drawn
-        image: await lookPicture(o, items).catch(() => boardPicture(o, items)).catch(() => ""),
+        image: await outfitImage(o, items).then(toBase64).catch(() => ""),
       })));
       await HangTag.setWidget({ days, signedIn: true });
     } catch { /* an older app without the widget, or offline: nothing to do */ }
