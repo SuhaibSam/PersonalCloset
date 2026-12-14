@@ -93,7 +93,31 @@ const ART: Record<NewArt, () => React.ReactElement> = {
   looks: ArtLooks,
   feedback: ArtFeedback,
   dashboard: ArtDashboard,
+  measure: ArtMeasure,
 };
+
+function ArtMeasure() {
+  return (
+    <svg viewBox="0 0 300 240" className="h-full w-full" aria-hidden="true">
+      {/* a tailor's tape */}
+      <g transform="translate(20 34) rotate(-8)">
+        <rect width="262" height="34" rx="4" fill={MANILA} stroke={MANILA_D} strokeWidth="1.5" />
+        {Array.from({ length: 26 }, (_, k) => (
+          <line key={k} x1={10 + k * 10} y1="0" x2={10 + k * 10} y2={k % 5 === 0 ? 16 : 9} stroke={INK} strokeWidth={k % 5 === 0 ? 1.6 : 1} />
+        ))}
+        {[0, 5, 10, 15, 20].map((n, k) => <text key={n} x={10 + k * 50} y="29" textAnchor="middle" fontSize="9" fontWeight="600" fill={INK}>{30 + n / 5}</text>)}
+      </g>
+      {/* the numbers, as typed */}
+      {[["Bust", "36 in"], ["Waist", "25 in"], ["Height", "5 ft 1 in"]].map(([k, v], i) => (
+        <g key={k} transform={`translate(54 ${104 + i * 40})`}>
+          <rect width="192" height="32" rx="10" fill="#fff" stroke={LINE} />
+          <text x="14" y="21" fontSize="11" fill={MUTE}>{k}</text>
+          <text x="178" y="21" textAnchor="end" fontSize="13" fontWeight="700" fill={INK}>{v}</text>
+        </g>
+      ))}
+    </svg>
+  );
+}
 
 function ArtFeedback() {
   return (

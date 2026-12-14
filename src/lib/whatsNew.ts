@@ -8,7 +8,7 @@
 // └─────────────────────────────────────────────────────────────────────────────────────┘
 
 /** The picture for each new thing (drawn in components/WhatsNew.tsx; add one for a new feature). */
-export type NewArt = "clearout" | "laundry" | "people" | "reminder" | "backup" | "widget" | "looks" | "feedback" | "dashboard";
+export type NewArt = "clearout" | "laundry" | "people" | "reminder" | "backup" | "widget" | "looks" | "feedback" | "dashboard" | "measure";
 
 export type NewThing = {
   title: string;
@@ -25,6 +25,19 @@ export type NewThing = {
 export type Update = { id: string; date: string; title: string; things: NewThing[] };
 
 export const UPDATES: Update[] = [
+  {
+    id: "2026-12-c",
+    date: "December 2026",
+    title: "Measurements, fixed",
+    things: [
+      {
+        title: "Your measurements stay as you type them",
+        art: "measure",
+        body: "36 inches now stays 36, and units no longer switch while you type. Height can be in cm or feet, separate from the rest. If a number looks mixed up, HangTag offers to fix it.",
+        go: { label: "Check my measurements", href: "/settings" },
+      },
+    ],
+  },
   {
     id: "2026-12-b",
     date: "December 2026",

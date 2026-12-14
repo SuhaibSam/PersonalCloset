@@ -1,7 +1,7 @@
 "use client";
 
 import type { FabricInfo } from "./ai";
-import { FIELDS, toUnit, type BodyKind, type Measurements } from "./body";
+import { feetInchesText, FIELDS, toUnit, type BodyKind, type HeightUnits, type Measurements } from "./body";
 
 export type Design = {
   id: string; owner_id: string; title: string; garment: string; category: string; notes: string; material: string;
@@ -88,6 +88,7 @@ export type TailorCardInput = {
   kind: BodyKind;
   measurements: Measurements;
   units: "cm" | "in";
+  heightUnits?: HeightUnits;
   design?: { title: string; garment: string; notes: string; material: string; fabric: FabricInfo; image: Blob; fabricPhoto?: Blob | null; detailPhoto?: Blob | null };
 };
 
@@ -172,14 +173,17 @@ export async function tailorCard(t: TailorCardInput): Promise<Blob> {
       const cx = P + (i % 2) * colW, cy = y + 30 + Math.floor(i / 2) * 76;
       ctx.fillStyle = "#f3f4f7"; ctx.beginPath(); ctx.roundRect(cx, cy, colW - 16, 64, 16); ctx.fill();
       const cm = t.measurements[f.key]!;
-      const main = t.units === "in" ? `${toUnit(cm, "in")} in` : `${toUnit(cm, "cm")} cm`;
-      const other = t.units === "in" ? `${toUnit(cm, "cm")} cm` : `${toUnit(cm, "in")} in`;
+      // in the units they entered it in, with the other underneath for the tailor
+      const [main, other] = f.key === "height"
+        ? (t.heightUnits === "ftin" ? [feetInchesText(cm), `${toUnit(cm, "cm")} cm`] : [`${toUnit(cm, "cm")} cm`, feetInchesText(cm)])
+        : t.units === "in" ? [`${toUnit(cm, "in")} in`, `${toUnit(cm, "cm")} cm`] : [`${toUnit(cm, "cm")} cm`, `${toUnit(cm, "in")} in`];
       ctx.fillStyle = "#646b80"; ctx.font = `500 26px ${body}`; ctx.fillText(f.label(t.kind), cx + 20, cy + 41);
+      const right = cx + colW - 16 - 20;
+      ctx.font = `500 22px ${body}`;
+      const ow = ctx.measureText(other).width;
+      ctx.fillStyle = "#9aa0ad"; ctx.fillText(other, right - ow, cy + 41);
       ctx.fillStyle = "#1b2130"; ctx.font = `700 30px ${body}`;
-      const mw = ctx.measureText(main).width;
-      ctx.fillText(main, cx + colW - 16 - 20 - mw - 100, cy + 42);
-      ctx.fillStyle = "#9aa0ad"; ctx.font = `500 22px ${body}`;
-      ctx.fillText(other, cx + colW - 16 - 20 - 92, cy + 41);
+      ctx.fillText(main, right - ow - 12 - ctx.measureText(main).width, cy + 42);
     });
     y += 30 + Math.ceil(rows.length / 2) * 76;
   }

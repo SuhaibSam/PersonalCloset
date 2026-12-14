@@ -1,7 +1,8 @@
 // Body measurements → the invisible mannequin's proportions, plus a short description of
-// the build for the AI. Measurements are optional and always stored in cm. Anything left
-// empty is filled in from typical proportions for the person's height, and unusual numbers
-// are kept within realistic limits, so a slightly wrong measurement never looks strange.
+// the build for the AI. Measurements are optional and always stored in cm, exactly as entered
+// (the person's numbers are never changed, and never guessed for the tailor card). Only for
+// the mannequin: anything left empty gets a typical value for someone with the measurements
+// they did give, and numbers far outside the usual are kept within realistic limits.
 
 export type MKey = "height" | "neck" | "shoulders" | "chest" | "waist" | "hips" | "arm" | "inseam" | "thigh";
 export type Measurements = Partial<Record<MKey, number>>;
@@ -32,17 +33,25 @@ const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v
 const round = (v: number) => Math.round(v * 1000) / 1000;
 
 /** Every measurement, with gaps filled in and each one kept within realistic limits. */
+/** Around-the-body measurements: these grow together with someone's size, not with their height. */
+const AROUND: MKey[] = ["neck", "chest", "waist", "hips", "thigh"];
+
 export function completeMeasurements(m: Measurements, kind: BodyKind) {
   const t = kind === "women" ? TYPICAL.women : kind === "men" ? TYPICAL.men
     : (Object.fromEntries(Object.keys(TYPICAL.men).map((k) => [k, (TYPICAL.men[k as MKey] + TYPICAL.women[k as MKey]) / 2])) as typeof TYPICAL.men);
   const ok = (k: MKey) => { const v = m[k]; const f = FIELDS.find((x) => x.key === k)!; return typeof v === "number" && v >= f.range[0] && v <= f.range[1] ? v : undefined; };
   const h = ok("height") ?? t.height;
   const full = { height: h } as Record<MKey, number>;
+  // how much bigger or smaller than typical the measurements they did give are: a missing
+  // waist is guessed from their bust and hips, not from their height alone
+  const given = AROUND.map((k) => (ok(k) !== undefined ? Math.log(ok(k)! / (t[k] * h)) : null)).filter((v): v is number => v !== null);
+  const size = given.length ? Math.exp(given.reduce((a, b) => a + b, 0) / given.length) : 1;
   for (const f of FIELDS) {
     if (f.key === "height") continue;
     const typical = t[f.key] * h;
+    const guess = AROUND.includes(f.key) ? typical * size : f.key === "shoulders" ? typical * Math.sqrt(size) : typical;
     // common sense: within 70%–145% of what's typical for this height
-    full[f.key] = clamp(ok(f.key) ?? typical, typical * 0.7, typical * 1.45);
+    full[f.key] = clamp(ok(f.key) ?? guess, typical * 0.7, typical * 1.45);
   }
   return { full, typical: (k: MKey) => (k === "height" ? t.height : t[k] * h) };
 }
@@ -86,6 +95,23 @@ function buildWords(b: Record<MKey, number>, typical: (k: MKey) => number, kind:
   return `${/^[aeiou]/.test(height) ? "an" : "a"} ${height} ${who} (about ${Math.round(b.height)} cm) with ${joined}`;
 }
 
-/** cm ↔ inches for the form. */
-export const toUnit = (cm: number, u: "cm" | "in") => (u === "cm" ? Math.round(cm * 10) / 10 : Math.round((cm / 2.54) * 100) / 100);
+/** cm ↔ inches for the form and the tailor card. Inches land on the halves and quarters tailors
+ *  use (36, 13.5, 31.25) instead of conversion leftovers like 35.98. */
+export const toUnit = (cm: number, u: "cm" | "in") => {
+  if (u === "cm") return Math.round(cm * 10) / 10;
+  const inches = cm / 2.54, quarter = Math.round(inches * 4) / 4;
+  return Math.abs(inches - quarter) < 0.025 ? quarter : Math.round(inches * 10) / 10;
+};
 export const fromUnit = (v: number, u: "cm" | "in") => (u === "cm" ? v : v * 2.54);
+
+/** Height in feet and inches: 154 cm → { ft: 5, inch: 0.5 }. */
+export function feetInches(cm: number) {
+  let ft = Math.floor(cm / 30.48), inch = Math.round((cm / 2.54 - ft * 12) * 2) / 2;
+  if (inch >= 12) { ft++; inch -= 12; }
+  return { ft, inch };
+}
+export const fromFeetInches = (ft: number, inch: number) => (ft * 12 + inch) * 2.54;
+export const feetInchesText = (cm: number) => { const { ft, inch } = feetInches(cm); return `${ft} ft ${inch} in`; };
+
+/** How height is entered: cm, or feet and inches (separate from the other measurements). */
+export type HeightUnits = "cm" | "ftin";
