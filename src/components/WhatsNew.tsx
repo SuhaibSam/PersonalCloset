@@ -103,7 +103,38 @@ const ART: Record<NewArt, () => React.ReactElement> = {
   offline: ArtOffline,
   account: ArtAccount,
   limits: ArtLimits,
+  fields: ArtFields,
 };
+
+function ArtFields() {
+  const chip = (x: number, y: number, t: string) => (
+    <g transform={`translate(${x} ${y})`}><rect x="-42" y="-12" width="84" height="24" rx="12" fill="#fff" stroke={LINE} /><text y="4" textAnchor="middle" fontSize="10" fontWeight="600" fill={INK}>{t}</text></g>
+  );
+  return (
+    <svg viewBox="0 0 300 240" className="h-full w-full" aria-hidden="true">
+      {/* a watch */}
+      <g transform="translate(56 92)">
+        <rect x="-11" y="-48" width="22" height="96" rx="6" fill="#3b4a6b" />
+        <circle r="26" fill="#fff" stroke={INK} strokeWidth="4" />
+        <path d="M0 0 V-14 M0 0 L10 6" stroke={INK} strokeWidth="2.5" strokeLinecap="round" />
+      </g>
+      {chip(56, 176, "Case size")}
+      {/* a shoe */}
+      <g transform="translate(150 100)">
+        <path d="M-40 18 C-40 -6 -30 -22 -18 -22 C-10 -22 -6 -10 6 -6 C22 0 40 4 40 18 Z" fill={ROSE} />
+        <rect x="-42" y="16" width="84" height="8" rx="4" fill={INK} />
+      </g>
+      {chip(150, 176, "Shoe size")}
+      {/* a hijab */}
+      <g transform="translate(244 96)">
+        <path d="M0 -40 C-20 -40 -26 -22 -26 -6 C-26 6 -34 14 -38 24 Q0 40 38 24 C34 14 26 6 26 -6 C26 -22 20 -40 0 -40 Z" fill="#9dbbe8" />
+        <ellipse cx="0" cy="-10" rx="11" ry="15" fill="#fff" />
+      </g>
+      {chip(244, 176, "Fabric")}
+      <path d="M20 214 H280" stroke={LINE} strokeDasharray="4 6" />
+    </svg>
+  );
+}
 
 function ArtPoll() {
   const card = (x: number, fill: string, votes: number, win: boolean) => (

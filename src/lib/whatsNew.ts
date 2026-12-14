@@ -9,7 +9,7 @@
 // └─────────────────────────────────────────────────────────────────────────────────────┘
 
 /** The picture for each new thing (drawn in components/WhatsNew.tsx; add one for a new feature). */
-export type NewArt = "clearout" | "laundry" | "people" | "reminder" | "backup" | "widget" | "looks" | "feedback" | "dashboard" | "measure" | "poll" | "offline" | "account" | "limits";
+export type NewArt = "clearout" | "laundry" | "people" | "reminder" | "backup" | "widget" | "looks" | "feedback" | "dashboard" | "measure" | "poll" | "offline" | "account" | "limits" | "fields";
 
 export type NewThing = {
   title: string;
@@ -28,6 +28,19 @@ export type NewThing = {
 export type Update = { id: string; date: string; title: string; things: NewThing[] };
 
 export const UPDATES: Update[] = [
+  {
+    id: "2026-12-e",
+    date: "December 2026",
+    title: "Details that fit the piece",
+    things: [
+      {
+        title: "Details that fit the piece",
+        art: "fields",
+        fix: true,
+        body: "Watches, jewellery, shoes and bags no longer ask for a fabric or go in the wash. A watch has a case size, a ring a ring size, shoes a shoe size.",
+      },
+    ],
+  },
   {
     id: "2026-12-d",
     date: "December 2026",

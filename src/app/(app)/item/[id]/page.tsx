@@ -16,6 +16,7 @@ import { aiReadLabel, aiStatus } from "@/lib/ai";
 import { makeStudioCutout, saveStudioCutout } from "@/lib/redrawItem";
 import { ask } from "@/components/Ask";
 import { markClean, markDirty, washes } from "@/lib/laundry";
+import { detailsHint, itemFields } from "@/lib/itemFields";
 import { dayLabel } from "@/lib/events";
 import type { OutfitWear } from "@/lib/types";
 
@@ -66,6 +67,13 @@ export default function ItemPage() {
       </div>
     );
   }
+
+  // the details that make sense for this kind of piece (a watch has a case size, not a fabric);
+  // anything already filled in stays visible
+  const fields = itemFields(draft);
+  const showSize = Boolean(fields.size || draft.size);
+  const showPattern = fields.pattern || Boolean(draft.pattern);
+  const showWash = fields.wash || draft.wash_after === true || Boolean(item.in_wash_since);
 
   const mine = item.owner_id === session?.user.id;
   const set = (patch: Partial<Item>) => { setDraft({ ...draft, ...patch }); setSaved(false); };
@@ -330,15 +338,17 @@ export default function ItemPage() {
                 </div>
               </label>
             </div>
-            <div className="grid grid-cols-[1fr_7rem] gap-3">
+            <div className={showSize ? "grid grid-cols-[1fr_8rem] gap-3" : ""}>
               <label className="block">
                 <span className="mb-1 block text-sm font-medium">Brand</span>
                 <input className="field" placeholder="Optional" value={draft.brand ?? ""} onChange={(e) => set({ brand: e.target.value })} />
               </label>
-              <label className="block">
-                <span className="mb-1 block text-sm font-medium">Size</span>
-                <input className="field" value={draft.size ?? ""} onChange={(e) => set({ size: e.target.value })} />
-              </label>
+              {showSize && (
+                <label className="block">
+                  <span className="mb-1 block text-sm font-medium">{fields.size?.label ?? "Size"}</span>
+                  <input className="field" placeholder={fields.size?.placeholder ?? ""} value={draft.size ?? ""} onChange={(e) => set({ size: e.target.value })} />
+                </label>
+              )}
             </div>
 
             <div className="rounded-2xl bg-paper px-4">
@@ -346,32 +356,36 @@ export default function ItemPage() {
               <div className="border-t border-line/70">
                 <SwitchRow title="Only me" hint="Hidden from friends and your partner." checked={draft.is_private} onChange={(v) => set({ is_private: v })} />
               </div>
-              <div className="border-t border-line/70">
-                <SwitchRow title="Goes in the wash after wearing" hint="Then outfit ideas skip it until you mark it clean."
-                  checked={washes(draft)} onChange={(v) => set({ wash_after: v })} />
-              </div>
+              {showWash && (
+                <div className="border-t border-line/70">
+                  <SwitchRow title="Goes in the wash after wearing" hint="Then outfit ideas skip it until you mark it clean."
+                    checked={washes(draft)} onChange={(v) => set({ wash_after: v })} />
+                </div>
+              )}
             </div>
 
             <div className="rounded-2xl bg-paper px-4">
-              <Panel title="More details" hint="Fabric, pattern, style, seasons, tags, care and notes.">
+              <Panel title="More details" hint={detailsHint(fields, { pattern: showPattern })}>
                 <div className="space-y-4">
-                  {studioEnabled && (
+                  {studioEnabled && fields.scan && (
                     <div>
                       <input ref={labelRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={scanLabel} />
                       <button type="button" className="btn btn-ghost btn-sm" disabled={labelBusy} onClick={() => labelRef.current?.click()}>
-                        {labelBusy ? "Reading label…" : "Scan the label to fill these in"}
+                        {labelBusy ? "Reading label…" : fields.scan}
                       </button>
                     </div>
                   )}
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className={showPattern ? "grid grid-cols-2 gap-3" : ""}>
                     <label className="block">
-                      <span className="mb-1 block text-sm font-medium">Fabric</span>
-                      <input className="field" placeholder="e.g. 100% cotton" value={draft.material ?? ""} onChange={(e) => set({ material: e.target.value })} />
+                      <span className="mb-1 block text-sm font-medium">{fields.material.label}</span>
+                      <input className="field" placeholder={fields.material.placeholder} value={draft.material ?? ""} onChange={(e) => set({ material: e.target.value })} />
                     </label>
-                    <label className="block">
-                      <span className="mb-1 block text-sm font-medium">Pattern</span>
-                      <input className="field" placeholder="e.g. striped" value={draft.pattern ?? ""} onChange={(e) => set({ pattern: e.target.value })} />
-                    </label>
+                    {showPattern && (
+                      <label className="block">
+                        <span className="mb-1 block text-sm font-medium">Pattern</span>
+                        <input className="field" placeholder="Striped" value={draft.pattern ?? ""} onChange={(e) => set({ pattern: e.target.value })} />
+                      </label>
+                    )}
                   </div>
                   <label className="block">
                     <span className="mb-1 block text-sm font-medium">Style</span>
@@ -394,11 +408,11 @@ export default function ItemPage() {
                   </label>
                   <label className="block">
                     <span className="mb-1 block text-sm font-medium">Care</span>
-                    <input className="field" placeholder="e.g. Machine wash 30°C" value={draft.care ?? ""} onChange={(e) => set({ care: e.target.value })} />
+                    <input className="field" placeholder={fields.care} value={draft.care ?? ""} onChange={(e) => set({ care: e.target.value })} />
                   </label>
                   <label className="block">
                     <span className="mb-1 block text-sm font-medium">Notes</span>
-                    <textarea className="field min-h-20" value={draft.notes} onChange={(e) => set({ notes: e.target.value })} placeholder="Where it's from, how it fits…" />
+                    <textarea className="field min-h-20" value={draft.notes} onChange={(e) => set({ notes: e.target.value })} placeholder={fields.notes} />
                   </label>
                 </div>
               </Panel>
@@ -418,7 +432,7 @@ export default function ItemPage() {
             <p className="mt-2 capitalize text-mute">{[categoryLabel(item.category), item.color, item.seasons.join(" / ")].filter(Boolean).join(", ")}</p>
             {item.tags.length > 0 && <p className="mt-3 flex flex-wrap gap-1.5">{item.tags.map((t) => <span key={t} className="chip">{t}</span>)}</p>}
             <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-              {([["Size", item.size], ["Fabric", item.material], ["Pattern", item.pattern], ["Style", item.formality], ["Care", item.care]] as const)
+              {([[itemFields(item).size?.label ?? "Size", item.size], [itemFields(item).material.label, item.material], ["Pattern", item.pattern], ["Style", item.formality], ["Care", item.care]] as const)
                 .filter(([, v]) => v).map(([k, v]) => (<Fragment key={k}><dt className="text-mute">{k}</dt><dd>{v}</dd></Fragment>))}
             </dl>
             {item.notes && <p className="mt-4 whitespace-pre-wrap">{item.notes}</p>}
