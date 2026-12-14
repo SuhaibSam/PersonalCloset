@@ -4,7 +4,7 @@
 
 When an update adds or changes something people can see or use:
 
-1. Add an entry at the **top** of `UPDATES` in `src/lib/whatsNew.ts`, with a new `id` (for example `2027-01-a`), the month, a short title, and one item per feature. Each item gets a plain-language explanation, plus a "Show me" link (`go`) if the feature has a page. Mark features that are only in the Android app with `android: true`. Each item also needs a picture (`art`): draw it in `src/components/WhatsNew.tsx` in the same style as the tour's drawings. "What's new" is a full-screen, swipeable illustrated tour like the welcome tour, not a list.
+1. Add an entry at the **top** of `UPDATES` in `src/lib/whatsNew.ts`, with a new `id` (for example `2027-01-a`), the month, a short title, and one item per feature. Each item gets a plain-language explanation, plus a "Show me" link (`go`) if the feature has a page. Mark features that are only in the Android app with `android: true`, and bug fixes with `fix: true` (they show as "Fixed", and an update with only fixes opens as "Fixed in HangTag"). Each item also needs a picture (`art`): draw it in `src/components/WhatsNew.tsx` in the same style as the tour's drawings. "What's new" is a full-screen, swipeable illustrated tour like the welcome tour, not a list.
 2. If it's a big feature, also add it to the tour in `src/components/Guide.tsx`: a new step, or a line in the last step's list.
 
 Everyone who hasn't seen the newest entry gets "What's new" once, the next time they open the app. New members get the tour instead, which covers everything. You can always open both from Me.

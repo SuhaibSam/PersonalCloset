@@ -39,11 +39,15 @@ export function WhatsNew({ uid, auto, owner = false }: { uid: string; auto: bool
   const native = isNativeApp();
   const go = (href: string) => { close(); router.push(href); };
 
+  // new features and fixes are told apart: an update with only fixes is "Fixed in HangTag"
+  const fixes = things.filter((t) => t.fix).length, news = things.length - fixes;
+  const count = (n: number, one: string, many: string) => (n === 1 ? `one ${one}` : `${n} ${many}`);
+  const summary = [news && count(news, "new thing", "new things"), fixes && count(fixes, "fix", "fixes")].filter(Boolean).join(" and ");
   const steps: TourStep[] = [
     {
-      title: "What's new in HangTag",
-      body: things.length === 1 ? `${updates[0].date}: one new thing. Here's a quick look.` : `${updates[0].date}: ${things.length} new things. Here's a quick look at each one.`,
-      art: ArtNew,
+      title: news ? (fixes ? "What's new and fixed" : "What's new in HangTag") : "Fixed in HangTag",
+      body: `${updates[0].date}: ${summary}. Here's a quick look${things.length > 1 ? " at each one" : ""}.`,
+      art: news ? ArtNew : ArtFixed,
     },
     ...things.map((t): TourStep => ({
       title: t.title,
@@ -72,9 +76,10 @@ function pick(seen: string | null, open: "auto" | "all") {
 }
 
 function Extra({ t, native, onGo }: { t: NewThing; native: boolean; onGo: (href: string) => void }) {
-  if (!t.go && !(t.android && !native)) return null;
+  if (!t.go && !t.fix && !(t.android && !native)) return null;
   return (
     <div className="mt-4 flex flex-wrap items-center gap-2">
+      {t.fix && <span className="rounded-full bg-ok-soft px-2.5 py-1 text-xs font-semibold text-ink">Fixed</span>}
       {t.go && <button className="btn btn-ghost btn-sm" onClick={() => onGo(t.go!.href)}>{t.go.label ?? "Open it"}</button>}
       {t.android && !native && <span className="rounded-full bg-info-soft px-2.5 py-1 text-xs font-medium text-ink">In the Android app</span>}
     </div>
@@ -167,6 +172,28 @@ function ArtDashboard() {
           </g>
         ))}
       </g>
+    </svg>
+  );
+}
+
+function ArtFixed() {
+  return (
+    <svg viewBox="0 0 300 240" className="h-full w-full" aria-hidden="true">
+      <path d="M40 44 Q150 70 260 44" fill="none" stroke={MANILA_D} strokeWidth="1.5" />
+      <g className="motion-safe:animate-[guide-swing_3.2s_ease-in-out_infinite]" style={{ transformOrigin: "150px 58px" }}>
+        <line x1="150" y1="58" x2="150" y2="86" stroke={MANILA_D} strokeWidth="1.5" />
+        <path d="M150 80 L196 116 V196 a6 6 0 0 1 -6 6 H110 a6 6 0 0 1 -6 -6 V116 Z" fill={MANILA} stroke={MANILA_D} strokeWidth="2" strokeLinejoin="round" />
+        <circle cx="150" cy="110" r="7" fill="#fff" stroke={MANILA_D} strokeWidth="2" />
+        <text x="150" y="160" textAnchor="middle" fontFamily="var(--font-display)" fontWeight="800" fontSize="24" fill={INK}>Fixed</text>
+        <text x="150" y="180" textAnchor="middle" fontSize="10.5" fill={MUTE}>in HangTag</text>
+      </g>
+      {/* a needle and thread: mended */}
+      <g transform="translate(222 132) rotate(35)">
+        <rect x="-3" y="-46" width="6" height="70" rx="3" fill="#c3c7d1" />
+        <ellipse cx="0" cy="-38" rx="1.6" ry="5" fill="#fff" />
+      </g>
+      <path d="M208 98 C 240 80, 262 120, 236 140 S 214 190, 248 204" fill="none" stroke={ROSE} strokeWidth="2.5" strokeLinecap="round" />
+      <path d="M58 150 l6 6 l12 -14" fill="none" stroke="#1e6b3a" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }

@@ -3,7 +3,8 @@
 // ┌─────────────────────────────────────────────────────────────────────────────────────┐
 // │ EVERY UPDATE THAT ADDS OR CHANGES SOMETHING PEOPLE CAN SEE: add an entry at the TOP │
 // │ of UPDATES, with a new id. Everyone who hasn't seen it gets it once, on their next  │
-// │ visit, as an illustrated tour. Give each thing a picture (art). Big features: also  │
+// │ visit, as an illustrated tour. Give each thing a picture (art). Mark bug fixes with │
+// │ fix: true (shown as "Fixed", not "New"). Big features: also                         │
 // │ add them to the welcome tour (components/Guide.tsx).                                │
 // └─────────────────────────────────────────────────────────────────────────────────────┘
 
@@ -20,6 +21,8 @@ export type NewThing = {
   android?: boolean;
   /** Only shown to the site owner (e.g. admin tools). */
   owner?: boolean;
+  /** A fix to something that already existed, not a new feature: shown as "Fixed". */
+  fix?: boolean;
 };
 
 export type Update = { id: string; date: string; title: string; things: NewThing[] };
@@ -33,6 +36,7 @@ export const UPDATES: Update[] = [
       {
         title: "Your measurements stay as you type them",
         art: "measure",
+        fix: true,
         body: "36 inches now stays 36, and units no longer switch while you type. Height can be in cm or feet, separate from the rest. If a number looks mixed up, HangTag offers to fix it.",
         go: { label: "Check my measurements", href: "/settings" },
       },
