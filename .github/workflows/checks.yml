@@ -1,0 +1,57 @@
+# Automatic checks: run on every upload. If any fails, Vercel doesn't publish that version
+# (scripts/wait-for-checks.mjs), so the live site keeps the last good one, and the admin
+# dashboard and your evening alert say so. Nothing to set up: GitHub runs this by itself.
+name: Checks
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      - name: Install
+        run: npm ci
+      - name: 1. Types
+        run: npx tsc --noEmit
+      - name: 2. Lint
+        run: |
+          npm install --no-save --no-audit --no-fund eslint@9 typescript-eslint@8 eslint-plugin-react-hooks@7
+          npx eslint -c tests/eslint.config.mjs src
+      - name: 3. Units
+        run: node --experimental-strip-types --test tests/units.test.ts
+      - name: 4. Build
+        run: npm run build
+        env:
+          NEXT_TELEMETRY_DISABLED: "1"
+      - name: 5. Database security
+        run: |
+          psql -v ON_ERROR_STOP=1 -q -f tests/sql/supabase_stub.sql
+          psql -v ON_ERROR_STOP=1 -q -f supabase/schema.sql
+          psql -v ON_ERROR_STOP=1 -q -f supabase/schema.sql
+          psql -v ON_ERROR_STOP=1 -q -f tests/sql/security.sql
