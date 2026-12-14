@@ -1,5 +1,6 @@
 "use client";
 
+import { swatch } from "@/lib/colourNames";
 import Link from "next/link";
 import type { Item } from "@/lib/types";
 
@@ -39,7 +40,7 @@ export function GarmentCard({ item, url, href, onClick, selected, compact, selec
       {!compact && (
         <div className="mt-2 flex">
           <span className="hangtag inline-flex max-w-full items-center gap-1.5 text-[0.82rem] font-medium">
-            {item.color_hex && <span className="h-2.5 w-2.5 shrink-0 rounded-full ring-1 ring-black/10 dark:ring-white/25" style={{ background: item.color_hex }} />}
+            {swatch(item) && <span className="h-2.5 w-2.5 shrink-0 rounded-full ring-1 ring-black/15 dark:ring-2 dark:ring-white/45" style={{ background: swatch(item)! }} />}
             <span className="truncate">{item.name || "Untitled"}</span>
           </span>
         </div>

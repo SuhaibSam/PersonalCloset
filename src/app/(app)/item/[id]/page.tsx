@@ -1,5 +1,6 @@
 "use client";
 
+import { coloursFromName, swatch } from "@/lib/colourNames";
 import { removePhotos, uploadPhoto } from "@/lib/photos";
 import { Picker } from "@/components/Picker";
 import { localDay, markWorn, unmarkWorn } from "@/lib/wear";
@@ -83,6 +84,8 @@ export default function ItemPage() {
     setSaving(true); setError("");
     const { error } = await supabase().from("items").update({
       name: next.name, category: next.category, color: next.color, seasons: next.seasons,
+      // a colour name we know decides the dot everywhere; otherwise keep the colour from the photo
+      color_hex: coloursFromName(next.color)?.[0] ?? next.color_hex,
       tags: next.tags, notes: next.notes, is_private: next.is_private, favorite: next.favorite, use_studio: next.use_studio,
       brand: next.brand?.trim() || null, size: next.size?.trim() || null, material: next.material?.trim() || null,
       pattern: next.pattern?.trim() || null, formality: next.formality || null, care: next.care?.trim() || null,
@@ -333,7 +336,7 @@ export default function ItemPage() {
               <label className="block">
                 <span className="mb-1 block text-sm font-medium">Colour</span>
                 <div className="flex items-center gap-2">
-                  <span className="h-6 w-6 shrink-0 rounded-full ring-1 ring-black/10 dark:ring-white/25" style={{ background: item.color_hex ?? "#ccc" }} />
+                  <span className="h-6 w-6 shrink-0 rounded-full ring-1 ring-black/15 dark:ring-2 dark:ring-white/45" style={{ background: swatch(draft) ?? "#ccc" }} title={draft.color ?? ""} aria-hidden="true" />
                   <input className="field" value={draft.color ?? ""} onChange={(e) => set({ color: e.target.value })} />
                 </div>
               </label>

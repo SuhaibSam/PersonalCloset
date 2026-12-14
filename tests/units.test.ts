@@ -2,6 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { feetInches, fromFeetInches, fromUnit, toUnit } from "../src/lib/body.ts";
+import { coloursFromName, swatch } from "../src/lib/colourNames.ts";
 
 test("inches come back exactly as typed", () => {
   for (let t = 5; t <= 70; t = Math.round((t + 0.05) * 100) / 100) {
@@ -23,4 +24,14 @@ test("older saved numbers show cleanly", () => {
 test("feet and inches", () => {
   assert.deepEqual(feetInches(154), { ft: 5, inch: 0.5 });
   assert.equal(Math.round(fromFeetInches(5, 1) * 10) / 10, 154.9);
+});
+
+test("colour dots follow the colour's name", () => {
+  assert.deepEqual(coloursFromName("Black"), ["#111111"]);
+  assert.deepEqual(coloursFromName("mustard yellow"), coloursFromName("mustard"));
+  assert.deepEqual(coloursFromName("emerald green"), coloursFromName("emerald"));
+  assert.equal(coloursFromName("black and white")?.length, 2);
+  assert.match(swatch({ color: "navy/white" }) ?? "", /^linear-gradient/);
+  assert.equal(swatch({ color: "floral print", color_hex: "#abcdef" }), "#abcdef");
+  assert.equal(swatch({ color: null, color_hex: null }), null);
 });
