@@ -1,0 +1,61 @@
+# Site-down alerts: every 15 minutes GitHub checks that HangTag answers (website and database).
+#  - Not answering (three tries over about a minute): this check fails, and GitHub emails you.
+#  - Answering again after it failed: your phone gets "HangTag is back up, it was down for …".
+# The admin dashboard shows the last day of checks.
+#
+# Set up once, in GitHub → the repository → Settings → Secrets and variables → Actions:
+#   Secrets:   CRON_SECRET  (the same value as CRON_SECRET in Vercel)
+#   Variables: SITE_URL     (optional; https://personalcloset.vercel.app when not set)
+# Notes: GitHub can start scheduled checks a few minutes late when it's busy, and it pauses them
+# if the repository has had no changes for 60 days (re-enable in the Actions tab).
+name: Uptime
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: uptime
+  cancel-in-progress: false
+
+jobs:
+  ping:
+    name: Uptime
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      SITE_URL: ${{ vars.SITE_URL || 'https://personalcloset.vercel.app' }}
+    steps:
+      - name: Is HangTag answering?
+        id: ping
+        run: |
+          for try in 1 2 3; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$SITE_URL/api/health/ping" || true)
+            echo "Try $try: $code"
+            if [ "$code" = "200" ]; then echo "up=yes" >> "$GITHUB_OUTPUT"; exit 0; fi
+            sleep 20
+          done
+          echo "::error::HangTag isn't answering ($SITE_URL/api/health/ping gave $code)."
+          exit 1
+
+      - name: Back up after being down? Tell the owner
+        if: steps.ping.outputs.up == 'yes'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          # the checks before this one, newest first: if they failed, find when the failures began
+          runs=$(gh api "repos/${{ github.repository }}/actions/workflows/uptime.yml/runs?per_page=100&status=completed" \
+            --jq '[.workflow_runs[] | select(.id != ${{ github.run_id }}) | select(.conclusion == "success" or .conclusion == "failure") | {c: .conclusion, t: .created_at}]')
+          since=$(echo "$runs" | jq -r 'if (.[0].c // "") != "failure" then "" else (([.[] | .c] | index("success")) as $i | (if $i == null then .[-1].t else .[$i - 1].t end)) end')
+          if [ -z "$since" ]; then echo "Up, as before."; exit 0; fi
+          echo "Back up. Down since $since."
+          if [ -z "$CRON_SECRET" ]; then echo "::warning::Add CRON_SECRET to the repository's Actions secrets to get a notification."; exit 0; fi
+          curl -s --max-time 20 -X POST "$SITE_URL/api/uptime" \
+            -H "authorization: Bearer $CRON_SECRET" -H "content-type: application/json" \
+            -d "{\"down_since\": \"$since\", \"back_at\": \"$(date -u +%Y-%m-%dT%H:%M:%SZ)\"}" || true
