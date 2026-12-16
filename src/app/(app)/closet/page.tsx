@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { BulkEdit } from "@/components/BulkEdit";
 import { ClosetBrowser } from "@/components/ClosetBrowser";
 import { markClean } from "@/lib/laundry";
 import { Empty, PageTitle, Spinner } from "@/components/ui";
@@ -24,6 +25,7 @@ export default function ClosetPage() {
   const [ai, setAi] = useState<AiStatus>(() => cachedAiStatus() ?? { enabled: false });
   const [run, setRun] = useState<Run | null>(null);
   const shown = useRef<Item[]>([]);
+  const [editing, setEditing] = useState(false);
 
   useEffect(() => {
     if (!session) return;
@@ -154,12 +156,18 @@ export default function ClosetPage() {
                 <button className="btn btn-on-ink btn-sm" onClick={() => setSelected(new Set(shown.current.map((i) => i.id)))}>Select all</button>
                 {count > 0 && <button className="btn btn-on-ink btn-sm" onClick={() => setSelected(new Set())}>Clear</button>}
               </div>
+              <button className="btn bg-paper text-ink hover:bg-manila hover:text-on-manila" disabled={!count} onClick={() => setEditing(true)}>Edit {count || ""}</button>
               {ai.enabled ? (
                 <button className="btn bg-paper text-ink hover:bg-manila hover:text-on-manila" disabled={!count} onClick={redrawSelected}>
                   Redraw {count || ""} {count > 0 && <span className="font-normal text-mute">≈ {cost.toFixed(cost < 10 ? 2 : 0)} AED</span>}
                 </button>
               ) : (
                 <span className="text-sm text-on-ink/70">AI redraw isn&apos;t available right now.</span>
+              )}
+              {editing && items && session && (
+                <BulkEdit items={items.filter((i) => selected.has(i.id))} uid={session.user.id} onClose={() => setEditing(false)}
+                  onChanged={(ids, patch) => setItems((list) => list?.map((i) => (ids.includes(i.id) ? { ...i, ...patch } : i)) ?? list)}
+                  onDeleted={(ids) => { setItems((list) => list?.filter((i) => !ids.includes(i.id)) ?? list); setSelected(new Set()); }} />
               )}
               {left !== null && count > 0 && cost > left && (
                 <p className="w-full text-sm text-on-ink-warn">That's more than this month's remaining budget (about {left.toFixed(0)} AED). Redrawing stops when it runs out.</p>

@@ -94,11 +94,68 @@ set role authenticated;
 select pg_temp.hidden($$select * from public.items where owner_id = 'aaaaaaaa-0000-0000-0000-000000000001'$$, 'a member without an invite seeing a friend''s closet');
 reset role;
 
+-- ── Recently deleted, wear log, selfies, speed report (December 2026)
+reset role;
+insert into public.wear_selfies(owner_id, day, path) values ('aaaaaaaa-0000-0000-0000-000000000001', current_date, 'aaaaaaaa-0000-0000-0000-000000000001/selfies/1.jpg');
+insert into public.web_vitals(page, metric, value, device) values ('/today', 'LCP', 1200, 'phone');
+select set_config('request.jwt.sub', 'bbbbbbbb-0000-0000-0000-000000000002', false);
+set role authenticated;
+-- a friend (B) can't bin, restore or delete A's shared shirt for good
+select public.bin_put('item', array['11111111-0000-0000-0000-000000000002']::uuid[]);
+select public.bin_purge('item', array['11111111-0000-0000-0000-000000000002']::uuid[]);
+reset role;
+do $$ begin
+  if (select deleted_at from public.items where id = '11111111-0000-0000-0000-000000000002') is not null then raise exception 'SECURITY CHECK FAILED: a friend binned someone else''s piece'; end if;
+end $$;
+set role authenticated;
+select pg_temp.denied($$update public.items set deleted_at = now() where id = '11111111-0000-0000-0000-000000000002'$$, 'a friend binning a piece directly');
+select pg_temp.denied($$insert into public.wear_log(owner_id, item_id, day) values ('aaaaaaaa-0000-0000-0000-000000000001', '11111111-0000-0000-0000-000000000002', current_date)$$, 'writing someone''s wear log');
+select public.log_wear(array['11111111-0000-0000-0000-000000000002']::uuid[], current_date, true);
+select pg_temp.hidden($$select * from public.wear_log$$, 'logging a wear on someone else''s piece');
+select pg_temp.hidden($$select * from public.wear_selfies$$, 'seeing someone''s selfies');
+select pg_temp.denied($$insert into public.wear_selfies(owner_id, day, path) values ('aaaaaaaa-0000-0000-0000-000000000001', current_date, 'aaaaaaaa-0000-0000-0000-000000000001/selfies/x.jpg')$$, 'adding a selfie to someone else''s lookbook');
+select pg_temp.denied($$insert into public.wear_selfies(day, path) values (current_date, 'aaaaaaaa-0000-0000-0000-000000000001/selfies/x.jpg')$$, 'listing someone else''s photo as your selfie');
+select pg_temp.denied($$insert into public.wear_selfies(day, path) values (current_date, 'bbbbbbbb-0000-0000-0000-000000000002/1.png')$$, 'a selfie outside the selfies folder');
+select pg_temp.denied($$delete from public.wear_selfies$$, 'deleting someone''s selfies');
+do $$ begin
+  if public.can_read_photo('bbbbbbbb-0000-0000-0000-000000000002', 'aaaaaaaa-0000-0000-0000-000000000001/selfies/1.jpg') then raise exception 'SECURITY CHECK FAILED: a friend can open a selfie'; end if;
+end $$;
+select pg_temp.hidden($$select * from public.web_vitals$$, 'reading speed measurements');
+select pg_temp.denied($$insert into public.web_vitals(page, metric, value, device) values ('/x', 'LCP', 1, 'phone')$$, 'writing speed measurements past the server');
+select pg_temp.denied($$select public.speed_report(7)$$, 'reading the speed report');
+reset role;
+-- A bins the shirt: friends stop seeing it and its photo, and can't bring it back
+select set_config('request.jwt.sub', 'aaaaaaaa-0000-0000-0000-000000000001', false);
+set role authenticated;
+do $$ begin
+  if public.bin_put('item', array['11111111-0000-0000-0000-000000000002']::uuid[]) <> 1 then raise exception 'CHECK FAILED: binning your own piece'; end if;
+end $$;
+reset role;
+select set_config('request.jwt.sub', 'bbbbbbbb-0000-0000-0000-000000000002', false);
+set role authenticated;
+select pg_temp.hidden($$select * from public.items where id = '11111111-0000-0000-0000-000000000002'$$, 'a friend seeing a deleted piece');
+select pg_temp.hidden($$select * from jsonb_array_elements(public.bin_list() -> 'items')$$, 'a friend seeing someone''s Recently deleted');
+select public.bin_restore('item', array['11111111-0000-0000-0000-000000000002']::uuid[]);
+do $$ begin
+  if public.can_read_photo('bbbbbbbb-0000-0000-0000-000000000002', 'aaaaaaaa-0000-0000-0000-000000000001/2.png') then raise exception 'SECURITY CHECK FAILED: a deleted piece''s photo is still visible'; end if;
+end $$;
+reset role;
+do $$ begin
+  if (select deleted_at from public.items where id = '11111111-0000-0000-0000-000000000002') is null then raise exception 'SECURITY CHECK FAILED: a friend restored someone else''s piece'; end if;
+end $$;
+select set_config('request.jwt.sub', 'aaaaaaaa-0000-0000-0000-000000000001', false);
+set role authenticated;
+select public.bin_restore('item', array['11111111-0000-0000-0000-000000000002']::uuid[]);
+reset role;
+
 -- ── signed out
 set role anon;
 select pg_temp.hidden($$select * from public.items$$, 'signed out: seeing clothes');
 select pg_temp.hidden($$select * from public.profiles where can_invite$$, 'signed out: finding the owner');
 select pg_temp.hidden($$select * from public.feedback$$, 'signed out: reading feedback');
+select pg_temp.hidden($$select * from public.wear_selfies$$, 'signed out: seeing selfies');
+select pg_temp.denied($$select public.bin_list()$$, 'signed out: reading Recently deleted');
+select pg_temp.denied($$insert into public.web_vitals(page, metric, value, device) values ('/x', 'LCP', 1, 'phone')$$, 'signed out: writing speed measurements');
 reset role;
 
 \echo 'All database security checks passed.'

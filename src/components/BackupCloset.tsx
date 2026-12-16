@@ -40,8 +40,9 @@ export function BackupCloset({ bare = false }: { bare?: boolean } = {}) {
       const designs = (designRows ?? []) as Design[];
 
       const { data: wearRows } = await db.from("outfit_wears").select("*").eq("owner_id", uid).order("day");
+      const { data: selfies } = await db.from("wear_selfies").select("id, day, title, path").order("day"); // none yet, or the table isn't there: fine
       const files: Record<string, Uint8Array | [Uint8Array, { level: 0 }]> = {};
-      const { jobs, itemFolders, designFolders } = photoJobs(list, designs, originals);
+      const { jobs, itemFolders, designFolders } = photoJobs(list, designs, originals, selfies ?? []);
       setProgress({ done: 0, total: jobs.length });
 
       const urls = await signedUrls(jobs.map((j) => j.path));

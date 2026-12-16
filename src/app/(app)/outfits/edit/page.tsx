@@ -7,6 +7,7 @@ import { localDay } from "@/lib/wear";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { ClosetBrowser } from "@/components/ClosetBrowser";
+import { FinishLook } from "@/components/FinishLook";
 import { OutfitBoard, slotFor } from "@/components/OutfitBoard";
 import { ErrorNote, Panel, Spinner } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
@@ -36,6 +37,7 @@ function Editor() {
   // avatar add-on: show the outfit as a "look" on an invisible mannequin, or the free-arrange board
   const [view, setView] = useState<"avatar" | "board">(AVATAR_ENABLED ? "avatar" : "board");
   const [avatarOpts, setAvatarOpts] = useState<OutfitAvatarOptions>({});
+  const [finishing, setFinishing] = useState(false);
 
   useEffect(() => {
     (async () => {
@@ -175,12 +177,22 @@ function Editor() {
               </Panel>
             </div>
           )}
+          {layout.length >= 2 && (
+            <button className="btn btn-ghost w-full justify-center" onClick={() => setFinishing(true)}>Finish the look</button>
+          )}
+          {finishing && (
+            <FinishLook outfit={layout.map((l) => all[l.item_id]).filter(Boolean)} pool={source === "mine" && forPartner ? mine : theirs}
+              onClose={() => setFinishing(false)}
+              onAdd={(item) => { if (!selectedIds.has(item.id)) toggle(item); }} />
+          )}
           {!forPartner && <RepeatWarning repeats={repeated} />}
           {(() => {
             const washing = layout.map((l) => all[l.item_id]).filter((i) => i?.in_wash_since);
-            return washing.length > 0 && (
+            const away = layout.map((l) => all[l.item_id]).filter((i) => i?.stored_at);
+            return (washing.length > 0 || away.length > 0) && (
               <p className="rounded-2xl bg-info-soft px-4 py-3 text-sm">
-                {washing.map((i) => i.name).join(" and ")} {washing.length === 1 ? "is" : "are"} in the wash right now.
+                {washing.length > 0 && `${washing.map((i) => i.name).join(" and ")} ${washing.length === 1 ? "is" : "are"} in the wash right now. `}
+                {away.length > 0 && `${away.map((i) => i.name).join(" and ")} ${away.length === 1 ? "is" : "are"} in storage.`}
               </p>
             );
           })()}

@@ -104,7 +104,188 @@ const ART: Record<NewArt, () => React.ReactElement> = {
   account: ArtAccount,
   limits: ArtLimits,
   fields: ArtFields,
+  wrapped: ArtWrapped,
+  finish: ArtFinish,
+  storage: ArtStorage,
+  selfie: ArtSelfie,
+  bin: ArtBin,
+  bulk: ArtBulk,
+  uptime: ArtUptime,
+  speed: ArtSpeed,
 };
+
+function ArtWrapped() {
+  return (
+    <svg viewBox="0 0 300 240" className="h-full w-full" aria-hidden="true">
+      {/* two story cards fanned behind the front one */}
+      <rect x="44" y="34" width="110" height="180" rx="16" fill={COBALT} transform="rotate(-8 99 124)" />
+      <rect x="146" y="34" width="110" height="180" rx="16" fill={MANILA} transform="rotate(8 201 124)" />
+      <rect x="95" y="22" width="110" height="196" rx="16" fill={INK} />
+      <g transform="translate(150 66)">
+        <path d="M-34 0 L-20 -16 H34 V16 H-20 Z" fill={MANILA} stroke={MANILA_D} strokeWidth="2" />
+        <circle cx="-19" cy="0" r="3.5" fill={MANILA_D} />
+        <text x="8" y="5" textAnchor="middle" fontSize="13" fontWeight="800" fill={INK}>2026</text>
+      </g>
+      <text x="150" y="128" textAnchor="middle" fontSize="40" fontWeight="800" fill="#fff">212</text>
+      <text x="150" y="146" textAnchor="middle" fontSize="10" fill="#c3c8d4">days dressed</text>
+      <g transform="translate(110 168)">
+        {[COBALT, ROSE, MANILA, "#fff"].map((c, k) => <rect key={k} x={k * 20} width="20" height="22" fill={c} />)}
+        <rect width="80" height="22" fill="none" stroke="rgba(255,255,255,.5)" />
+      </g>
+      {[0, 1, 2, 3, 4].map((k) => <rect key={k} x={104 + k * 19} y="30" width="15" height="3" rx="1.5" fill={k < 2 ? "#fff" : "rgba(255,255,255,.3)"} />)}
+    </svg>
+  );
+}
+
+function ArtFinish() {
+  const add = (x: number, y: number) => <g transform={`translate(${x} ${y})`}><circle r="11" fill={COBALT} /><path d="M-5 0 H5 M0 -5 V5" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" /></g>;
+  return (
+    <svg viewBox="0 0 300 240" className="h-full w-full" aria-hidden="true">
+      <rect x="30" y="20" width="120" height="200" rx="16" fill="#fff" stroke={LINE} strokeWidth="1.5" />
+      <g transform="translate(90 78)"><Tee x={0} y={0} s={0.95} fill="#2f8f6b" /></g>
+      <g transform="translate(90 140)"><Trousers x={0} y={0} s={0.75} fill={INK} /></g>
+      {/* suggestions */}
+      {[
+        { y: 30, label: "Black heels", el: <path d="M-16 6 C-16 -4 -10 -10 -4 -10 C0 -10 2 -4 8 -2 C14 0 18 2 18 6 Z" fill={INK} /> },
+        { y: 92, label: "Green bag", el: <g><path d="M-8 -6 a8 8 0 0 1 16 0" fill="none" stroke="#2f8f6b" strokeWidth="3" /><rect x="-14" y="-6" width="28" height="20" rx="4" fill="#2f8f6b" /></g> },
+        { y: 154, label: "Gold hoops", el: <g fill="none" stroke={MANILA_D} strokeWidth="3"><circle cx="-6" r="7" /><circle cx="8" r="7" /></g> },
+      ].map((s) => (
+        <g key={s.label} transform={`translate(166 ${s.y})`}>
+          <rect width="116" height="52" rx="12" fill="#fff" stroke={LINE} />
+          <g transform="translate(26 26)">{s.el}</g>
+          <text x="50" y="30" fontSize="10" fontWeight="600" fill={INK}>{s.label}</text>
+          {add(100, -2)}
+        </g>
+      ))}
+    </svg>
+  );
+}
+
+function ArtStorage() {
+  return (
+    <svg viewBox="0 0 300 240" className="h-full w-full" aria-hidden="true">
+      {/* a storage box */}
+      <g transform="translate(92 150)">
+        <path d="M-62 -30 H62 L54 60 H-54 Z" fill="#c9b48a" />
+        <rect x="-68" y="-44" width="136" height="18" rx="5" fill={MANILA_D} />
+        <rect x="-22" y="0" width="44" height="22" rx="4" fill="#fff" /><text y="15" textAnchor="middle" fontSize="8.5" fontWeight="700" fill={INK}>Winter</text>
+      </g>
+      <g transform="translate(92 74)"><path d="M-30 -24 L-12 -32 Q0 -24 12 -32 L30 -24 L38 6 L24 10 L24 40 L-24 40 L-24 10 L-38 6 Z" fill="#3b4a6b" /></g>
+      <path d="M92 108 v8" stroke={MUTE} strokeWidth="2" strokeDasharray="3 3" />
+      {/* card with badge */}
+      <g transform="translate(220 112)">
+        <rect x="-56" y="-86" width="112" height="164" rx="14" fill="#fff" stroke={LINE} strokeWidth="1.5" />
+        <g transform="translate(0 -10)"><Tee x={0} y={0} s={0.85} fill={ROSE} /></g>
+        <rect x="-44" y="-78" width="62" height="18" rx="9" fill="#eceef1" /><text x="-13" y="-66" textAnchor="middle" fontSize="8.5" fontWeight="600" fill={INK}>In storage</text>
+        <rect x="-40" y="50" width="80" height="8" rx="4" fill={LINE} />
+      </g>
+    </svg>
+  );
+}
+
+function ArtSelfie() {
+  return (
+    <svg viewBox="0 0 300 240" className="h-full w-full" aria-hidden="true">
+      {/* a mirror */}
+      <rect x="40" y="18" width="110" height="204" rx="55" fill="#eef3fb" stroke="#c3c8d4" strokeWidth="4" />
+      <circle cx="95" cy="66" r="15" fill="#d9b99b" />
+      <path d="M95 50 c-12 0 -18 8 -18 16 c0 8 -6 14 -8 20 q26 10 52 0 c-2 -6 -8 -12 -8 -20 c0 -8 -6 -16 -18 -16 z" fill="#9dbbe8" />
+      <g transform="translate(95 120)"><Tee x={0} y={0} s={0.8} fill={COBALT} /></g>
+      <g transform="translate(95 168)"><Trousers x={0} y={0} s={0.6} fill="#c9b48a" /></g>
+      {/* lookbook grid */}
+      <g transform="translate(176 38)">
+        {[0, 1, 2, 3, 4, 5].map((k) => (
+          <rect key={k} x={(k % 2) * 50} y={Math.floor(k / 2) * 58} width="44" height="52" rx="8" fill={[COBALT, ROSE, MANILA, "#3b4a6b", "#9dbbe8", "#c9b48a"][k]} opacity={k ? 0.85 : 1} />
+        ))}
+        <g transform="translate(94 -4)"><circle r="12" fill={INK} /><path d="M-4 -1 v-2 a4 4 0 0 1 8 0 v2 M-6 -1 h12 v8 h-12 z" fill="none" stroke="#fff" strokeWidth="1.8" strokeLinejoin="round" /></g>
+      </g>
+    </svg>
+  );
+}
+
+function ArtBin() {
+  return (
+    <svg viewBox="0 0 300 240" className="h-full w-full" aria-hidden="true">
+      <g transform="translate(96 140)">
+        <rect x="-40" y="-50" width="80" height="100" rx="10" fill="#fff" stroke={INK} strokeWidth="3.5" />
+        <path d="M-50 -60 H50 M-14 -60 v-10 h28 v10" fill="none" stroke={INK} strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
+        <g transform="translate(0 -6)"><Tee x={0} y={0} s={0.7} fill={ROSE} /></g>
+        <text y="34" textAnchor="middle" fontSize="9" fill={MUTE}>30 days</text>
+      </g>
+      {/* coming back out */}
+      <path d="M150 112 C176 64 206 56 226 70" fill="none" stroke={COBALT} strokeWidth="3.5" strokeLinecap="round" strokeDasharray="1 8" />
+      <path d="M220 60 l10 10 l-13 4" fill="none" stroke={COBALT} strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
+      <g transform="translate(234 136)">
+        <rect x="-44" y="-56" width="88" height="112" rx="14" fill="#fff" stroke={LINE} strokeWidth="1.5" />
+        <g transform="translate(0 -6)"><Tee x={0} y={0} s={0.8} fill={ROSE} /></g>
+        <rect x="-32" y="30" width="64" height="18" rx="9" fill={INK} /><text y="42" textAnchor="middle" fontSize="8.5" fontWeight="600" fill="#fff">Restore</text>
+      </g>
+    </svg>
+  );
+}
+
+function ArtBulk() {
+  const tick = (x: number, y: number) => <g transform={`translate(${x} ${y})`}><circle r="10" fill={COBALT} /><path d="M-4 0 l3 3 l5.5 -6" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" /></g>;
+  return (
+    <svg viewBox="0 0 300 240" className="h-full w-full" aria-hidden="true">
+      {[0, 1, 2, 3, 4, 5].map((k) => {
+        const x = 30 + (k % 3) * 82, y = 16 + Math.floor(k / 3) * 92, on = k !== 4;
+        return (
+          <g key={k}>
+            <rect x={x} y={y} width="74" height="84" rx="12" fill="#fff" stroke={on ? COBALT : LINE} strokeWidth={on ? 2.5 : 1.5} />
+            <g transform={`translate(${x + 37} ${y + 44})`}><Tee x={0} y={0} s={0.55} fill={[ROSE, "#3b4a6b", "#c9b48a", COBALT, "#9dbbe8", "#2f8f6b"][k]} /></g>
+            {on && tick(x + 62, y + 12)}
+          </g>
+        );
+      })}
+      <g transform="translate(150 218)">
+        <rect x="-120" y="-16" width="240" height="30" rx="15" fill={INK} />
+        <text x="-100" y="3" fontSize="10" fill="#fff">5 selected</text>
+        <rect x="46" y="-10" width="64" height="18" rx="9" fill="#fff" /><text x="78" y="3" textAnchor="middle" fontSize="9" fontWeight="700" fill={INK}>Edit 5</text>
+      </g>
+    </svg>
+  );
+}
+
+function ArtUptime() {
+  return (
+    <svg viewBox="0 0 300 240" className="h-full w-full" aria-hidden="true">
+      <rect x="26" y="40" width="248" height="96" rx="16" fill="#fff" stroke={LINE} strokeWidth="1.5" />
+      <text x="44" y="66" fontSize="11" fontWeight="700" fill={INK}>Uptime</text>
+      <text x="256" y="66" textAnchor="end" fontSize="11" fill={MUTE}>99.6%</text>
+      {Array.from({ length: 24 }, (_, k) => (
+        <rect key={k} x={44 + k * 9.2} y="80" width="6.4" height="38" rx="2" fill={k === 15 ? "#b4342d" : "#1e6b3a"} opacity={k === 15 ? 1 : 0.8} />
+      ))}
+      {/* a notification */}
+      <g transform="translate(150 182)">
+        <rect x="-118" y="-26" width="236" height="52" rx="14" fill={INK} />
+        <circle cx="-94" cy="0" r="12" fill={MANILA} />
+        <path d="M-99 0 l3.5 3.5 l6.5 -7" fill="none" stroke={INK} strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+        <text x="-74" y="-4" fontSize="10.5" fontWeight="700" fill="#fff">HangTag is back up</text>
+        <text x="-74" y="11" fontSize="9" fill="#c3c8d4">It wasn't working for about 20 minutes.</text>
+      </g>
+    </svg>
+  );
+}
+
+function ArtSpeed() {
+  // a speedometer, mostly in the green
+  const arc = (a0: number, a1: number, color: string) => {
+    const p = (a: number) => [150 + 86 * Math.cos(Math.PI * (1 - a)), 150 - 86 * Math.sin(Math.PI * (1 - a))];
+    const [x0, y0] = p(a0), [x1, y1] = p(a1);
+    return <path d={`M${x0} ${y0} A86 86 0 0 1 ${x1} ${y1}`} fill="none" stroke={color} strokeWidth="16" />;
+  };
+  return (
+    <svg viewBox="0 0 300 240" className="h-full w-full" aria-hidden="true">
+      {arc(0, 0.55, "#1e6b3a")}{arc(0.56, 0.8, MANILA_D)}{arc(0.81, 1, "#b4342d")}
+      <path d="M150 150 L104 96" stroke={INK} strokeWidth="5" strokeLinecap="round" />
+      <circle cx="150" cy="150" r="9" fill={INK} />
+      <text x="150" y="186" textAnchor="middle" fontSize="22" fontWeight="800" fill={INK}>1.8 s</text>
+      <text x="150" y="204" textAnchor="middle" fontSize="10" fill={MUTE}>until the page shows</text>
+      <g transform="translate(150 226)"><rect x="-26" y="-9" width="52" height="16" rx="8" fill="#e6f4ea" /><text y="3" textAnchor="middle" fontSize="9" fontWeight="700" fill="#1e6b3a">Good</text></g>
+    </svg>
+  );
+}
 
 function ArtFields() {
   const chip = (x: number, y: number, t: string) => (

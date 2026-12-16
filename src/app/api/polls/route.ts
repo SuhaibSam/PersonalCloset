@@ -131,7 +131,7 @@ export async function POST(req: Request) {
     const mine = await circle(user.id);
     if (voters.some((v) => !mine.has(v))) return json({ error: "You can only ask your friends and partner." }, 403);
     if (outfits.some((o) => o)) {
-      const { data: own } = await db.from("outfits").select("id").eq("owner_id", user.id).in("id", outfits.filter(Boolean) as string[]);
+      const { data: own } = await db.from("outfits").select("id").eq("owner_id", user.id).is("deleted_at", null).in("id", outfits.filter(Boolean) as string[]);
       const ok = new Set((own ?? []).map((o) => o.id));
       outfits = outfits.map((o) => (o && ok.has(o) ? o : null));
     }

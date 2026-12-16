@@ -7,7 +7,7 @@ import { Wordmark } from "@/components/ui";
 export const metadata: Metadata = { title: "Privacy · HangTag" };
 
 const CONTACT = "suhaib3146@gmail.com";
-const UPDATED = "14 December 2026";
+const UPDATED = "16 December 2026";
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -34,6 +34,8 @@ export default function PrivacyPage() {
           <li><b>Your account:</b> your email, username, display name and profile picture.</li>
           <li><b>Your closet:</b> photos of your clothes and the details you add (name, colour, brand, size, notes), how often you wear them, and whether they&apos;re in the wash.</li>
           <li><b>Outfits and designs:</b> outfits you plan, where you wore them and who was there (if you add it), and your Fabric Studio designs.</li>
+          <li><b>What you wore when:</b> the days you tapped &ldquo;I wore this&rdquo; on each piece, for your wear stats and HangTag Wrapped. Only you can see it.</li>
+          <li><b>Mirror photos</b> you add after wearing an outfit (your Lookbook). Only you can see them; friends can&apos;t, even if they can see your closet.</li>
           <li><b>Body measurements</b>, only if you add them, so outfits can be shown in your shape.</li>
           <li><b>Friends and partners</b> you connect with, and a device code so HangTag can send you notifications.</li>
           <li><b>Polls</b> you start (a picture of each outfit, your question and who you asked) and your votes on friends&apos; polls. Only the person who asked and the friends they asked can see a poll; only the person who asked sees who voted for what.</li>
@@ -41,6 +43,7 @@ export default function PrivacyPage() {
           <li><b>Feedback you send</b>, with a screenshot if you attach one, the page you were on and your device type (for example &ldquo;HangTag app on Android&rdquo;).</li>
           <li><b>Error reports:</b> when something breaks in the app, the technical details (the error message, the page, the app version and device type) are sent automatically so it can be fixed. They don&apos;t include your photos or what you typed.</li>
           <li><b>When you last opened HangTag</b>, and on what kind of device, so the person who runs it can see that everything works for everyone.</li>
+          <li><b>How fast pages load</b>: how long a page took to show and to respond to a tap, with the page (without any ids or names), the kind of device (phone, tablet or computer) and whether it was the app. These aren&apos;t linked to you, and they&apos;re deleted after 30 days.</li>
         </ul>
       </Section>
 
@@ -82,7 +85,9 @@ export default function PrivacyPage() {
 
       <Section title="Removing your information">
         <p>
-          You can delete any piece, outfit or design at any time, and its photos are deleted with it. To delete your whole account and
+          You can delete any piece, outfit, design or mirror photo at any time. Deleted pieces and outfits wait in Recently deleted for
+          30 days in case you change your mind (friends can&apos;t see them there), then they&apos;re deleted for good with their photos.
+          You can also empty Recently deleted yourself at any time. To delete your whole account and
           everything in it, open <b>Me → Delete my account</b> (see <a className="font-medium text-cobalt underline" href="/delete-account">how to delete your account</a>),
           or email <a className="font-medium text-cobalt underline" href={`mailto:${CONTACT}`}>{CONTACT}</a>.
         </p>

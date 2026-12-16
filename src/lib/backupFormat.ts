@@ -3,6 +3,7 @@
 //   closet.json, closet.csv, READ ME.txt
 //   photos/<piece name> <id>/cut-out.png, studio.png, back.png (original photo.jpg …)
 //   designs/<design name> <id>/design.png, fabric.jpg, close-up.jpg
+//   lookbook/<day> <outfit> <id>.jpg (wear-it selfies: a keepsake copy, Restore doesn't read them)
 
 import type { Item, Outfit, OutfitWear } from "./types";
 import type { Design } from "./designs";
@@ -17,7 +18,7 @@ const csvCell = (v: unknown) => {
 export type PhotoJob = { path: string; name: string; folder: string };
 
 /** Every picture in the backup: where it's stored, and its place in the backup. */
-export function photoJobs(items: Item[], designs: Design[], originals: boolean) {
+export function photoJobs(items: Item[], designs: Design[], originals: boolean, selfies: { id: string; day: string; title: string; path: string }[] = []) {
   const jobs: PhotoJob[] = [];
   const itemFolders = new Map<string, string>();
   const designFolders = new Map<string, string>();
@@ -36,6 +37,9 @@ export function photoJobs(items: Item[], designs: Design[], originals: boolean) 
     if (d.image_path) jobs.push({ path: d.image_path, folder, name: `${folder}/design.${extOf(d.image_path)}` });
     if (d.fabric_path) jobs.push({ path: d.fabric_path, folder, name: `${folder}/fabric.${extOf(d.fabric_path)}` });
     if (d.detail_path) jobs.push({ path: d.detail_path, folder, name: `${folder}/close-up.${extOf(d.detail_path)}` });
+  }
+  for (const s of selfies) {
+    jobs.push({ path: s.path, folder: "lookbook", name: `lookbook/${s.day}${s.title ? ` ${safeName(s.title)}` : ""} ${s.id.slice(0, 6)}.${extOf(s.path)}` });
   }
   return { jobs, itemFolders, designFolders };
 }
@@ -66,6 +70,7 @@ export function backupTexts(o: {
     "closet.json - everything, including outfits, designs and where you wore them, in a format apps can read",
     "photos/     - one folder per piece: the cut-out, the studio look and the back side",
     "designs/    - one folder per Fabric Studio design: the design, the fabric photo and the close-up",
+    "lookbook/   - your mirror photos of outfits you wore (if you've added any)",
     "", o.where === "drive"
       ? "To put it back: download this folder (Google Drive zips it), then HangTag → Me → Back up and restore → Restore from a backup."
       : "To put it back: HangTag → Me → Back up and restore → Restore from a backup.",

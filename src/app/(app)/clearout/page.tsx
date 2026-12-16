@@ -1,5 +1,6 @@
 "use client";
 
+import { BIN_DAYS, putInBin } from "@/lib/bin";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/lib/auth";
@@ -52,7 +53,7 @@ export default function ClearOutPage() {
   const { decide, leaving, others } = useMemo(() => {
     const list = items ?? [];
     const old = list
-      .filter((i) => !i.leaving && (!i.keep_until || i.keep_until <= today))
+      .filter((i) => !i.leaving && !i.stored_at && (!i.keep_until || i.keep_until <= today)) // (put away for the season: not unworn)
       .filter((i) => (i.last_worn ? i.last_worn < cutoff.slice(0, 10) : i.created_at < cutoff))
       .sort((a, b) => (a.last_worn ?? a.created_at).localeCompare(b.last_worn ?? b.created_at));
     const chosen = list.filter((i) => picked.has(i.id) && !i.leaving && !old.includes(i));
@@ -72,11 +73,11 @@ export default function ClearOutPage() {
 
   async function gone(i: Item) {
     const how = i.leaving === "sell" ? "sold" : i.leaving === "give" ? `given${i.leaving_note ? ` to ${i.leaving_note}` : " away"}` : "donated";
-    if (!(await ask(`Has “${i.name}” been ${how}? It comes out of your closet, with its photos.`, { yes: "Yes, it's gone", danger: true }))) return;
+    if (!(await ask(`Has “${i.name}” been ${how}? It comes out of your closet. (It waits in Recently deleted for ${BIN_DAYS} days, in case.)`, { yes: "Yes, it's gone", danger: true }))) return;
     setBusy(i.id); setError("");
-    const { error } = await supabase().from("items").delete().eq("id", i.id);
-    if (error) { setBusy(null); return setError(error.message); }
-    await removePhotos([i.image_path, i.original_path, i.studio_path, i.back_path, i.back_original_path]);
+    const { error, binned } = await putInBin("item", [i.id]);
+    if (error) { setBusy(null); return setError(error); }
+    if (!binned) await removePhotos([i.image_path, i.original_path, i.studio_path, i.back_path, i.back_original_path]);
     setBusy(null);
     setItems((list) => list?.filter((x) => x.id !== i.id) ?? list);
   }

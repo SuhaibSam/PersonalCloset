@@ -30,9 +30,9 @@ export function GarmentCard({ item, url, href, onClick, selected, compact, selec
         {selectable && (
           <span className={`absolute left-2 top-2 grid h-6 w-6 place-items-center rounded-full border-2 text-xs font-bold ${selected ? "border-cobalt bg-cobalt text-on-ink" : "border-white bg-paper/80 text-transparent shadow-sm"}`} aria-hidden="true">✓</span>
         )}
-        {(item.in_wash_since || item.leaving) && (
-          <span className={`absolute bottom-2 left-2 rounded-full px-2 py-0.5 text-[11px] font-medium text-ink shadow-sm ${item.in_wash_since ? "bg-info-soft" : "bg-warn-soft"}`}>
-            {item.in_wash_since ? "In the wash" : item.leaving === "sell" ? "To sell" : item.leaving === "give" ? "To give away" : "To donate"}
+        {(item.in_wash_since || item.leaving || item.stored_at) && (
+          <span className={`absolute bottom-2 left-2 rounded-full px-2 py-0.5 text-[11px] font-medium text-ink shadow-sm ${item.in_wash_since ? "bg-info-soft" : item.leaving ? "bg-warn-soft" : "bg-chalk"}`}>
+            {item.in_wash_since ? "In the wash" : item.leaving === "sell" ? "To sell" : item.leaving === "give" ? "To give away" : item.leaving ? "To donate" : "In storage"}
           </span>
         )}
         {item.back_path && !compact && <span className="absolute bottom-2 right-2 rounded-full bg-paper/90 px-2 py-0.5 text-[11px] text-mute shadow-sm">+ back</span>}

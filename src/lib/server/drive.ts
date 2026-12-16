@@ -303,14 +303,15 @@ export async function runBackup(userId: string, deadline: number, quick = false)
       return making.get(path)!;
     };
 
-    const [{ data: items }, { data: outfits }, { data: designs }, { data: wears }, { data: profile }] = await Promise.all([
-      db.from("items").select("*").eq("owner_id", userId).order("created_at"),
-      db.from("outfits").select("*").eq("owner_id", userId).order("created_at"),
+    const [{ data: items }, { data: outfits }, { data: designs }, { data: wears }, { data: profile }, { data: selfies }] = await Promise.all([
+      db.from("items").select("*").eq("owner_id", userId).is("deleted_at", null).order("created_at"),
+      db.from("outfits").select("*").eq("owner_id", userId).is("deleted_at", null).order("created_at"),
       db.from("designs").select("*").eq("owner_id", userId).order("created_at"),
       db.from("outfit_wears").select("*").eq("owner_id", userId).order("day"),
       db.from("profiles").select("username, display_name").eq("id", userId).maybeSingle(),
+      db.from("wear_selfies").select("id, day, title, path").eq("owner_id", userId).order("day"),
     ]);
-    const { jobs, itemFolders, designFolders } = photoJobs((items ?? []) as Item[], (designs ?? []) as Design[], false);
+    const { jobs, itemFolders, designFolders } = photoJobs((items ?? []) as Item[], (designs ?? []) as Design[], false, selfies ?? []);
     if (adopt) {
       // pick up what's already there, so nothing is copied twice
       for (const [path, f] of adopt) {

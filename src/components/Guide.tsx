@@ -67,7 +67,7 @@ const STEPS: Step[] = [
   },
   {
     title: "You're ready",
-    body: "Start with a few favourites: it takes a minute. This tour and What's new are in Me any time.",
+    body: "Start with a few favourites: it takes a minute. Every December, HangTag Wrapped shows your year in clothes. This tour and What's new are in Me any time.",
     art: ArtReady,
   },
 ];

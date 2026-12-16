@@ -1,5 +1,6 @@
 "use client";
 
+import { available } from "@/lib/seasons";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -17,6 +18,8 @@ import { AVATAR_ENABLED, AvatarView } from "@/features/avatar"; // avatar add-on
 import { OutfitBoard } from "@/components/OutfitBoard";
 import { tell } from "@/components/Ask";
 import { rememberWear } from "@/lib/events";
+import { SeasonCard } from "@/components/SeasonCard";
+import { WrappedCard } from "@/components/WrappedCard";
 
 const OCCASIONS = ["Anything", "Work", "Casual", "Going out", "Formal", "Sport"];
 
@@ -76,8 +79,8 @@ export default function TodayPage() {
     const avoid = again ? [...seen, ...ideas.map((o) => o.item_ids)] : seen;
     try {
       const today = new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
-      // pieces in the wash are skipped until they're clean
-      const list = items.filter((i) => !i.in_wash_since && !i.leaving).map((i) => ({
+      // pieces in the wash or in storage are skipped
+      const list = items.filter(available).map((i) => ({
         id: i.id, name: i.name, category: i.category, color: i.color, formality: i.formality, seasons: i.seasons, tags: i.tags,
         material: i.material, last_worn: i.last_worn, wear_count: i.wear_count, favorite: i.favorite,
       }));
@@ -101,6 +104,8 @@ export default function TodayPage() {
   return (
     <div className="max-w-3xl">
       <PageTitle>What should I wear today?</PageTitle>
+      <WrappedCard uid={uid} />
+      <SeasonCard items={items} uid={uid} onChange={(ids, storedAt) => setItems((l) => l?.map((i) => (ids.includes(i.id) ? { ...i, stored_at: storedAt } : i)) ?? l)} />
 
       <section className="rounded-2xl bg-paper p-5">
         {wState === "locating" && <Spinner label="Checking today's weather…" />}

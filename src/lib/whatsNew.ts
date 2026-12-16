@@ -9,7 +9,8 @@
 // └─────────────────────────────────────────────────────────────────────────────────────┘
 
 /** The picture for each new thing (drawn in components/WhatsNew.tsx; add one for a new feature). */
-export type NewArt = "clearout" | "laundry" | "people" | "reminder" | "backup" | "widget" | "looks" | "feedback" | "dashboard" | "measure" | "poll" | "offline" | "account" | "limits" | "fields";
+export type NewArt = "clearout" | "laundry" | "people" | "reminder" | "backup" | "widget" | "looks" | "feedback" | "dashboard" | "measure" | "poll" | "offline" | "account" | "limits" | "fields"
+  | "wrapped" | "finish" | "storage" | "selfie" | "bin" | "bulk" | "uptime" | "speed";
 
 export type NewThing = {
   title: string;
@@ -28,6 +29,63 @@ export type NewThing = {
 export type Update = { id: string; date: string; title: string; things: NewThing[] };
 
 export const UPDATES: Update[] = [
+  {
+    id: "2026-12-f",
+    date: "December 2026",
+    title: "Your year in clothes",
+    things: [
+      {
+        title: "HangTag Wrapped",
+        art: "wrapped",
+        body: "Your year in clothes: days dressed, your most-worn piece, your top colours, one you rediscovered and your style type. Then share the card.",
+        go: { label: "See my Wrapped", href: "/wrapped" },
+      },
+      {
+        title: "Finish the look",
+        art: "finish",
+        body: "Making an outfit? Tap Finish the look for shoes, a bag, a scarf or jewellery that go with it, by colour and how dressy it is. One tap adds it.",
+        go: { label: "Make an outfit", href: "/outfits/edit" },
+      },
+      {
+        title: "Seasonal storage",
+        art: "storage",
+        body: "Put away what's out of season. It stays in your closet with an In storage badge, and outfit ideas skip it. When the season turns, Today offers to bring it back out.",
+        go: { label: "Open my closet", href: "/closet" },
+      },
+      {
+        title: "Wear-it selfies",
+        art: "selfie",
+        body: "After “I wore this” on an outfit, add a mirror photo. They're kept in your Lookbook, in Me. Only you can see them.",
+        go: { label: "Open my Lookbook", href: "/lookbook" },
+      },
+      {
+        title: "Recently deleted",
+        art: "bin",
+        body: "Deleted a piece or an outfit by mistake? It waits in Recently deleted, in Me, for 30 days. Bring it back with one tap.",
+        go: { label: "Open Recently deleted", href: "/bin" },
+      },
+      {
+        title: "Edit many at once",
+        art: "bulk",
+        body: "In your closet, tap Select, pick pieces, then Edit: change the category, seasons or who can see them, put them in storage, or delete them, all at once.",
+        go: { label: "Open my closet", href: "/closet" },
+      },
+      {
+        title: "Site-down alerts",
+        art: "uptime",
+        owner: true,
+        body: "GitHub checks HangTag every 15 minutes. If it stops answering, you get an email, and a notification when it's back. Uptime is on your dashboard.",
+        go: { label: "Open the dashboard", href: "/admin" },
+      },
+      {
+        title: "App speed report",
+        art: "speed",
+        owner: true,
+        body: "See how fast HangTag is on people's phones: how quickly pages show and taps respond, and which pages are slowest. No names, just the page.",
+        go: { label: "Open the dashboard", href: "/admin" },
+      },
+    ],
+  },
   {
     id: "2026-12-e",
     date: "December 2026",

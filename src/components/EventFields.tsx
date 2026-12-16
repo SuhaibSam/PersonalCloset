@@ -1,7 +1,9 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Sheet } from "./Picker";
+import { ErrorNote } from "./ui";
+import { saveSelfie } from "@/lib/selfies";
 import { cleanPeople, dayLabel, type Repeat } from "@/lib/events";
 import { localDay } from "@/lib/wear";
 
@@ -32,7 +34,7 @@ export function EventFields({ event, people, onEvent, onPeople, known, past = fa
           </ul>
         )}
         <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (name.trim()) add(name); }}>
-          <input className="field" placeholder="A name, or a group like “Dad's family”" value={name} maxLength={40} onChange={(e) => setName(e.target.value)} aria-label="Add a person" />
+          <input className="field" placeholder="A name or a group" value={name} maxLength={40} onChange={(e) => setName(e.target.value)} aria-label="Add a person" />
           <button className="btn btn-ghost shrink-0" disabled={!name.trim()}>Add</button>
         </form>
         {offer.length > 0 && (
@@ -65,24 +67,54 @@ export function RepeatWarning({ repeats }: { repeats: Repeat[] }) {
 }
 
 /** After "I wore this": where and who, both optional. */
-export function WearMemorySheet({ title, event: e0, people: p0, known, onSave, onClose }: {
+export function WearMemorySheet({ title, event: e0, people: p0, known, onSave, onClose, selfie }: {
   title: string; event: string; people: string[]; known: string[];
   onSave: (event: string, people: string[]) => Promise<void>; onClose: () => void;
+  /** Wear-it selfies: lets you add a mirror photo (only you see it). */
+  selfie?: { uid: string; outfit: { id: string; title: string } | null };
 }) {
   const id = useId();
   const [event, setEvent] = useState(e0);
   const [people, setPeople] = useState(p0);
   const [busy, setBusy] = useState(false);
+  const [photo, setPhoto] = useState<File | null>(null);
+  const [preview, setPreview] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const pickRef = useRef<HTMLInputElement>(null);
+  useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
+  const save = async () => {
+    setBusy(true); setError(null);
+    try {
+      if (photo && selfie) await saveSelfie(selfie.uid, photo, localDay(), selfie.outfit);
+      await onSave(event, people);
+      onClose();
+    } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+  };
   return (
     <Sheet title={`Wore “${title}”`} onClose={onClose} labelledBy={id}
       footer={<>
         <button className="btn btn-ghost" onClick={onClose}>Skip</button>
-        <button className="btn btn-primary" disabled={busy}
-          onClick={async () => { setBusy(true); try { await onSave(event, people); onClose(); } finally { setBusy(false); } }}>{busy ? "Saving…" : "Save"}</button>
+        <button className="btn btn-primary" disabled={busy} onClick={save}>{busy ? "Saving…" : "Save"}</button>
       </>}>
       <div className="space-y-4 px-3 pb-2">
         <p className="text-sm text-mute">Counted as worn today. Add where and who (optional), and HangTag will warn you before you wear it in front of them again.</p>
         <EventFields event={event} people={people} onEvent={setEvent} onPeople={setPeople} known={known} past />
+        {selfie && (
+          <div className="flex items-center gap-3 rounded-xl bg-chalk/60 p-3">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            {preview
+              ? <img src={preview} alt="Your mirror photo" className="h-20 w-16 shrink-0 rounded-lg object-cover" />
+              : <svg viewBox="0 0 24 24" className="h-8 w-8 shrink-0 text-mute" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 8h3l2-2.5h6L17 8h3v11H4z" /><circle cx="12" cy="13" r="3.5" /></svg>}
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-medium">{photo ? "Photo added" : "Add a mirror photo"}</p>
+              <p className="text-xs text-mute">Only you see it, in your Lookbook.</p>
+            </div>
+            <button type="button" className="btn btn-ghost btn-sm shrink-0" onClick={() => { if (photo) { setPhoto(null); setPreview(null); } else pickRef.current?.click(); }}>{photo ? "Remove" : "Choose"}</button>
+            <input ref={pickRef} type="file" accept="image/*" className="hidden" aria-label="Mirror photo"
+              onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) { setPhoto(f); setPreview(URL.createObjectURL(f)); } }} />
+          </div>
+        )}
+        <ErrorNote>{error}</ErrorNote>
       </div>
     </Sheet>
   );

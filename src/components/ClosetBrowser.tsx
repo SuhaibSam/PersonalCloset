@@ -38,7 +38,11 @@ export function ClosetBrowser({ items, linkToItem = true, onPick, selectedIds, d
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [cleaning, setCleaning] = useState(false);
   const washing = useMemo(() => items.filter((i) => i.in_wash_since), [items]);
+  const storedCount = useMemo(() => items.filter((i) => i.stored_at).length, [items]);
   useEffect(() => { if (cat === "wash" && !washing.length) setCat("all"); }, [cat, washing.length]);
+  useEffect(() => { if (cat === "stored" && !storedCount) setCat("all"); }, [cat, storedCount]);
+  // /closet?show=stored (from Today's season card)
+  useEffect(() => { if (typeof location !== "undefined" && new URLSearchParams(location.search).get("show") === "stored") setCat("stored"); }, []);
   const active = (season !== "all" ? 1 : 0) + (brand !== "all" ? 1 : 0) + (favs ? 1 : 0) + (sort !== "newest" ? 1 : 0);
   const brands = useMemo(() => [...new Set(items.map((i) => i.brand?.trim()).filter(Boolean) as string[])].sort((a, b) => a.localeCompare(b)), [items]);
 
@@ -51,7 +55,7 @@ export function ClosetBrowser({ items, linkToItem = true, onPick, selectedIds, d
   const shown = useMemo(() => {
     const needle = q.trim().toLowerCase();
     return items
-      .filter((i) => cat === "all" || (cat === "wash" ? i.in_wash_since : i.category === cat))
+      .filter((i) => cat === "all" || (cat === "wash" ? i.in_wash_since : cat === "stored" ? i.stored_at : i.category === cat))
       .filter((i) => season === "all" || i.seasons.includes(season))
       .filter((i) => !favs || i.favorite)
       .filter((i) => brand === "all" || i.brand?.trim() === brand)
@@ -98,6 +102,9 @@ export function ClosetBrowser({ items, linkToItem = true, onPick, selectedIds, d
         <button className="chip" aria-pressed={cat === "all"} onClick={() => setCat("all")}>All {items.length}</button>
         {onClean && washing.length > 0 && (
           <button className="chip" aria-pressed={cat === "wash"} onClick={() => setCat(cat === "wash" ? "all" : "wash")}>In the wash {washing.length}</button>
+        )}
+        {!dense && storedCount > 0 && (
+          <button className="chip" aria-pressed={cat === "stored"} onClick={() => setCat(cat === "stored" ? "all" : "stored")}>In storage {storedCount}</button>
         )}
         {CATEGORIES.filter((c) => counts[c.id]).map((c) => (
           <button key={c.id} className="chip" aria-pressed={cat === c.id} onClick={() => setCat(c.id)}>

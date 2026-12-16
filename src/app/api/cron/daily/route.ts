@@ -4,6 +4,7 @@ import { notify, pushConfigured } from "@/lib/server/push";
 import { r2Configured } from "@/lib/server/r2";
 import { driveConfigured, runBackup, WEEK } from "@/lib/server/drive";
 import { logServerError } from "@/lib/server/reports";
+import { emptyOldBins } from "@/lib/server/bin";
 import { planLimits, size, WARN_AT } from "@/lib/server/limits";
 import { latestChecks } from "@/lib/server/checks";
 import type { Item, Outfit } from "@/lib/types";
@@ -56,7 +57,7 @@ export async function GET(req: Request) {
     if (pushConfigured()) {
       // outfits planned for someone's today, where it's evening for them now
       const { data: planned } = await db.from("outfits").select("id, owner_id, title, layout, planned_for")
-        .in("planned_for", around).in("status", ["saved", "accepted"]);
+        .in("planned_for", around).in("status", ["saved", "accepted"]).is("deleted_at", null);
       const list = ((planned ?? []) as Pick<Outfit, "id" | "owner_id" | "title" | "layout" | "planned_for">[])
         .filter((o) => { const t = here(o.owner_id); return o.planned_for === t.day && EVENING(t.hour); });
       if (list.length) {
@@ -153,6 +154,14 @@ export async function GET(req: Request) {
     }
     report.backups = backups;
   } catch (e) { report.backupError = (e as Error).message; await logServerError("Drive backups", e); }
+
+  // ── tidying, once a day (the 16:00 UTC run): the bin after 30 days, old speed measurements
+  if (new Date().getUTCHours() === 16 || new URL(req.url).searchParams.get("tidy") === "1") {
+    try {
+      report.bin = await emptyOldBins();
+      await db.from("web_vitals").delete().lt("at", new Date(Date.now() - 30 * 86_400_000).toISOString());
+    } catch (e) { report.tidyError = (e as Error).message; await logServerError("Daily tidy-up", e); }
+  }
 
   return json(report);
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { BIN_DAYS, putInBin } from "@/lib/bin";
 import { coloursFromName, swatch } from "@/lib/colourNames";
 import { removePhotos, uploadPhoto } from "@/lib/photos";
 import { Picker } from "@/components/Picker";
@@ -90,6 +91,7 @@ export default function ItemPage() {
       brand: next.brand?.trim() || null, size: next.size?.trim() || null, material: next.material?.trim() || null,
       pattern: next.pattern?.trim() || null, formality: next.formality || null, care: next.care?.trim() || null,
       wash_after: next.wash_after ?? null,
+      stored_at: next.stored_at ?? null,
     }).eq("id", item!.id);
     setSaving(false);
     if (error) return setError(error.message);
@@ -172,13 +174,11 @@ export default function ItemPage() {
   }
 
   async function remove() {
-    if (!(await ask(`Remove “${item!.name}” from your closet? This can't be undone.`, { yes: "Remove", danger: true }))) return;
-    const db = supabase();
-    // delete the item first, then all of its pictures (so a failed delete never leaves an item without photos)
-    const { error } = await db.from("items").delete().eq("id", item!.id);
-    if (error) return setError(error.message);
-    const paths = [item!.image_path, item!.original_path, item!.studio_path, item!.back_path, item!.back_original_path].filter(Boolean) as string[];
-    await removePhotos(paths);
+    if (!(await ask(`Delete “${item!.name}”? It goes to Recently deleted, where you can bring it back for ${BIN_DAYS} days.`, { yes: "Delete", danger: true }))) return;
+    const { error, binned } = await putInBin("item", [item!.id]);
+    if (error) return setError(error);
+    // (before the bin existed it was deleted outright: then its photos go too)
+    if (!binned) await removePhotos([item!.image_path, item!.original_path, item!.studio_path, item!.back_path, item!.back_original_path]);
     router.replace("/closet");
   }
 
@@ -358,6 +358,10 @@ export default function ItemPage() {
               <SwitchRow title="Favourite" checked={draft.favorite} onChange={(v) => set({ favorite: v })} />
               <div className="border-t border-line/70">
                 <SwitchRow title="Only me" hint="Hidden from friends and your partner." checked={draft.is_private} onChange={(v) => set({ is_private: v })} />
+              </div>
+              <div className="border-t border-line/70">
+                <SwitchRow title="In storage" hint="Put away for the season. Outfit ideas skip it until you bring it out."
+                  checked={Boolean(draft.stored_at)} onChange={(v) => set({ stored_at: v ? new Date().toLocaleDateString("en-CA") : null })} />
               </div>
               {showWash && (
                 <div className="border-t border-line/70">

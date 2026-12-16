@@ -6,6 +6,7 @@ import { AiBudget } from "@/components/AiBudget";
 import { HealthCheck } from "@/components/HealthCheck";
 import { InviteFriends } from "@/components/InviteFriends";
 import { PhotoStorage } from "@/components/PhotoStorage";
+import { SpeedReport } from "@/components/SpeedReport";
 import { Avatar, ErrorNote, PageTitle, Panel, Spinner } from "@/components/ui";
 import type { AdminData, AdminError, AdminFeedback, AdminPerson } from "@/app/api/admin/route";
 import { useAuth } from "@/lib/auth";
@@ -135,6 +136,7 @@ function Overview({ d, groups, newFeedback, go, openHealth }: { d: AdminData; gr
 
   const todo: { text: string; action?: { label: string; tab: Tab }; link?: string }[] = [];
   if (d.checks?.ok === false) todo.push({ text: `Automatic checks failed on your last upload (“${d.checks.title}”). It wasn't published: the site still runs the version before it.`, link: d.checks.url });
+  if (d.uptime?.lastDown && !d.uptime.lastDown.to) todo.push({ text: `HangTag stopped answering ${ago(d.uptime.lastDown.from)}. Check Supabase (a paused project) and Vercel.`, link: d.uptime.url });
   if (newFeedback) todo.push({ text: `${newFeedback} new feedback message${newFeedback === 1 ? "" : "s"}`, action: { label: "Read", tab: "feedback" } });
   if (openGroups.length) todo.push({ text: `${openGroups.length} open problem${openGroups.length === 1 ? "" : "s"}${recent ? `, ${recent} in the last day` : ""}`, action: { label: "Look", tab: "problems" } });
   for (const p of backupTrouble) todo.push({ text: `${p.name}'s Google Drive backup stopped: ${p.drive!.error}`, action: { label: "See", tab: "people" } });
@@ -157,6 +159,17 @@ function Overview({ d, groups, newFeedback, go, openHealth }: { d: AdminData; gr
           <span className={`inline-block h-2.5 w-2.5 rounded-full ${d.checks.running ? "bg-manila-dark" : d.checks.ok ? "bg-ok" : "bg-err"}`} aria-hidden="true" />
           <span className="font-semibold">Automatic checks</span>
           <span className="text-mute">{d.checks.running ? "running on your last upload" : d.checks.ok ? `passed on your last upload, ${ago(d.checks.at)}` : `failed on your last upload, ${ago(d.checks.at)}`}</span>
+        </p>
+      )}
+
+      {d.uptime && d.uptime.checks > 0 && (
+        <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-2xl bg-paper px-4 py-3 text-sm">
+          <span className={`inline-block h-2.5 w-2.5 rounded-full ${d.uptime.lastDown && !d.uptime.lastDown.to ? "bg-err" : d.uptime.failed ? "bg-manila-dark" : "bg-ok"}`} aria-hidden="true" />
+          <span className="font-semibold">Uptime</span>
+          <span className="text-mute">
+            {d.uptime.percent}% of the last {d.uptime.checks} checks
+            {d.uptime.lastDown ? (d.uptime.lastDown.to ? `, last down ${ago(d.uptime.lastDown.from)}` : ", down now") : ", never down"}
+          </span>
         </p>
       )}
 
@@ -199,6 +212,12 @@ function Overview({ d, groups, newFeedback, go, openHealth }: { d: AdminData; gr
         </ul>
         {(d.limitProblems ?? []).map((p) => <p key={p} className="mt-3 text-sm text-err">{p}</p>)}
         <p className="mt-4 text-xs text-mute">Data transfer and Vercel&apos;s usage can&apos;t be measured from here. They&apos;re on each service&apos;s own usage page.</p>
+      </section>
+
+      <section className="mt-4 rounded-2xl bg-paper p-4">
+        <h2 className="font-bold">App speed</h2>
+        <p className="mt-0.5 text-sm text-mute">How fast HangTag is on people&apos;s phones, last 7 days.</p>
+        <SpeedReport speed={d.speed} />
       </section>
 
       <section className="mt-4 rounded-2xl bg-paper px-4">

@@ -54,6 +54,8 @@ export type Item = {
   leaving?: "donate" | "sell" | "give" | null; // clear-out: on its way out
   leaving_note?: string | null; // e.g. who it's going to
   prev_worn?: string | null; // for undoing "I wore this"
+  stored_at?: string | null; // seasonal storage: put away on this day (outfit ideas skip it)
+  deleted_at?: string | null; // in Recently deleted since (only the bin ever sees these)
   created_at: string;
 };
 
@@ -100,6 +102,7 @@ export type Outfit = {
   avatar?: Record<string, unknown> | null; // avatar add-on
   event?: string; // what it's for ("Eid at Khala's")
   people?: string[]; // who'll be there
+  deleted_at?: string | null; // in Recently deleted since
   created_at: string;
   updated_at: string;
 };

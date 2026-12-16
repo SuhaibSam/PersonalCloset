@@ -185,7 +185,10 @@ export default function SettingsPage() {
           <BodyMeasurements bare />
         </Panel>
         <RowLink title="Wear stats" hint="Most worn, never worn, and more." href="/stats" />
+        <RowLink title="HangTag Wrapped" hint="Your year in clothes: most worn, top colours and your style." href="/wrapped" />
+        <RowLink title="Lookbook" hint="Your mirror photos of outfits you wore. Only you see them." href="/lookbook" />
         <RowLink title="Clear out" hint="Let go of pieces you don't wear." href="/clearout" />
+        <RowLink title="Recently deleted" hint="Bring back pieces and outfits deleted in the last 30 days." href="/bin" />
         <RowLink title="Send feedback" hint="Report a problem or share an idea." href="/feedback" />
         <RowLink title="What's new" hint="What's changed in the latest updates." onClick={openWhatsNew} />
         <RowLink title="How HangTag works" hint="A short tour of everything HangTag does." onClick={openGuide} />

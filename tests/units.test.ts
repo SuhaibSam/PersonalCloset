@@ -35,3 +35,128 @@ test("colour dots follow the colour's name", () => {
   assert.equal(swatch({ color: "floral print", color_hex: "#abcdef" }), "#abcdef");
   assert.equal(swatch({ color: null, color_hex: null }), null);
 });
+
+// ── Seasonal storage ──
+import { available, seasonChange, seasonNow } from "../src/lib/seasons.ts";
+import { finishTheLook, hsl, isNeutral, missingSlots } from "../src/lib/finishLook.ts";
+import { personality, wrapped, wrappedYear } from "../src/lib/wrapped.ts";
+import { pageName, rating, validVital } from "../src/lib/vitals.ts";
+import type { Item, OutfitWear } from "../src/lib/types.ts";
+
+let n = 0;
+const piece = (o: Partial<Item>): Item => ({
+  id: `00000000-0000-4000-8000-${String(++n).padStart(12, "0")}`, owner_id: "me", name: "Piece", category: "top", color: null, color_hex: null,
+  seasons: [], tags: [], notes: "", image_path: "me/x.png", original_path: null, studio_path: null, use_studio: false, is_private: false,
+  favorite: false, brand: null, size: null, material: null, pattern: null, formality: null, care: null, ai_description: null,
+  back_path: null, back_original_path: null, wear_count: 0, last_worn: null, created_at: "2026-01-05T10:00:00Z", ...o,
+});
+
+test("seasons follow the hemisphere", () => {
+  assert.equal(seasonNow(new Date(2026, 6, 10), "Asia/Dubai"), "summer");
+  assert.equal(seasonNow(new Date(2026, 6, 10), "Australia/Sydney"), "winter");
+  assert.equal(seasonNow(new Date(2026, 0, 10), "Europe/London"), "winter");
+  assert.equal(seasonNow(new Date(2026, 3, 10), "America/Sao_Paulo"), "autumn");
+});
+
+test("stored, washing and leaving pieces aren't available", () => {
+  assert.equal(available(piece({})), true);
+  assert.equal(available(piece({ stored_at: "2026-10-01" })), false);
+  assert.equal(available(piece({ in_wash_since: "2026-10-01" })), false);
+  assert.equal(available(piece({ leaving: "donate" })), false);
+});
+
+test("change of season: bring out what's in season, put away what's far out of season", () => {
+  const coat = piece({ name: "Coat", seasons: ["winter"], stored_at: "2026-04-01" });
+  const linen = piece({ name: "Linen", seasons: ["summer"] });
+  const spring = piece({ name: "Light jacket", seasons: ["spring"] }); // next season: stays out
+  const always = piece({ name: "Jeans", seasons: [] });
+  const { bringOut, putAway } = seasonChange([coat, linen, spring, always], "winter");
+  assert.deepEqual(bringOut.map((i) => i.name), ["Coat"]);
+  assert.deepEqual(putAway.map((i) => i.name), ["Linen"]);
+});
+
+// ── Finish the look ──
+test("colours: hex to hue, and neutrals", () => {
+  assert.deepEqual(hsl("#ff0000"), { h: 0, s: 1, l: 0.5 });
+  assert.equal(hsl("nope"), null);
+  assert.equal(isNeutral(piece({ color: "Black" })), true);
+  assert.equal(isNeutral(piece({ color: "camel" })), true);
+  assert.equal(isNeutral(piece({ color: "Emerald green" })), false);
+});
+
+test("finish the look suggests what's missing, matching and available", () => {
+  const top = piece({ category: "top", color: "emerald green", formality: "formal" });
+  const skirt = piece({ category: "bottom", color: "black", formality: "formal" });
+  const heels = piece({ category: "shoes", color: "black", formality: "formal", name: "Heels" });
+  const trainers = piece({ category: "shoes", color: "orange", formality: "sport", name: "Trainers" });
+  const washing = piece({ category: "shoes", color: "black", formality: "formal", in_wash_since: "2026-12-01", name: "Washing" });
+  const greenBag = piece({ category: "bag", color: "green", name: "Green bag" });
+  assert.deepEqual(missingSlots([top, skirt]), ["shoes", "bag", "accessory", "jewelry"]);
+  const got = finishTheLook([top, skirt], [top, skirt, heels, trainers, washing, greenBag], "winter");
+  const shoes = got.find((g) => g.slot === "shoes")!;
+  assert.equal(shoes.picks[0].item.name, "Heels");
+  assert.ok(!shoes.picks.some((p) => p.item.name === "Washing"), "pieces in the wash aren't suggested");
+  assert.ok(!shoes.picks.some((p) => p.item.name === "Trainers"), "sporty orange trainers don't go with a formal look");
+  assert.equal(got.find((g) => g.slot === "bag")!.picks[0].why, "matches a colour in the outfit");
+  assert.ok(!got.some((g) => g.slot === "jewelry"), "no slot without anything to suggest");
+  assert.deepEqual(finishTheLook([top, skirt, heels], [heels], "winter").map((g) => g.slot), []);
+});
+
+// ── HangTag Wrapped ──
+test("wrapped: days, outfits, most worn, colours and rediscovered", () => {
+  const tee = piece({ name: "Tee", color: "white", wear_count: 9 });
+  const jeans = piece({ name: "Jeans", category: "bottom", color: "navy", wear_count: 4 });
+  const scarf = piece({ name: "Scarf", category: "accessory", color: "red", created_at: "2025-03-01T00:00:00Z" });
+  const old = piece({ name: "Old", created_at: "2024-01-01T00:00:00Z" });
+  const wear = (day: string, ids: string[], event = ""): OutfitWear => ({ id: day, owner_id: "me", outfit_id: null, day, title: "", event, people: [], item_ids: ids, created_at: day });
+  const wears = [wear("2026-03-01", [tee.id, jeans.id], "Work"), wear("2026-03-02", [tee.id], "work"), wear("2026-05-10", [tee.id, jeans.id])];
+  const log = [{ item_id: scarf.id, day: "2025-12-01" }, { item_id: scarf.id, day: "2026-04-01" }, { item_id: tee.id, day: "2026-03-01" }];
+  const w = wrapped([tee, jeans, scarf, old], wears, log, 2026);
+  assert.equal(w.days, 4);                       // 1 Mar, 2 Mar, 1 Apr, 10 May
+  assert.equal(w.outfits, 3);
+  assert.equal(w.busiestMonth, "March");
+  assert.equal(w.topPieces[0].item.name, "Tee");
+  assert.equal(w.topPieces[0].times, 3);         // the log and the outfit on 1 March count once
+  assert.equal(w.colours[0].name, "White");
+  assert.equal(w.rediscovered?.item.name, "Scarf");
+  assert.equal(w.rediscovered?.gap, 121);
+  assert.equal(w.occasion, "work");
+  assert.equal(w.added, 2);
+  assert.deepEqual(w.unworn.map((i) => i.name), ["Old"]);
+  assert.equal(w.enough, true);
+});
+
+test("wrapped with nothing worn", () => {
+  const w = wrapped([piece({})], [], [], 2026);
+  assert.equal(w.enough, false);
+  assert.equal(w.topPieces.length, 0);
+  assert.equal(personality([], new Map(), []).title, "The fresh start");
+});
+
+test("wrapped shows in December and January", () => {
+  assert.equal(wrappedYear(new Date(2026, 11, 16)), 2026);
+  assert.equal(wrappedYear(new Date(2027, 0, 5)), 2026);
+  assert.equal(wrappedYear(new Date(2026, 5, 1)), null);
+});
+
+// ── App speed report ──
+test("page names never carry ids or people's names", () => {
+  assert.equal(pageName("/item/3f2a9c1e-1111-4222-8333-444455556666?x=1"), "/item/:id");
+  assert.equal(pageName("/u/sara"), "/u/:name");
+  assert.equal(pageName("/share/someone/abc"), "/share/:name/abc");
+  assert.equal(pageName("/outfits/edit"), "/outfits/edit");
+  assert.equal(pageName("/polls/123"), "/polls/:id");
+  assert.equal(pageName("/x/<script>"), "/x/:id");
+});
+
+test("speed measurements are checked", () => {
+  assert.deepEqual(validVital({ page: "/today", metric: "LCP", value: 1234.5678, device: "phone", app: true }), { page: "/today", metric: "LCP", value: 1234.568, device: "phone", app: true });
+  assert.equal(validVital({ page: "/today", metric: "XSS", value: 1, device: "phone" }), null);
+  assert.equal(validVital({ page: "/today", metric: "LCP", value: -1, device: "phone" }), null);
+  assert.equal(validVital({ page: "/today", metric: "LCP", value: 1e9, device: "phone" }), null);
+  assert.equal(validVital({ page: "/today", metric: "LCP", value: 1, device: "fridge" }), null);
+  assert.equal(validVital("nope"), null);
+  assert.equal(rating("LCP", 2000), "good");
+  assert.equal(rating("INP", 300), "needs work");
+  assert.equal(rating("CLS", 0.3), "poor");
+});

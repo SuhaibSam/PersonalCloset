@@ -1,5 +1,6 @@
 "use client";
 
+import { BIN_DAYS, putInBin } from "@/lib/bin";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { OutfitBoard } from "@/components/OutfitBoard";
@@ -97,9 +98,9 @@ export default function OutfitsPage() {
     await load();
   }
   async function remove(o: Outfit) {
-    if (!(await ask(`Delete “${o.title}”?`, { yes: "Delete", danger: true }))) return;
-    const { error } = await supabase().from("outfits").delete().eq("id", o.id);
-    if (error) await tell(`Couldn't delete it: ${error.message}`);
+    if (!(await ask(`Delete “${o.title}”? It goes to Recently deleted, where you can bring it back for ${BIN_DAYS} days.`, { yes: "Delete", danger: true }))) return;
+    const { error } = await putInBin("outfit", [o.id]);
+    if (error) await tell(`Couldn't delete it: ${error}`);
     await load(); await refresh();
   }
 
@@ -113,6 +114,7 @@ export default function OutfitsPage() {
       )}
       {memory && (
         <WearMemorySheet title={memory.title} event={memory.event ?? ""} people={memory.people ?? []} known={known} onClose={() => setMemory(null)}
+          selfie={{ uid, outfit: { id: memory.id, title: memory.title } }}
           onSave={async (event, ppl) => {
             const ids = memory.layout.map((l) => l.item_id).filter((id) => items[id]?.owner_id === uid);
             await rememberWear({ id: memory.id, title: memory.title, item_ids: ids }, localDay(), event, ppl);

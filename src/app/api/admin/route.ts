@@ -1,6 +1,6 @@
 import { admin, budgetState, isOwner, json, MONTHLY_LIMIT, requestUser } from "@/lib/server/ai";
 import { notify } from "@/lib/server/push";
-import { latestChecks, type Checks } from "@/lib/server/checks";
+import { latestChecks, latestUptime, type Checks, type Uptime } from "@/lib/server/checks";
 import { planLimits, type Limit } from "@/lib/server/limits";
 import { deleteScreenshot, screenshotUrl } from "@/lib/server/screenshots";
 
@@ -26,10 +26,16 @@ export type AdminError = {
   id: number; fingerprint: string; userId: string | null; name: string | null; kind: string; message: string;
   detail: string | null; page: string | null; app: string | null; count: number; firstSeen: string; lastSeen: string; resolvedAt: string | null;
 };
+export type Speed = {
+  overall: { metric: string; p75: number; n: number }[];
+  pages: { page: string; metric: string; p75: number; n: number }[];
+  phones: { device: string; p75: number; n: number }[];
+};
 export type AdminData = {
   people: AdminPerson[]; feedback: AdminFeedback[]; errors: AdminError[];
   totals: { photos: number; invitesOpen: number; aiSpent: number; aiLeft: number | null; aiMode: "wallet" | "monthly" };
   limits: Limit[]; limitProblems: string[]; checks: Checks | null;
+  uptime: Uptime | null; speed: Speed | null;
   at: string;
 };
 
@@ -55,9 +61,11 @@ export async function GET(req: Request) {
     db.from("invites").select("code", { count: "exact", head: true }).is("used_by", null).gt("expires_at", new Date().toISOString()),
     budgetState().catch(() => null),
   ]);
-  const [plan, checks] = await Promise.all([
+  const [plan, checks, uptime, speed] = await Promise.all([
     planLimits().catch((e) => ({ limits: [] as Limit[], problems: [(e as Error).message] })),
     latestChecks().catch(() => null),
+    latestUptime().catch(() => null),
+    db.rpc("speed_report", { days: 7 }).then(({ data, error }) => (error ? null : (data as Speed)), () => null),
   ]);
   if (profiles.error) return json({ error: `Couldn't read people: ${profiles.error.message}` }, 500);
 
@@ -70,8 +78,8 @@ export async function GET(req: Request) {
   // clothes and outfits per person (counted, not fetched)
   const counts = await Promise.all(people.map(async (p) => {
     const [i, o] = await Promise.all([
-      db.from("items").select("id", { count: "exact", head: true }).eq("owner_id", p.id),
-      db.from("outfits").select("id", { count: "exact", head: true }).eq("owner_id", p.id),
+      db.from("items").select("id", { count: "exact", head: true }).eq("owner_id", p.id).is("deleted_at", null),
+      db.from("outfits").select("id", { count: "exact", head: true }).eq("owner_id", p.id).is("deleted_at", null),
     ]);
     return [i.count ?? 0, o.count ?? 0];
   }));
@@ -106,7 +114,7 @@ export async function GET(req: Request) {
       aiLeft: budget ? (budget.wallet ? budget.wallet.balance : Math.max(0, MONTHLY_LIMIT - budget.total)) : null,
       aiMode: budget?.mode ?? "monthly",
     },
-    limits: plan.limits, limitProblems: plan.problems, checks,
+    limits: plan.limits, limitProblems: plan.problems, checks, uptime, speed,
     at: new Date().toISOString(),
   };
   return json(out);

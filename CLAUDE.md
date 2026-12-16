@@ -28,3 +28,15 @@ Errors on people's phones are reported automatically (`src/lib/errorReports.ts`)
 ## Automatic checks
 
 Every upload runs `.github/workflows/checks.yml` (types, lint, unit tests, build, database security). Vercel waits for it (`scripts/wait-for-checks.mjs`, via `vercel.json`) and doesn't publish an upload that fails, so the live site keeps the last good version. When you add a table or change who can see something, add a check to `tests/sql/security.sql`.
+
+## Deleting things, storage, and what's worn
+
+- Deleting a piece or an outfit puts it in Recently deleted (`deleted_at`, `src/lib/bin.ts`); the daily job deletes it for good after 30 days with its photos (`src/lib/server/bin.ts`). Server code that reads `items` or `outfits` with the service key must add `.is("deleted_at", null)`: the privacy rules hide deleted rows from people, not from the server.
+- Pieces "In storage" (`stored_at`) stay in the closet, but outfit ideas, Finish the look and Clear out skip them. Use `available()` from `src/lib/seasons.ts` when suggesting pieces.
+- "I wore this" also writes `wear_log` (one row per piece per day), which Wrapped and stats read. Wear-it selfies live under `<user id>/selfies/` and in `wear_selfies`; only their owner can open them.
+
+## Uptime and speed
+
+`.github/workflows/uptime.yml` checks `/api/health/ping` every 15 minutes (GitHub emails the owner when it fails; `/api/uptime` sends "back up"). It needs the `CRON_SECRET` repository secret. Pages' speed (`src/components/SpeedReporter.tsx` → `/api/vitals` → `web_vitals`) shows in the admin dashboard; it never stores who sent it.
+
+Unit tests import `src/lib` files with their `.ts` extension (`tsconfig.json` allows it), so `node --test` can run them without a build step.
