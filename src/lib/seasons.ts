@@ -19,7 +19,8 @@ export function seasonNow(date = new Date(), tz = typeof Intl !== "undefined" ? 
 export const stored = (i: Pick<Item, "stored_at">) => Boolean(i.stored_at);
 
 /** Ready to wear: not in the wash, not in storage, not on its way out. */
-export const available = (i: Pick<Item, "stored_at" | "in_wash_since" | "leaving">) => !i.stored_at && !i.in_wash_since && !i.leaving;
+/** Free to wear now: not in storage, the wash or being fixed, and not on its way out. */
+export const available = (i: Pick<Item, "stored_at" | "in_wash_since" | "leaving" | "repair_since">) => !i.stored_at && !i.in_wash_since && !i.leaving && !i.repair_since;
 
 /** What to do at the change of season: bring out what's in season; put away what only suits other seasons. */
 export function seasonChange(items: Item[], season = seasonNow()) {

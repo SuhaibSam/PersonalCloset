@@ -148,12 +148,32 @@ set role authenticated;
 select public.bin_restore('item', array['11111111-0000-0000-0000-000000000002']::uuid[]);
 reset role;
 
+-- ── Tailor and repairs (December 2026)
+reset role;
+insert into public.item_repairs(item_id, owner_id, what, shop) values ('11111111-0000-0000-0000-000000000002', 'aaaaaaaa-0000-0000-0000-000000000001', 'Missing button', 'Ali Tailors');
+select set_config('request.jwt.sub', 'bbbbbbbb-0000-0000-0000-000000000002', false);
+set role authenticated;
+select pg_temp.hidden($$select * from public.item_repairs$$, 'a friend seeing what needs fixing');
+select pg_temp.denied($$update public.item_repairs set shop = 'x'$$, 'a friend changing a repair');
+select pg_temp.denied($$delete from public.item_repairs$$, 'a friend deleting a repair');
+select pg_temp.denied($$insert into public.item_repairs(item_id, what) values ('11111111-0000-0000-0000-000000000002', 'x')$$, 'a repair on someone else''s piece');
+select pg_temp.denied($$insert into public.item_repairs(item_id, owner_id, what) values ('11111111-0000-0000-0000-000000000002', 'aaaaaaaa-0000-0000-0000-000000000001', 'x')$$, 'a repair in someone else''s name');
+select pg_temp.denied($$update public.items set repair_since = current_date where id = '11111111-0000-0000-0000-000000000002'$$, 'a friend marking a piece as being fixed');
+reset role;
+select set_config('request.jwt.sub', 'aaaaaaaa-0000-0000-0000-000000000001', false);
+set role authenticated;
+do $$ begin
+  if (select count(*) from public.item_repairs) <> 1 then raise exception 'CHECK FAILED: the owner can''t see their repair'; end if;
+end $$;
+reset role;
+
 -- ── signed out
 set role anon;
 select pg_temp.hidden($$select * from public.items$$, 'signed out: seeing clothes');
 select pg_temp.hidden($$select * from public.profiles where can_invite$$, 'signed out: finding the owner');
 select pg_temp.hidden($$select * from public.feedback$$, 'signed out: reading feedback');
 select pg_temp.hidden($$select * from public.wear_selfies$$, 'signed out: seeing selfies');
+select pg_temp.hidden($$select * from public.item_repairs$$, 'signed out: seeing repairs');
 select pg_temp.denied($$select public.bin_list()$$, 'signed out: reading Recently deleted');
 select pg_temp.denied($$insert into public.web_vitals(page, metric, value, device) values ('/x', 'LCP', 1, 'phone')$$, 'signed out: writing speed measurements');
 reset role;

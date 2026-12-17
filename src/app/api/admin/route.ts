@@ -1,5 +1,6 @@
 import { admin, budgetState, isOwner, json, MONTHLY_LIMIT, requestUser } from "@/lib/server/ai";
 import { notify } from "@/lib/server/push";
+import { listBackups } from "@/lib/server/dbBackup";
 import { latestChecks, latestUptime, type Checks, type Uptime } from "@/lib/server/checks";
 import { planLimits, type Limit } from "@/lib/server/limits";
 import { deleteScreenshot, screenshotUrl } from "@/lib/server/screenshots";
@@ -35,7 +36,7 @@ export type AdminData = {
   people: AdminPerson[]; feedback: AdminFeedback[]; errors: AdminError[];
   totals: { photos: number; invitesOpen: number; aiSpent: number; aiLeft: number | null; aiMode: "wallet" | "monthly" };
   limits: Limit[]; limitProblems: string[]; checks: Checks | null;
-  uptime: Uptime | null; speed: Speed | null;
+  uptime: Uptime | null; speed: Speed | null; lastDbBackup: string | null | undefined; // undefined: couldn't check
   at: string;
 };
 
@@ -61,11 +62,12 @@ export async function GET(req: Request) {
     db.from("invites").select("code", { count: "exact", head: true }).is("used_by", null).gt("expires_at", new Date().toISOString()),
     budgetState().catch(() => null),
   ]);
-  const [plan, checks, uptime, speed] = await Promise.all([
+  const [plan, checks, uptime, speed, backups] = await Promise.all([
     planLimits().catch((e) => ({ limits: [] as Limit[], problems: [(e as Error).message] })),
     latestChecks().catch(() => null),
     latestUptime().catch(() => null),
     db.rpc("speed_report", { days: 7 }).then(({ data, error }) => (error ? null : (data as Speed)), () => null),
+    listBackups().catch(() => null),
   ]);
   if (profiles.error) return json({ error: `Couldn't read people: ${profiles.error.message}` }, 500);
 
@@ -114,7 +116,7 @@ export async function GET(req: Request) {
       aiLeft: budget ? (budget.wallet ? budget.wallet.balance : Math.max(0, MONTHLY_LIMIT - budget.total)) : null,
       aiMode: budget?.mode ?? "monthly",
     },
-    limits: plan.limits, limitProblems: plan.problems, checks, uptime, speed,
+    limits: plan.limits, limitProblems: plan.problems, checks, uptime, speed, lastDbBackup: backups === null ? undefined : (backups[0]?.day ?? null),
     at: new Date().toISOString(),
   };
   return json(out);

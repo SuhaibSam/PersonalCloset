@@ -112,7 +112,134 @@ const ART: Record<NewArt, () => React.ReactElement> = {
   bulk: ArtBulk,
   uptime: ArtUptime,
   speed: ArtSpeed,
+  styleit: ArtStyleIt,
+  repairs: ArtRepairs,
+  gaps: ArtGaps,
+  search: ArtSearch,
+  dbbackup: ArtDbBackup,
 };
+
+function ArtStyleIt() {
+  // one piece in the middle, five little outfits around it
+  const looks = [
+    { x: 48, y: 50, b: "#3b4a6b", s: "#fff" }, { x: 252, y: 50, b: INK, s: INK },
+    { x: 40, y: 168, b: "#c9b48a", s: "#c9b48a" }, { x: 260, y: 168, b: "#9dbbe8", s: "#fff" }, { x: 150, y: 206, b: INK, s: MANILA_D },
+  ];
+  return (
+    <svg viewBox="0 0 300 240" className="h-full w-full" aria-hidden="true">
+      {looks.map((l, k) => (
+        <g key={k}>
+          <path d={`M150 108 L${l.x} ${l.y}`} stroke={LINE} strokeWidth="2" strokeDasharray="3 5" />
+          <g transform={`translate(${l.x} ${l.y})`}>
+            <circle r="30" fill="#fff" stroke={LINE} strokeWidth="1.5" />
+            <g transform="translate(0 -9)"><Tee x={0} y={0} s={0.32} fill="#2f8f6b" /></g>
+            <g transform="translate(0 11)"><Trousers x={0} y={0} s={0.26} fill={l.b} /></g>
+            <rect x="-9" y="22" width="18" height="4" rx="2" fill={l.s} stroke={LINE} strokeWidth="0.5" />
+          </g>
+        </g>
+      ))}
+      <circle cx="150" cy="108" r="44" fill="#fff" stroke={COBALT} strokeWidth="3" />
+      <g transform="translate(150 108)"><Tee x={0} y={0} s={0.7} fill="#2f8f6b" /></g>
+      <g transform="translate(184 70)"><circle r="13" fill={COBALT} /><text y="5" textAnchor="middle" fontSize="14" fontWeight="800" fill="#fff">5</text></g>
+    </svg>
+  );
+}
+
+function ArtRepairs() {
+  return (
+    <svg viewBox="0 0 300 240" className="h-full w-full" aria-hidden="true">
+      {/* a trouser leg with a pinned hem, a needle and thread */}
+      <g transform="translate(96 108)"><Trousers x={0} y={0} s={2.6} fill="#3b4a6b" /></g>
+      <path d="M58 162 h32 M102 162 h32" stroke="#fff" strokeWidth="2.5" strokeDasharray="5 4" />
+      {[64, 82, 110, 128].map((x) => <circle key={x} cx={x} cy="162" r="3.6" fill={ROSE} />)}
+      <path d="M150 196 L196 120" stroke="#9aa0aa" strokeWidth="3.5" strokeLinecap="round" />
+      <ellipse cx="193" cy="125" rx="1.6" ry="4" transform="rotate(31 193 125)" fill="#fff" />
+      <path d="M194 122 C230 96 214 160 250 140" fill="none" stroke={ROSE} strokeWidth="2" />
+      {/* the pick-up ticket */}
+      <g transform="translate(232 70) rotate(6)">
+        <rect x="-46" y="-34" width="92" height="68" rx="10" fill={MANILA} stroke={MANILA_D} strokeWidth="2" />
+        <circle cx="-34" cy="-22" r="4" fill={MANILA_D} />
+        <text y="-6" textAnchor="middle" fontSize="10" fontWeight="700" fill={INK}>Pick up</text>
+        <text y="13" textAnchor="middle" fontSize="15" fontWeight="800" fill={INK}>Tomorrow</text>
+      </g>
+    </svg>
+  );
+}
+
+function ArtGaps() {
+  // a rail of clothes with one empty hanger, and the piece that would fill it
+  const hang = (x: number, el: React.ReactNode) => (
+    <g key={x} transform={`translate(${x} 0)`}>
+      <path d="M0 40 v8 M-18 62 L0 48 L18 62" fill="none" stroke={MUTE} strokeWidth="2.2" strokeLinejoin="round" />
+      {el}
+    </g>
+  );
+  return (
+    <svg viewBox="0 0 300 240" className="h-full w-full" aria-hidden="true">
+      <path d="M24 40 H276" stroke={INK} strokeWidth="4" strokeLinecap="round" />
+      {hang(56, <g transform="translate(0 92)"><Tee x={0} y={0} s={0.62} fill={ROSE} /></g>)}
+      {hang(112, <g transform="translate(0 92)"><Tee x={0} y={0} s={0.62} fill="#fff" /></g>)}
+      {hang(168, <g transform="translate(0 92)"><Tee x={0} y={0} s={0.62} fill="#2f8f6b" /></g>)}
+      {hang(230, <rect x="-26" y="66" width="52" height="56" rx="10" fill="none" stroke={COBALT} strokeWidth="2.5" strokeDasharray="6 5" />)}
+      <g transform="translate(230 182)">
+        <path d="M-10 -18 a10 10 0 0 1 20 0" fill="none" stroke="#b98a5a" strokeWidth="4" />
+        <rect x="-26" y="-18" width="52" height="38" rx="7" fill="#c19a6b" />
+      </g>
+      <g transform="translate(110 196)">
+        <rect x="-86" y="-18" width="172" height="36" rx="18" fill={INK} />
+        <text y="5" textAnchor="middle" fontSize="11" fontWeight="700" fill="#fff">Goes with 23 of your pieces</text>
+      </g>
+    </svg>
+  );
+}
+
+function ArtSearch() {
+  return (
+    <svg viewBox="0 0 300 240" className="h-full w-full" aria-hidden="true">
+      <rect x="22" y="26" width="256" height="42" rx="21" fill="#fff" stroke={LINE} strokeWidth="1.5" />
+      <circle cx="46" cy="47" r="8" fill="none" stroke={MUTE} strokeWidth="2.5" /><path d="M52 53 l6 6" stroke={MUTE} strokeWidth="2.5" strokeLinecap="round" />
+      <text x="66" y="52" fontSize="13" fill={INK}>green dress for a wedding</text>
+      <g transform="translate(22 82)">
+        {[["Dresses", 58], ["Green", 48], ["Dressy", 52]].map(([l, w], k, all) => {
+          const x = all.slice(0, k).reduce((s, a) => s + Number(a[1]) + 8, 0);
+          return <g key={String(l)} transform={`translate(${x} 0)`}><rect width={Number(w)} height="20" rx="10" fill="#eceef1" /><text x={Number(w) / 2} y="14" textAnchor="middle" fontSize="10" fontWeight="600" fill={INK}>{l}</text></g>;
+        })}
+      </g>
+      {[0, 1, 2].map((k) => (
+        <g key={k} transform={`translate(${58 + k * 92} 166)`}>
+          <rect x="-38" y="-48" width="76" height="96" rx="12" fill="#fff" stroke={k === 0 ? COBALT : LINE} strokeWidth={k === 0 ? 2.5 : 1.5} />
+          <path d="M-12 -34 h24 l4 10 l14 54 h-60 l14 -54 z" fill={["#2f8f6b", "#1f6b4f", "#5fae86"][k]} />
+        </g>
+      ))}
+    </svg>
+  );
+}
+
+function ArtDbBackup() {
+  return (
+    <svg viewBox="0 0 300 240" className="h-full w-full" aria-hidden="true">
+      {/* a night sky over a database, copies stacking up in the cloud */}
+      <circle cx="56" cy="44" r="16" fill={MANILA} /><circle cx="63" cy="38" r="14" fill="#fff" />
+      {[[100, 30], [128, 54], [240, 36], [212, 22]].map(([x, y]) => <circle key={`${x}`} cx={x} cy={y} r="2" fill={MANILA_D} />)}
+      <g transform="translate(86 150)">
+        {[24, 0, -24].map((y) => (
+          <g key={y}>
+            <path d={`M-38 ${y - 10} v20 a38 10 0 0 0 76 0 v-20`} fill="#fff" stroke={INK} strokeWidth="3" />
+            <ellipse cx="0" cy={y - 10} rx="38" ry="10" fill="#fff" stroke={INK} strokeWidth="3" />
+          </g>
+        ))}
+      </g>
+      <path d="M136 138 C160 120 172 120 192 126" fill="none" stroke={COBALT} strokeWidth="3.5" strokeLinecap="round" strokeDasharray="1 8" />
+      <path d="M186 118 l10 8 l-12 5" fill="none" stroke={COBALT} strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
+      <g transform="translate(238 140)">
+        <path d="M-40 20 a20 20 0 0 1 4 -38 a26 26 0 0 1 50 -2 a18 18 0 0 1 24 40 z" fill="#eef3fb" stroke="#9dbbe8" strokeWidth="2.5" />
+        {[0, 1, 2].map((k) => <rect key={k} x={-24 + k * 6} y={-6 - k * 6} width="34" height="22" rx="4" fill="#fff" stroke={INK} strokeWidth="2" />)}
+        <text x="11" y="-2" textAnchor="middle" fontSize="9" fontWeight="800" fill={INK}>14</text>
+      </g>
+      <text x="150" y="226" textAnchor="middle" fontSize="11" fill={MUTE}>Every night at 2am</text>
+    </svg>
+  );
+}
 
 function ArtWrapped() {
   return (

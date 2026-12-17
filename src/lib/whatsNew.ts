@@ -10,7 +10,8 @@
 
 /** The picture for each new thing (drawn in components/WhatsNew.tsx; add one for a new feature). */
 export type NewArt = "clearout" | "laundry" | "people" | "reminder" | "backup" | "widget" | "looks" | "feedback" | "dashboard" | "measure" | "poll" | "offline" | "account" | "limits" | "fields"
-  | "wrapped" | "finish" | "storage" | "selfie" | "bin" | "bulk" | "uptime" | "speed";
+  | "wrapped" | "finish" | "storage" | "selfie" | "bin" | "bulk" | "uptime" | "speed"
+  | "styleit" | "repairs" | "gaps" | "search" | "dbbackup";
 
 export type NewThing = {
   title: string;
@@ -29,6 +30,44 @@ export type NewThing = {
 export type Update = { id: string; date: string; title: string; things: NewThing[] };
 
 export const UPDATES: Update[] = [
+  {
+    id: "2026-12-g",
+    date: "December 2026",
+    title: "More from what you own",
+    things: [
+      {
+        title: "Style it 5 ways",
+        art: "styleit",
+        body: "Open any piece and tap Style it 5 ways: five outfits built around it from your own closet, from relaxed to dressed up. Save the ones you like.",
+        go: { label: "Open my closet", href: "/closet" },
+      },
+      {
+        title: "Search in plain words",
+        art: "search",
+        body: "Type what you're after, like “green dress for a wedding” or “something warm and black”, and your closet finds it. It shows what it understood under the search box.",
+        go: { label: "Try it", href: "/closet" },
+      },
+      {
+        title: "Closet gaps",
+        art: "gaps",
+        body: "What's missing, worked out from what you own: “A camel bag would go with 23 of your pieces.” Plus pieces that nothing else goes with. In Me.",
+        go: { label: "See my gaps", href: "/gaps" },
+      },
+      {
+        title: "Tailor and repairs",
+        art: "repairs",
+        body: "Missing a button or need a hem taken up? Open the piece and tap Needs fixing. Outfit ideas skip it, and you get a reminder the evening before pick-up.",
+        go: { label: "Open Tailor and repairs", href: "/repairs" },
+      },
+      {
+        title: "Nightly database backups",
+        art: "dbbackup",
+        owner: true,
+        body: "Every night everyone's clothes, outfits and settings are copied to Cloudflare, and the last 14 are kept. If something is deleted by mistake, bring back what's missing from the dashboard.",
+        go: { label: "Open the dashboard", href: "/admin" },
+      },
+    ],
+  },
   {
     id: "2026-12-f",
     date: "December 2026",

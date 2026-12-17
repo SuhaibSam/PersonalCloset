@@ -7,6 +7,7 @@ import { HealthCheck } from "@/components/HealthCheck";
 import { InviteFriends } from "@/components/InviteFriends";
 import { PhotoStorage } from "@/components/PhotoStorage";
 import { SpeedReport } from "@/components/SpeedReport";
+import { DbBackups } from "@/components/DbBackups";
 import { Avatar, ErrorNote, PageTitle, Panel, Spinner } from "@/components/ui";
 import type { AdminData, AdminError, AdminFeedback, AdminPerson } from "@/app/api/admin/route";
 import { useAuth } from "@/lib/auth";
@@ -137,6 +138,8 @@ function Overview({ d, groups, newFeedback, go, openHealth }: { d: AdminData; gr
   const todo: { text: string; action?: { label: string; tab: Tab }; link?: string }[] = [];
   if (d.checks?.ok === false) todo.push({ text: `Automatic checks failed on your last upload (“${d.checks.title}”). It wasn't published: the site still runs the version before it.`, link: d.checks.url });
   if (d.uptime?.lastDown && !d.uptime.lastDown.to) todo.push({ text: `HangTag stopped answering ${ago(d.uptime.lastDown.from)}. Check Supabase (a paused project) and Vercel.`, link: d.uptime.url });
+  if (d.lastDbBackup !== undefined && (!d.lastDbBackup || Date.now() - Date.parse(`${d.lastDbBackup}T23:59:59Z`) > 2 * 86_400_000))
+    todo.push({ text: d.lastDbBackup ? `The nightly database backup hasn't run since ${d.lastDbBackup}. Open Database backups below and tap Back up now.` : "There's no database backup yet. Open Database backups below and tap Back up now." });
   if (newFeedback) todo.push({ text: `${newFeedback} new feedback message${newFeedback === 1 ? "" : "s"}`, action: { label: "Read", tab: "feedback" } });
   if (openGroups.length) todo.push({ text: `${openGroups.length} open problem${openGroups.length === 1 ? "" : "s"}${recent ? `, ${recent} in the last day` : ""}`, action: { label: "Look", tab: "problems" } });
   for (const p of backupTrouble) todo.push({ text: `${p.name}'s Google Drive backup stopped: ${p.drive!.error}`, action: { label: "See", tab: "people" } });
@@ -223,6 +226,9 @@ function Overview({ d, groups, newFeedback, go, openHealth }: { d: AdminData; gr
       <section className="mt-4 rounded-2xl bg-paper px-4">
         <Panel title="Health check" hint="Tests the setup: database, AI, photos, notifications." open={openHealth}>
           <HealthCheck />
+        </Panel>
+        <Panel title="Database backups" hint="Every night, the last 14 kept. Bring back what's missing.">
+          <DbBackups />
         </Panel>
         <Panel title="Photo storage" hint="Where everyone's photos are kept.">
           <PhotoStorage />

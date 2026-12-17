@@ -48,6 +48,7 @@ export type Item = {
   fit?: HijabFit | HemFit | null; // avatar add-on: a hijab's points, or a top's front hem (found by AI, saved once)
   wear_count: number;
   last_worn: string | null;
+  repair_since?: string | null; // tailor and repairs: away being fixed since this day (details in item_repairs)
   in_wash_since?: string | null; // laundry: in the wash since this day (set by "I wore this")
   wash_after?: boolean | null; // goes in the wash after wearing (null: by category)
   keep_until?: string | null; // clear-out: "keep it", ask again after this day

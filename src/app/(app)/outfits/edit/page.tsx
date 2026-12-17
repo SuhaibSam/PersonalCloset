@@ -189,10 +189,12 @@ function Editor() {
           {(() => {
             const washing = layout.map((l) => all[l.item_id]).filter((i) => i?.in_wash_since);
             const away = layout.map((l) => all[l.item_id]).filter((i) => i?.stored_at);
-            return (washing.length > 0 || away.length > 0) && (
+            const fixing = layout.map((l) => all[l.item_id]).filter((i) => i?.repair_since);
+            return (washing.length > 0 || away.length > 0 || fixing.length > 0) && (
               <p className="rounded-2xl bg-info-soft px-4 py-3 text-sm">
                 {washing.length > 0 && `${washing.map((i) => i.name).join(" and ")} ${washing.length === 1 ? "is" : "are"} in the wash right now. `}
-                {away.length > 0 && `${away.map((i) => i.name).join(" and ")} ${away.length === 1 ? "is" : "are"} in storage.`}
+                {away.length > 0 && `${away.map((i) => i.name).join(" and ")} ${away.length === 1 ? "is" : "are"} in storage. `}
+                {fixing.length > 0 && `${fixing.map((i) => i.name).join(" and ")} ${fixing.length === 1 ? "is" : "are"} being fixed.`}
               </p>
             );
           })()}

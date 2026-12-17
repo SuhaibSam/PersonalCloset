@@ -7,6 +7,7 @@ import { logServerError } from "@/lib/server/reports";
 import { emptyOldBins } from "@/lib/server/bin";
 import { planLimits, size, WARN_AT } from "@/lib/server/limits";
 import { latestChecks } from "@/lib/server/checks";
+import { backupDatabase } from "@/lib/server/dbBackup";
 import type { Item, Outfit } from "@/lib/types";
 
 export const runtime = "nodejs";
@@ -18,6 +19,7 @@ export const maxDuration = 60;
 //   1. "Did you wear it today?" for outfits planned for their today and not ticked off yet
 //   2. a notification to the site owner when something needs a look (setup, AI credit, photos)
 //   3. the weekly Google Drive backups of the people who turned them on (any hour)
+//   4. the nightly database backup to Cloudflare (22:00 UTC), and the daily tidy-up (16:00 UTC)
 // Each notification is sent once, so running more often never repeats one.
 
 const ZONE = process.env.APP_TIMEZONE?.trim() || "Asia/Dubai";
@@ -44,6 +46,23 @@ export async function GET(req: Request) {
   const deadline = started + 52_000;
   const report: Record<string, unknown> = { at: new Date().toISOString() };
   const db = admin();
+
+  // ── the nightly database backup (the 22:00 UTC run, 2am in Dubai), first while there's time
+  if (new Date().getUTCHours() === 22 || new URL(req.url).searchParams.get("backup") === "1") {
+    try {
+      const b = await backupDatabase();
+      report.dbBackup = { rows: b.rows, size: size(b.bytes), problems: b.problems };
+    } catch (e) {
+      report.dbBackupError = (e as Error).message;
+      await logServerError("Nightly database backup", e);
+      const { data: owners } = await db.from("profiles").select("id").eq("can_invite", true);
+      await notify((owners ?? []).map((o) => o.id as string), {
+        title: "Last night's database backup didn't work",
+        body: (e as Error).message.slice(0, 140),
+        url: "/admin",
+      }, `db-backup-failed:${new Date().toISOString().slice(0, 10)}`).catch(() => 0);
+    }
+  }
   const zones = new Map<string, string>();
   const { data: prefs } = await db.from("user_prefs").select("user_id, tz");
   (prefs ?? []).forEach((p) => zones.set(p.user_id as string, validZone(p.tz as string | null)));
@@ -81,6 +100,31 @@ export async function GET(req: Request) {
     }
     report.reminded = reminded;
   } catch (e) { report.remindError = (e as Error).message; await logServerError("Evening reminders", e); }
+
+  // 1b. tailor pick-ups: the evening before the pick-up day, and once the evening after if it's still there
+  try {
+    let pickups = 0;
+    if (pushConfigured()) {
+      const days = [...around, new Date(utc.getTime() + 2 * 86_400_000).toISOString().slice(0, 10), new Date(utc.getTime() - 2 * 86_400_000).toISOString().slice(0, 10)];
+      const { data: due } = await db.from("item_repairs").select("item_id, owner_id, shop, due").eq("at_shop", true).in("due", days);
+      if (due?.length) {
+        const { data: its } = await db.from("items").select("id, name, repair_since").in("id", due.map((r) => r.item_id)).is("deleted_at", null);
+        const byId = new Map((its ?? []).map((i) => [i.id as string, i]));
+        const shift = (day: string, n: number) => new Date(Date.parse(`${day}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+        for (const r of due) {
+          const it = byId.get(r.item_id as string), t = here(r.owner_id as string);
+          if (!it?.repair_since || !EVENING(t.hour)) continue;
+          const where = (r.shop as string) || "the tailor";
+          if (r.due === shift(t.day, 1)) {
+            pickups += await notify([r.owner_id as string], { title: "Pick-up tomorrow", body: `${it.name} is ready to collect from ${where} tomorrow.`, url: "/repairs" }, `repair-due:${r.item_id}:${r.due}`);
+          } else if (r.due === shift(t.day, -1)) {
+            pickups += await notify([r.owner_id as string], { title: "Still at the tailor?", body: `${it.name} was due back from ${where} yesterday. Tap “It's fixed” once you have it.`, url: "/repairs" }, `repair-late:${r.item_id}:${r.due}`);
+          }
+        }
+      }
+    }
+    report.pickups = pickups;
+  } catch (e) { report.pickupError = (e as Error).message; await logServerError("Tailor reminders", e); }
 
   // 2. anything wrong? (one notification to the site owner a day at most, in their evening)
   try {

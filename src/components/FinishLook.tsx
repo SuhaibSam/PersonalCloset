@@ -32,7 +32,7 @@ export function FinishLook({ outfit, pool, onAdd, onClose }: { outfit: Item[]; p
                   <li key={item.id} className="flex items-center gap-3 rounded-xl bg-chalk/60 p-2 pr-3">
                     <div className="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-lg bg-paper">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      {url ? <img src={url} alt="" className="h-full w-full object-contain" /> : <span className="text-xs text-mute">…</span>}
+                      {url ? <img onError={(e) => { e.currentTarget.style.visibility = "hidden"; }} src={url} alt="" className="h-full w-full object-contain" /> : <span className="text-xs text-mute">…</span>}
                     </div>
                     <div className="min-w-0 flex-1">
                       <p className="line-clamp-2 text-sm font-medium [overflow-wrap:anywhere]">{item.name}</p>

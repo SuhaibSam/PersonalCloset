@@ -192,13 +192,18 @@ function Tags({ count, at, onPick }: { count: number; at: number; onPick: (n: nu
         <path d={`M0 2 Q50 ${2 + 2 * SAG} 100 2`} fill="none" stroke="var(--color-ink)" strokeWidth="1.6" vectorEffect="non-scaling-stroke" strokeLinecap="round" />
       </svg>
       {Array.from({ length: count }, (_, n) => {
+        const tappable = count <= 12;
         const t = (n + 1) / (count + 1);
         const current = n === at, done = n < at;
+        // with many steps the tags get too close to tap one by one: then they only show where you are
+        // (Back and Next still move between them)
+        const Tag = tappable ? "button" : "span";
         return (
-          <button
+          <Tag
             key={n}
-            onClick={() => onPick(n)}
-            aria-label={`Step ${n + 1}`}
+            onClick={tappable ? () => onPick(n) : undefined}
+            aria-label={tappable ? `Step ${n + 1}` : undefined}
+            aria-hidden={tappable ? undefined : true}
             aria-current={current ? "step" : undefined}
             className="absolute -translate-x-1/2 p-1"
             style={{ left: `${t * 100}%`, top: `${y(t) - 1}px` }}
@@ -216,7 +221,7 @@ function Tags({ count, at, onPick }: { count: number; at: number; onPick: (n: nu
                 {done && <path d="M6.5 23 L9 25.5 L13.5 20.5" fill="none" stroke="#8a7140" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />}
               </svg>
             </span>
-          </button>
+          </Tag>
         );
       })}
     </div>

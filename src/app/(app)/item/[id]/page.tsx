@@ -20,6 +20,9 @@ import { ask } from "@/components/Ask";
 import { markClean, markDirty, washes } from "@/lib/laundry";
 import { detailsHint, itemFields } from "@/lib/itemFields";
 import { dayLabel } from "@/lib/events";
+import { dueLabel, repairDone, repairOf, type Repair } from "@/lib/repairs";
+import { RepairSheet } from "@/components/RepairSheet";
+import { StyleItSheet } from "@/components/StyleIt";
 import type { OutfitWear } from "@/lib/types";
 
 export default function ItemPage() {
@@ -41,6 +44,9 @@ export default function ItemPage() {
   const [labelBusy, setLabelBusy] = useState(false);
   const [studio, setStudio] = useState<{ busy: boolean; step: string; preview?: string; blob?: Blob }>({ busy: false, step: "" });
   const [wears, setWears] = useState<OutfitWear[]>([]);
+  const [repair, setRepair] = useState<Repair | null>(null);
+  const [repairing, setRepairing] = useState(false);
+  const [styling, setStyling] = useState(false);
 
   useEffect(() => {
     const db = supabase();
@@ -50,6 +56,7 @@ export default function ItemPage() {
       if (data) {
         const { data: p } = await db.from("profiles").select("*").eq("id", data.owner_id).maybeSingle();
         setOwner(p ?? null);
+        if (data.repair_since) repairOf(data.id).then(setRepair); // only its owner gets the details back
       }
     });
     aiStatus().then((a) => setStudioEnabled(a.enabled));
@@ -310,6 +317,34 @@ export default function ItemPage() {
                 <button type="button" className="btn btn-ghost btn-sm" disabled={wearBusy}
                   onClick={async () => { setWearBusy(true); try { await markDirty([item.id], localDay()); await reloadWear(); } catch (e) { setError((e as Error).message); } setWearBusy(false); }}>Put in the wash</button>
               )}
+              {item.repair_since ? (
+                <div className="flex w-full flex-wrap items-center gap-2 rounded-xl bg-warn-soft px-3 py-2 text-sm">
+                  <span className="min-w-0 flex-1">
+                    <b className="font-semibold">{repair?.at_shop ? `At ${repair.shop || "the tailor"}` : "Needs fixing"}</b>
+                    {repair?.what ? `: ${repair.what}` : ""}.{" "}
+                    {(() => { const d = dueLabel(repair?.due ?? null, localDay()); return d ? <span className={d.late ? "font-semibold text-err" : ""}>{d.text}. </span> : null; })()}
+                    Outfit ideas skip it until it&apos;s fixed.
+                  </span>
+                  <span className="flex gap-2">
+                    <button type="button" className="btn btn-ghost btn-sm" onClick={() => setRepairing(true)}>Edit</button>
+                    <button type="button" className="btn btn-ghost btn-sm" disabled={wearBusy}
+                      onClick={async () => {
+                        setWearBusy(true);
+                        try { await repairDone(item); setRepair(null); setItem({ ...item, repair_since: null }); setDraft((d) => d && { ...d, repair_since: null }); }
+                        catch (e) { setError((e as Error).message); }
+                        setWearBusy(false);
+                      }}>It&apos;s fixed</button>
+                  </span>
+                </div>
+              ) : (
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => setRepairing(true)}>Needs fixing</button>
+              )}
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setStyling(true)}>Style it 5 ways</button>
+              {repairing && (
+                <RepairSheet item={item} repair={repair} onClose={() => setRepairing(false)}
+                  onSaved={(rp, since) => { setRepair(rp); setItem({ ...item, repair_since: since }); setDraft((d) => d && { ...d, repair_since: since }); }} />
+              )}
+              {styling && <StyleItSheet piece={item} onClose={() => setStyling(false)} />}
             </div>
 
             {wears.length > 0 && (

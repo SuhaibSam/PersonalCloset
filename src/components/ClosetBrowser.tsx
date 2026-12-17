@@ -6,6 +6,7 @@ import { CATEGORIES, SEASONS } from "@/lib/constants";
 import { displayPath, type Item } from "@/lib/types";
 import { useSignedUrls } from "@/lib/useSignedUrls";
 import { GarmentCard } from "./GarmentCard";
+import { parseSearch, searchItems } from "@/lib/search";
 
 type Props = {
   items: Item[];
@@ -39,6 +40,8 @@ export function ClosetBrowser({ items, linkToItem = true, onPick, selectedIds, d
   const [cleaning, setCleaning] = useState(false);
   const washing = useMemo(() => items.filter((i) => i.in_wash_since), [items]);
   const storedCount = useMemo(() => items.filter((i) => i.stored_at).length, [items]);
+  const fixingCount = useMemo(() => items.filter((i) => i.repair_since).length, [items]);
+  useEffect(() => { if (cat === "fixing" && !fixingCount) setCat("all"); }, [cat, fixingCount]);
   useEffect(() => { if (cat === "wash" && !washing.length) setCat("all"); }, [cat, washing.length]);
   useEffect(() => { if (cat === "stored" && !storedCount) setCat("all"); }, [cat, storedCount]);
   // /closet?show=stored (from Today's season card)
@@ -52,15 +55,15 @@ export function ClosetBrowser({ items, linkToItem = true, onPick, selectedIds, d
     return m;
   }, [items]);
 
+  const understood = useMemo(() => (q.trim() ? parseSearch(q).labels : []), [q]);
   const shown = useMemo(() => {
-    const needle = q.trim().toLowerCase();
-    return items
-      .filter((i) => cat === "all" || (cat === "wash" ? i.in_wash_since : cat === "stored" ? i.stored_at : i.category === cat))
+    const found = q.trim() ? searchItems(items, q) : items; // plain words: "green dress for a wedding"
+    return found
+      .filter((i) => cat === "all" || (cat === "wash" ? i.in_wash_since : cat === "stored" ? i.stored_at : cat === "fixing" ? i.repair_since : i.category === cat))
       .filter((i) => season === "all" || i.seasons.includes(season))
       .filter((i) => !favs || i.favorite)
       .filter((i) => brand === "all" || i.brand?.trim() === brand)
-      .filter((i) => !needle || [i.name, i.color, i.brand, i.material, i.pattern, i.size, ...i.tags, i.notes].join(" ").toLowerCase().includes(needle))
-      .sort(SORTS[sort].fn);
+      .sort(q.trim() && sort === "newest" ? () => 0 : SORTS[sort].fn); // a search keeps its best-first order
   }, [items, cat, season, q, favs, sort, brand]);
 
   const urls = useSignedUrls(shown.map(displayPath));
@@ -70,12 +73,18 @@ export function ClosetBrowser({ items, linkToItem = true, onPick, selectedIds, d
     <div>
       {!dense && (
         <div className="mb-3 flex gap-2">
-          <input className="field !py-2.5" placeholder="Search your clothes" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search clothes" type="search" />
+          <input className="field !py-2.5" placeholder="Try “green dress”" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search clothes" type="search" />
           <button className={`btn shrink-0 !py-2 ${filtersOpen || active ? "btn-primary" : "btn-ghost"}`} onClick={() => setFiltersOpen(!filtersOpen)} aria-expanded={filtersOpen}>
             <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4" /></svg>
             Filter{active ? ` ${active}` : ""}
           </button>
         </div>
+      )}
+      {!dense && understood.length > 0 && (
+        <p className="-mt-1 mb-3 flex flex-wrap items-center gap-1.5 text-xs text-mute" aria-live="polite">
+          <span>Looking for</span>
+          {understood.map((l) => <span key={l} className="rounded-full bg-paper px-2 py-0.5 font-medium text-ink ring-1 ring-line">{l}</span>)}
+        </p>
       )}
       {!dense && filtersOpen && (
         <div className="mb-4 space-y-3 rounded-2xl bg-paper p-4">
@@ -106,6 +115,9 @@ export function ClosetBrowser({ items, linkToItem = true, onPick, selectedIds, d
         {!dense && storedCount > 0 && (
           <button className="chip" aria-pressed={cat === "stored"} onClick={() => setCat(cat === "stored" ? "all" : "stored")}>In storage {storedCount}</button>
         )}
+        {!dense && fixingCount > 0 && (
+          <button className="chip" aria-pressed={cat === "fixing"} onClick={() => setCat(cat === "fixing" ? "all" : "fixing")}>Being fixed {fixingCount}</button>
+        )}
         {CATEGORIES.filter((c) => counts[c.id]).map((c) => (
           <button key={c.id} className="chip" aria-pressed={cat === c.id} onClick={() => setCat(c.id)}>
             {c.label} {counts[c.id]}
@@ -125,7 +137,7 @@ export function ClosetBrowser({ items, linkToItem = true, onPick, selectedIds, d
         <input className="field mb-3 !py-2" placeholder="Search" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search clothes" />
       )}
       {shown.length === 0 ? (
-        <p className="py-10 text-center text-mute">Nothing matches these filters.</p>
+        <p className="py-10 text-center text-mute [overflow-wrap:anywhere]">{q.trim() ? `Nothing in your closet matches “${q.trim()}”.` : "Nothing matches these filters."}</p>
       ) : (
         <div className={dense ? "grid grid-cols-3 gap-3" : "grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5"}>
           {shown.map((item) => (

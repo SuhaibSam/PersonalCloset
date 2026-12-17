@@ -43,15 +43,15 @@ export const isNeutral = (i: Pick<Item, "color" | "color_hex">) => {
 };
 const hueGap = (a: number, b: number) => { const d = Math.abs(a - b) % 360; return d > 180 ? 360 - d : d; };
 
-const FORMAL: Record<string, number> = { lounge: 0, sport: 0, casual: 1, "smart casual": 2, formal: 3 };
+export const FORMAL: Record<string, number> = { lounge: 0, sport: 0, casual: 1, "smart casual": 2, formal: 3 };
 
-function colourScore(piece: Item, outfit: Item[]): { score: number; why: string } {
+export function colourScore(piece: Pick<Item, "color" | "color_hex">, outfit: Pick<Item, "color" | "color_hex">[]): { score: number; why: string } {
   if (isNeutral(piece)) return { score: 2, why: "a neutral, goes with anything" };
   const c = colourOf(piece);
   if (!c) return { score: 1, why: "" };
   const hues = outfit.filter((o) => !isNeutral(o)).map(colourOf).filter((x): x is HSL => Boolean(x));
   if (!hues.length) return { score: 2.5, why: "a pop of colour" }; // an all-neutral outfit takes any colour
-  let best = { score: 0, why: "" };
+  let best = { score: -1, why: "" }; // stays -1 when every colour in the outfit clashes
   for (const h of hues) {
     const gap = hueGap(c.h, h.h);
     const next = gap <= 25 ? { score: 3, why: "matches a colour in the outfit" }

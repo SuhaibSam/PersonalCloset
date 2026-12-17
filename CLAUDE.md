@@ -40,3 +40,10 @@ Every upload runs `.github/workflows/checks.yml` (types, lint, unit tests, build
 `.github/workflows/uptime.yml` checks `/api/health/ping` every 15 minutes (GitHub emails the owner when it fails; `/api/uptime` sends "back up"). It needs the `CRON_SECRET` repository secret. Pages' speed (`src/components/SpeedReporter.tsx` → `/api/vitals` → `web_vitals`) shows in the admin dashboard; it never stores who sent it.
 
 Unit tests import `src/lib` files with their `.ts` extension (`tsconfig.json` allows it), so `node --test` can run them without a build step.
+
+## Repairs, search and backups
+
+- A piece being fixed has `items.repair_since` (friends see "Being fixed"); the details (what, shop, pick-up day) are in `item_repairs`, owner-only. `available()` leaves these pieces out too. The hourly job reminds people the evening before pick-up.
+- Closet search reads plain words (`src/lib/search.ts`): kinds of piece, colours, seasons, occasions, states. New words for a kind of piece or occasion go in its lists.
+- Style it 5 ways (`src/lib/styleIt.ts`) and Closet gaps (`src/lib/gaps.ts`) use the same colour rules as Finish the look (`colourScore` in `src/lib/finishLook.ts`).
+- Every night (22:00 UTC) the hourly job copies all tables to Cloudflare as `_backups/db-<day>.json.gz` (`src/lib/server/dbBackup.ts`), keeping 14. A new table must be added to its `TABLES` list, parents before children. Restoring only adds missing rows, never overwrites. `_backups/` must stay outside everyone's photo folders.

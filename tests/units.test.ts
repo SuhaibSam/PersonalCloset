@@ -160,3 +160,82 @@ test("speed measurements are checked", () => {
   assert.equal(rating("INP", 300), "needs work");
   assert.equal(rating("CLS", 0.3), "poor");
 });
+
+// ── Search in plain words ──
+import { parseSearch, searchItems } from "../src/lib/search.ts";
+import { closetGaps } from "../src/lib/gaps.ts";
+import { orphans, styleIt } from "../src/lib/styleIt.ts";
+
+test("plain-words search understands kinds, colours, occasions and states", () => {
+  const w = parseSearch("green dress for a wedding");
+  assert.deepEqual(w.categories, ["dress"]);
+  assert.deepEqual(w.colours.map((c) => c.word), ["green"]);
+  assert.ok(w.formality.includes("formal"));
+  assert.deepEqual(parseSearch("something warm and black").colours.map((c) => c.word), ["black"]);
+  assert.equal(parseSearch("something warm and black").warm, true);
+  assert.deepEqual(parseSearch("dark green abaya").colours.map((c) => c.word), ["dark green"]);
+  assert.deepEqual(parseSearch("summer tops I haven't worn").states, ["unworn"]);
+  assert.deepEqual(parseSearch("linen trousers").words, ["linen"]);
+  assert.deepEqual(parseSearch("zara").labels, []);
+});
+
+test("plain-words search finds the right pieces", () => {
+  const items = [
+    piece({ name: "Emerald satin gown", category: "dress", color: "emerald green", formality: "formal" }),
+    piece({ name: "Green cotton dress", category: "dress", color: "green", formality: "casual" }),
+    piece({ name: "Black wool coat", category: "outerwear", color: "black", seasons: ["winter"] }),
+    piece({ name: "Black tee", category: "top", color: "black", seasons: ["summer"] }),
+    piece({ name: "Linen trousers", category: "bottom", color: "beige", material: "linen" }),
+    piece({ name: "Navy chinos", category: "bottom", color: "navy" }),
+    piece({ name: "Zara blazer", category: "outerwear", color: "navy", brand: "Zara" }),
+  ];
+  const names = (q: string) => searchItems(items, q).map((i) => i.name);
+  assert.deepEqual(names("green dress for a wedding"), ["Emerald satin gown"]);
+  assert.deepEqual(names("something warm and black"), ["Black wool coat"]);
+  assert.deepEqual(names("linen trousers"), ["Linen trousers"]);
+  assert.deepEqual(names("silk trousers").sort(), ["Linen trousers", "Navy chinos"]); // nothing silk: all the trousers
+  assert.deepEqual(names("zara"), ["Zara blazer"]);
+  assert.deepEqual(names("purple shoes"), []);
+  assert.equal(names("").length, items.length);
+});
+
+// ── Style it 5 ways, orphans, closet gaps ──
+test("style it makes different looks around one piece, from what's available", () => {
+  const top = piece({ name: "Green top", category: "top", color: "emerald green", formality: "smart casual" });
+  const closet = [top,
+    piece({ name: "Navy jeans", category: "bottom", color: "navy", formality: "casual" }),
+    piece({ name: "Black trousers", category: "bottom", color: "black", formality: "formal" }),
+    piece({ name: "Beige skirt", category: "bottom", color: "beige", formality: "smart casual" }),
+    piece({ name: "Washing skirt", category: "bottom", color: "black", in_wash_since: "2026-12-01" }),
+    piece({ name: "Fixing skirt", category: "bottom", color: "white", repair_since: "2026-12-01" }),
+    piece({ name: "Orange joggers", category: "bottom", color: "orange", formality: "sport" }),
+    piece({ name: "White trainers", category: "shoes", color: "white", formality: "sport" }),
+    piece({ name: "Black heels", category: "shoes", color: "black", formality: "formal" }),
+  ];
+  const looks = styleIt(top, closet, "winter");
+  assert.ok(looks.length >= 3, `only ${looks.length} looks`);
+  assert.ok(looks.every((l) => l.pieces[0].id === top.id && l.pieces.some((p) => p.category === "bottom")));
+  const used = looks.flatMap((l) => l.pieces.map((p) => p.name));
+  assert.ok(!used.includes("Washing skirt") && !used.includes("Fixing skirt"), "nothing in the wash or being fixed");
+  assert.ok(!used.includes("Orange joggers"), "no clashing colours");
+  assert.equal(new Set(looks.map((l) => l.pieces.map((p) => p.id).sort().join())).size, looks.length, "five different looks");
+  assert.ok(looks[looks.length - 1].pieces.some((p) => p.name === "Black trousers"), "the dressiest look uses the dressy trousers");
+});
+
+test("orphans and gaps", () => {
+  const closet = [
+    piece({ name: "Orange top", category: "top", color: "orange" }),
+    piece({ name: "Teal top", category: "top", color: "teal" }),
+    piece({ name: "White top", category: "top", color: "white" }),
+    piece({ name: "Pink top", category: "top", color: "pink" }),
+    piece({ name: "Red top", category: "top", color: "red" }),
+    piece({ name: "Lilac top", category: "top", color: "lilac" }),
+    piece({ name: "Purple skirt", category: "bottom", color: "purple" }),
+  ];
+  assert.ok(orphans(closet).some((o) => o.item.name === "Orange top" && o.why === "No bottoms go with it"));
+  const { gaps, balance } = closetGaps(closet);
+  assert.match(balance[0].text, /6 tops but only 1 bottom/);
+  assert.equal(gaps[0].category, "bottom");
+  assert.ok(gaps[0].goesWith.length >= 5);
+  assert.ok(!gaps.some((g) => g.colour === "purple"), "nothing you already have");
+});

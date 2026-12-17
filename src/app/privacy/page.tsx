@@ -7,7 +7,7 @@ import { Wordmark } from "@/components/ui";
 export const metadata: Metadata = { title: "Privacy · HangTag" };
 
 const CONTACT = "suhaib3146@gmail.com";
-const UPDATED = "16 December 2026";
+const UPDATED = "17 December 2026";
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -35,6 +35,7 @@ export default function PrivacyPage() {
           <li><b>Your closet:</b> photos of your clothes and the details you add (name, colour, brand, size, notes), how often you wear them, and whether they&apos;re in the wash.</li>
           <li><b>Outfits and designs:</b> outfits you plan, where you wore them and who was there (if you add it), and your Fabric Studio designs.</li>
           <li><b>What you wore when:</b> the days you tapped &ldquo;I wore this&rdquo; on each piece, for your wear stats and HangTag Wrapped. Only you can see it.</li>
+          <li><b>Repairs</b> you note down: what needs fixing, the shop and the pick-up day. Only you can see these; friends just see that a piece is being fixed.</li>
           <li><b>Mirror photos</b> you add after wearing an outfit (your Lookbook). Only you can see them; friends can&apos;t, even if they can see your closet.</li>
           <li><b>Body measurements</b>, only if you add them, so outfits can be shown in your shape.</li>
           <li><b>Friends and partners</b> you connect with, and a device code so HangTag can send you notifications.</li>
@@ -87,7 +88,9 @@ export default function PrivacyPage() {
         <p>
           You can delete any piece, outfit, design or mirror photo at any time. Deleted pieces and outfits wait in Recently deleted for
           30 days in case you change your mind (friends can&apos;t see them there), then they&apos;re deleted for good with their photos.
-          You can also empty Recently deleted yourself at any time. To delete your whole account and
+          You can also empty Recently deleted yourself at any time. To protect against mistakes, a copy of the database (not photos) is
+          made every night and kept for 14 days in the same Cloudflare storage as the photos, where only the person who runs HangTag
+          can open it. Something you delete for good disappears from these copies within 14 days. To delete your whole account and
           everything in it, open <b>Me → Delete my account</b> (see <a className="font-medium text-cobalt underline" href="/delete-account">how to delete your account</a>),
           or email <a className="font-medium text-cobalt underline" href={`mailto:${CONTACT}`}>{CONTACT}</a>.
         </p>
