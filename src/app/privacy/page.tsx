@@ -7,7 +7,7 @@ import { Wordmark } from "@/components/ui";
 export const metadata: Metadata = { title: "Privacy · HangTag" };
 
 const CONTACT = "suhaib3146@gmail.com";
-const UPDATED = "17 December 2026";
+const UPDATED = "18 December 2026";
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -35,6 +35,7 @@ export default function PrivacyPage() {
           <li><b>Your closet:</b> photos of your clothes and the details you add (name, colour, brand, size, notes), how often you wear them, and whether they&apos;re in the wash.</li>
           <li><b>Outfits and designs:</b> outfits you plan, where you wore them and who was there (if you add it), and your Fabric Studio designs.</li>
           <li><b>What you wore when:</b> the days you tapped &ldquo;I wore this&rdquo; on each piece, for your wear stats and HangTag Wrapped. Only you can see it.</li>
+          <li><b>Hijab styles</b> you save: their names, photos and steps, and which outfit each goes with. Only you can see them.</li>
           <li><b>Repairs</b> you note down: what needs fixing, the shop and the pick-up day. Only you can see these; friends just see that a piece is being fixed.</li>
           <li><b>Mirror photos</b> you add after wearing an outfit (your Lookbook). Only you can see them; friends can&apos;t, even if they can see your closet.</li>
           <li><b>Body measurements</b>, only if you add them, so outfits can be shown in your shape.</li>

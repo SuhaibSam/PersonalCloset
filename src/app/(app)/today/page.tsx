@@ -20,6 +20,7 @@ import { tell } from "@/components/Ask";
 import { rememberWear } from "@/lib/events";
 import { SeasonCard } from "@/components/SeasonCard";
 import { WrappedCard } from "@/components/WrappedCard";
+import { PrepCard } from "@/components/PrepCard";
 
 const OCCASIONS = ["Anything", "Work", "Casual", "Going out", "Formal", "Sport"];
 
@@ -105,6 +106,7 @@ export default function TodayPage() {
     <div className="max-w-3xl">
       <PageTitle>What should I wear today?</PageTitle>
       <WrappedCard uid={uid} />
+      <PrepCard uid={uid} items={items} />
       <SeasonCard items={items} uid={uid} onChange={(ids, storedAt) => setItems((l) => l?.map((i) => (ids.includes(i.id) ? { ...i, stored_at: storedAt } : i)) ?? l)} />
 
       <section className="rounded-2xl bg-paper p-5">

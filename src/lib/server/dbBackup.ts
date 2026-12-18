@@ -24,6 +24,8 @@ const TABLES: [string, string[], string | null][] = [
   ["items", ["id"], "owner_id"],
   ["item_repairs", ["item_id"], "owner_id"],
   ["outfits", ["id"], "owner_id"],
+  ["hijab_styles", ["id"], "owner_id"],
+  ["outfit_styles", ["outfit_id"], "owner_id"],
   ["designs", ["id"], "owner_id"],
   ["friendships", ["id"], "requester_id"],
   ["partnerships", ["id"], "requester_id"],

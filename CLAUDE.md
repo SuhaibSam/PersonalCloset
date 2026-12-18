@@ -47,3 +47,9 @@ Unit tests import `src/lib` files with their `.ts` extension (`tsconfig.json` al
 - Closet search reads plain words (`src/lib/search.ts`): kinds of piece, colours, seasons, occasions, states. New words for a kind of piece or occasion go in its lists.
 - Style it 5 ways (`src/lib/styleIt.ts`) and Closet gaps (`src/lib/gaps.ts`) use the same colour rules as Finish the look (`colourScore` in `src/lib/finishLook.ts`).
 - Every night (22:00 UTC) the hourly job copies all tables to Cloudflare as `_backups/db-<day>.json.gz` (`src/lib/server/dbBackup.ts`), keeping 14. A new table must be added to its `TABLES` list, parents before children. Restoring only adds missing rows, never overwrites. `_backups/` must stay outside everyone's photo folders.
+
+## Prep, hijab styles, another colour
+
+- Tonight's prep (`src/lib/prep.ts`): what to iron or steam is read from the fabric words in a piece's name, material and tags; the care label's "do not iron" wins. Today shows it from 5pm; the hourly job sends one notification in the evening when there's something to do.
+- Hijab styles live in `hijab_styles` (owner-only, photos under `<user id>/styles/`), linked to your own outfits in `outfit_styles`. Suggestions (`src/lib/hijabSuggest.ts`) match how dressy the outfit is and the hijab's fabric.
+- Another colour: the item page links to `/add?like=<id>`; found pieces are filled in with `fromTemplate` (`src/lib/anotherColour.ts`), keeping their own colour and photo.

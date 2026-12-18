@@ -14,6 +14,9 @@ import { useAuth } from "@/lib/auth";
 import { CATEGORIES, SEASONS } from "@/lib/constants";
 import { drapeKind, withDrapeKind, type DrapeKind } from "@/lib/drape";
 import { supabase } from "@/lib/supabase";
+import { fromTemplate } from "@/lib/anotherColour";
+import { swatch } from "@/lib/colourNames";
+import type { Item } from "@/lib/types";
 import { onModelProgress } from "@/lib/vision/client";
 import { aiReadLabel, aiStatus, cachedAiStatus, AiError, type AiStatus } from "@/lib/ai";
 import {
@@ -50,6 +53,19 @@ export default function AddPage() {
     setActive(detectorMode());
   }, []);
   const choosePref = (p: DetectorPref) => { setDetectorPref(p); setPref(p); setActive(detectorMode()); };
+
+  // "Another colour" (item page → /add?like=<id>): the found pieces copy that piece's details
+  const [like, setLike] = useState<Item | null>(null);
+  const likeRef = useRef<Item | null>(null);
+  useEffect(() => { likeRef.current = like; }, [like]);
+  useEffect(() => {
+    if (!session) return;
+    const id = new URLSearchParams(location.search).get("like");
+    if (!id || !/^[0-9a-f-]{36}$/i.test(id)) return;
+    supabase().from("items").select("*").eq("id", id).eq("owner_id", session.user.id).maybeSingle()
+      .then(({ data }) => { if (data) setLike(data as Item); });
+  }, [session]);
+  const liked = (found: Candidate[]) => (likeRef.current ? found.map((c) => fromTemplate(c, likeRef.current!)) : found);
 
   // AI studio photos (Gemini), billed to the site owner, with a monthly limit.
   const [ai, setAi] = useState<AiStatus>({ enabled: false });
@@ -94,6 +110,7 @@ export default function AddPage() {
             // Only find the pieces (one AI call per photo). Their studio photos are made after the
             // person has checked them: repeats and unwanted pieces never cost a redraw.
             found = await processPhotoAI(files[i], mode, index, (s) => setStep(prefix + s), session.access_token, { drafts: true });
+            found = liked(found);
             if (found.length) { setCands((cs) => [...cs, ...found]); setPhase("review"); }
           } catch (e) {
             const msg = e instanceof AiError ? e.message : "The AI couldn't read this photo.";
@@ -104,6 +121,7 @@ export default function AddPage() {
         if (!found.length) {
           found = await processPhoto(files[i], mode, index, (s) => setStep(prefix + s));
           if (!found.length) throw new Error("No clothes found in this photo.");
+          found = liked(found);
           setCands((c) => [...c, ...found]);
         }
       } catch (e: any) {
@@ -228,7 +246,7 @@ export default function AddPage() {
 
   async function addPlain(f: Failed) {
     const c = await plainCandidate(photos[f.index], f.index);
-    setCands((cs) => [...cs, c]);
+    setCands((cs) => [...cs, ...liked([c])]);
     setFailed((fs) => fs.filter((x) => x !== f));
   }
 
@@ -283,11 +301,13 @@ export default function AddPage() {
           pattern: c.pattern || null, formality: c.formality || null, care: c.care || null,
           tags: c.tags ?? [], ai_description: c.aiDescription || null, back_path, back_original_path,
           ...(c.facing ? { facing: c.facing } : {}),
+          // another colour: what the photo can't tell, copied from the first one
+          ...(like ? { notes: like.notes ?? "", is_private: like.is_private, wash_after: like.wash_after ?? null, pattern: like.pattern ?? c.pattern ?? null, formality: like.formality ?? c.formality ?? null } : {}),
         });
       }
       const { error } = await db.from("items").insert(rows);
       if (error) throw error;
-      router.push("/closet");
+      router.push(like && rows.length === 1 ? `/item/${rows[0].id}` : "/closet");
     } catch (e: any) {
       setError(`Couldn't save: ${e?.message ?? e}`);
       setPhase("review");
@@ -329,8 +349,18 @@ export default function AddPage() {
     const left = ai.limit !== undefined && ai.spent !== undefined ? aed(ai.limit - ai.spent) : null;
     return (
       <div className="max-w-xl">
-        <PageTitle>Add clothes</PageTitle>
+        <PageTitle>{like ? "Add another colour" : "Add clothes"}</PageTitle>
         {inputs}
+        {like && (
+          <div className="mb-5 flex items-start gap-3 rounded-2xl bg-manila p-4 text-on-manila">
+            <span className="mt-0.5 h-5 w-5 shrink-0 rounded-full ring-1 ring-black/15" style={{ background: swatch(like) ?? "#ccc" }} aria-hidden="true" />
+            <div className="min-w-0 flex-1">
+              <p className="font-semibold [overflow-wrap:anywhere]">Another colour of {like.name}</p>
+              <p className="text-sm">Take a photo of the new one. Its colour and picture are new; the name, size, brand and other details are copied.</p>
+              <button type="button" className="btn btn-sm mt-3 bg-white/60 text-on-manila hover:bg-white" onClick={() => { setLike(null); history.replaceState(null, "", "/add"); }}>Add something else instead</button>
+            </div>
+          </div>
+        )}
 
         {/* what's in the photo: a two-way switch with a one-line hint */}
         <div role="radiogroup" aria-label="What's in the photo?" className="grid grid-cols-2 rounded-full bg-paper p-1 shadow-[inset_0_0_0_1px_var(--color-line)]">

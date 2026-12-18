@@ -239,3 +239,67 @@ test("orphans and gaps", () => {
   assert.ok(gaps[0].goesWith.length >= 5);
   assert.ok(!gaps.some((g) => g.colour === "purple"), "nothing you already have");
 });
+
+// ── Another colour, Tonight's prep, Hijab styles ──
+import { fromTemplate, recolourName } from "../src/lib/anotherColour.ts";
+import { pressing, prepFor, prepLine } from "../src/lib/prep.ts";
+import { isHijab, outfitOccasion, suggestStyle, type HijabStyle } from "../src/lib/hijabSuggest.ts";
+
+test("another colour: the name takes the new colour, the details are copied", () => {
+  assert.equal(recolourName("Black linen shirt", "black", "white"), "White linen shirt");
+  assert.equal(recolourName("Dusty pink chiffon hijab", "dusty pink", "navy"), "Navy chiffon hijab");
+  assert.equal(recolourName("Oversized tee in black", "Black", "olive green"), "Oversized tee in olive green");
+  assert.equal(recolourName("Linen shirt", null, "white"), "White linen shirt");
+  assert.equal(recolourName("Navy blazer", null, "navy"), "Navy blazer");
+  const first = piece({ name: "Black linen shirt", color: "black", category: "top", brand: "Zara", size: "M", material: "linen", formality: "smart casual", seasons: ["summer"], tags: ["long sleeve"] });
+  const found = { name: "Shirt", color: "white", category: "other", seasons: [], tags: ["button"], brand: undefined as string | undefined, cutout: "photo" };
+  const c = fromTemplate(found, first);
+  assert.equal(c.name, "White linen shirt");
+  assert.equal(c.color, "white");
+  assert.equal(c.cutout, "photo");
+  assert.deepEqual([c.category, c.brand, c.size, c.material, c.formality], ["top", "Zara", "M", "linen", "smart casual"]);
+  assert.deepEqual(c.seasons, ["summer"]);
+  c.seasons.push("winter");
+  assert.deepEqual(first.seasons, ["summer"], "copies, not shared lists");
+});
+
+test("tonight's prep: what to iron, steam, wash, collect or bring out", () => {
+  assert.equal(pressing(piece({ category: "top", name: "White linen shirt" })), "iron");
+  assert.equal(pressing(piece({ category: "dress", name: "Satin slip dress" })), "steam");
+  assert.equal(pressing(piece({ category: "accessory", name: "Black chiffon hijab" })), "steam");
+  assert.equal(pressing(piece({ category: "accessory", name: "Crinkle chiffon hijab" })), null, "crinkle is meant to be creased");
+  assert.equal(pressing(piece({ category: "top", name: "Cotton jersey tee" })), null);
+  assert.equal(pressing(piece({ category: "bottom", name: "Blue jeans", material: "cotton denim" })), null);
+  assert.equal(pressing(piece({ category: "shoes", name: "Cotton canvas sneakers" })), null);
+  assert.equal(pressing(piece({ category: "top", name: "Silk blouse", care: "Do not iron" })), "steam");
+  assert.equal(pressing(piece({ category: "top", name: "Cotton shirt", care: "Do not iron" })), null);
+  const tasks = prepFor([
+    piece({ name: "Linen shirt", category: "top" }),
+    piece({ name: "Jeans", category: "bottom", in_wash_since: "2026-12-17" }),
+    piece({ name: "Abaya", category: "dress", material: "crepe", repair_since: "2026-12-10" }),
+    piece({ name: "Boots", category: "shoes", stored_at: "2026-05-01" }),
+    piece({ name: "Sneakers", category: "shoes" }),
+  ]);
+  assert.deepEqual(tasks.map((t) => t.kind), ["iron", "wash", "fix", "iron", "storage"]);
+  assert.equal(tasks[0].text, "Iron the linen shirt");
+  assert.equal(prepLine(tasks), "Iron the linen shirt, wash the jeans and 3 more.");
+  assert.equal(prepLine(tasks.slice(0, 2)), "Iron the linen shirt and wash the jeans.");
+  assert.deepEqual(prepFor([piece({ name: "Sneakers", category: "shoes" })]), []);
+});
+
+test("hijab styles: the right style for the outfit", () => {
+  const st = (o: Partial<HijabStyle>): HijabStyle => ({ id: o.name!, name: o.name!, steps: "", photo_path: null, good_for: [], fabrics: [], pins: null, ...o });
+  const styles = [st({ name: "Everyday wrap", good_for: ["everyday"], fabrics: ["Jersey"] }), st({ name: "Wedding drape", good_for: ["dressy"], fabrics: ["Chiffon", "Silk"], pins: 3 }), st({ name: "Gym", good_for: ["sport"], pins: 0 })];
+  const hijab = piece({ category: "accessory", name: "Ivory chiffon hijab" });
+  assert.equal(isHijab(hijab), true);
+  assert.equal(isHijab(piece({ category: "accessory", name: "Silk scarf" })), false);
+  assert.equal(outfitOccasion([piece({ formality: "formal" }), piece({ formality: "casual" })]), "dressy");
+  assert.equal(suggestStyle(styles, [hijab, piece({ category: "dress", formality: "formal" })])?.name, "Wedding drape");
+  assert.equal(suggestStyle(styles, [piece({ category: "accessory", name: "Black jersey hijab" }), piece({ formality: "casual" })])?.name, "Everyday wrap");
+  assert.equal(suggestStyle(styles, [piece({ formality: "sport" })])?.name, "Gym");
+  assert.equal(suggestStyle([], [hijab]), null);
+  // used yesterday: another good one gets a turn
+  const two = [st({ name: "A", good_for: ["everyday"] }), st({ name: "B", good_for: ["everyday"] })];
+  const yesterday = new Date(Date.now() - 864e5).toISOString().slice(0, 10);
+  assert.equal(suggestStyle(two, [piece({ formality: "casual" })], new Map([["A", yesterday]]))?.name, "B");
+});

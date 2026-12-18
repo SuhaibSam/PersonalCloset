@@ -11,7 +11,8 @@
 /** The picture for each new thing (drawn in components/WhatsNew.tsx; add one for a new feature). */
 export type NewArt = "clearout" | "laundry" | "people" | "reminder" | "backup" | "widget" | "looks" | "feedback" | "dashboard" | "measure" | "poll" | "offline" | "account" | "limits" | "fields"
   | "wrapped" | "finish" | "storage" | "selfie" | "bin" | "bulk" | "uptime" | "speed"
-  | "styleit" | "repairs" | "gaps" | "search" | "dbbackup";
+  | "styleit" | "repairs" | "gaps" | "search" | "dbbackup"
+  | "prep" | "hijabstyles" | "anothercolour";
 
 export type NewThing = {
   title: string;
@@ -30,6 +31,31 @@ export type NewThing = {
 export type Update = { id: string; date: string; title: string; things: NewThing[] };
 
 export const UPDATES: Update[] = [
+  {
+    id: "2026-12-h",
+    date: "December 2026",
+    title: "Ready for tomorrow",
+    things: [
+      {
+        title: "Tonight's prep",
+        art: "prep",
+        body: "Planned an outfit for tomorrow? From 5pm, Today shows what to do tonight: iron the linen shirt, wash the trousers, collect the abaya from the tailor. Tick them off as you go.",
+        go: { label: "Plan an outfit", href: "/outfits/edit" },
+      },
+      {
+        title: "Hijab styles",
+        art: "hijabstyles",
+        body: "Save the ways you tie your hijab, with a photo and the steps. When you plan an outfit with a hijab, HangTag suggests a style that suits it.",
+        go: { label: "Add a style", href: "/hijab-styles" },
+      },
+      {
+        title: "Another colour",
+        art: "anothercolour",
+        body: "Bought the same top in another colour? Open the first one and tap Add another colour. Take a photo and everything else is copied.",
+        go: { label: "Open my closet", href: "/closet" },
+      },
+    ],
+  },
   {
     id: "2026-12-g",
     date: "December 2026",

@@ -29,7 +29,7 @@ const TABLE: Record<string, string> = {
   profiles: "accounts", items: "pieces", outfits: "outfits", designs: "designs", outfit_wears: "worn outfits", wear_log: "wear days",
   wear_selfies: "mirror photos", body_profiles: "measurements", user_prefs: "settings", friendships: "friends", partnerships: "partners",
   polls: "polls", poll_options: "poll options", poll_voters: "poll invites", poll_votes: "votes", photos_r2: "photo records",
-  push_tokens: "notification sign-ups", ai_limits: "AI limits", drive_backups: "Drive settings", item_repairs: "repairs",
+  push_tokens: "notification sign-ups", ai_limits: "AI limits", drive_backups: "Drive settings", item_repairs: "repairs", hijab_styles: "hijab styles", outfit_styles: "outfit styles",
 };
 
 export function DbBackups() {

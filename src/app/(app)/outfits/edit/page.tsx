@@ -8,6 +8,9 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { ClosetBrowser } from "@/components/ClosetBrowser";
 import { FinishLook } from "@/components/FinishLook";
+import { StylePicker } from "@/components/HijabStyleSheet";
+import { isHijab, suggestStyle, type HijabStyle } from "@/lib/hijabSuggest";
+import { myStyles, outfitStyles, setOutfitStyle } from "@/lib/hijabStyles";
 import { OutfitBoard, slotFor } from "@/components/OutfitBoard";
 import { ErrorNote, Panel, Spinner } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
@@ -38,6 +41,11 @@ function Editor() {
   const [view, setView] = useState<"avatar" | "board">(AVATAR_ENABLED ? "avatar" : "board");
   const [avatarOpts, setAvatarOpts] = useState<OutfitAvatarOptions>({});
   const [finishing, setFinishing] = useState(false);
+  // hijab styles: which of your styles goes with this outfit (your own outfits only)
+  const [styles, setStyles] = useState<HijabStyle[]>([]);
+  const [styleId, setStyleId] = useState<string | null>(null);
+  const [picking, setPicking] = useState(false);
+  const [styleUse, setStyleUse] = useState<Map<string, string>>(new Map());
 
   useEffect(() => {
     (async () => {
@@ -51,6 +59,22 @@ function Editor() {
           setMeta({ title: o.title, occasion: o.occasion, planned_for: o.planned_for ?? "", note: o.note, event: o.event ?? "", people: o.people ?? [] });
           if (o.avatar) setAvatarOpts(o.avatar as OutfitAvatarOptions);
         }
+      }
+      if (forId === uid) {
+        // your styles, the one linked to this outfit, and when each was last planned (to give them all a turn)
+        myStyles().then(async (list) => {
+          setStyles(list);
+          if (!list.length) return;
+          const links = await outfitStyles();
+          if (outfitId) setStyleId(links.get(outfitId) ?? null);
+          const { data: os } = await db.from("outfits").select("id, planned_for, created_at").in("id", [...links.keys()]);
+          const last = new Map<string, string>();
+          for (const o of os ?? []) {
+            const sid = links.get(o.id as string)!, day = ((o.planned_for as string | null) ?? (o.created_at as string)).slice(0, 10);
+            if (!last.has(sid) || last.get(sid)! < day) last.set(sid, day);
+          }
+          setStyleUse(last);
+        }).catch(() => undefined); // no styles table yet: no styles
       }
       const { data: p } = await db.from("profiles").select("*").eq("id", forId).maybeSingle<Profile>();
       setWearer(p ?? null);
@@ -69,6 +93,7 @@ function Editor() {
   const repeated = useMemo(() => repeats(layout.map((l) => l.item_id), all, meta.event, meta.people, wears, outfitId ?? undefined, localDay()),
     [layout, all, meta.event, meta.people, wears, outfitId]);
   const urls = useSignedUrls(layout.map((l) => (all[l.item_id] ? displayPath(all[l.item_id]) : null)));
+  const styleUrls = useSignedUrls(picking ? styles.map((x) => x.photo_path) : []);
   const selectedIds = useMemo(() => new Set(layout.map((l) => l.item_id)), [layout]);
 
   if (loading) return <Spinner label="Opening the outfit board…" />;
@@ -110,6 +135,10 @@ function Editor() {
     const res = outfitId
       ? await db.from("outfits").update(row).eq("id", outfitId)
       : await db.from("outfits").insert({ ...row, owner_id: wearer!.id, created_by: uid }).select("id").single();
+    if (!res.error && !forPartner && styles.length) {
+      const id = outfitId ?? (res.data as { id?: string } | null)?.id;
+      if (id) await setOutfitStyle(id, styleId).catch(() => undefined); // the outfit is saved either way
+    }
     setSaving(false);
     if (!res.error && forPartner) {
       const id = outfitId ?? (res.data as { id?: string } | null)?.id;
@@ -184,6 +213,27 @@ function Editor() {
             <FinishLook outfit={layout.map((l) => all[l.item_id]).filter(Boolean)} pool={source === "mine" && forPartner ? mine : theirs}
               onClose={() => setFinishing(false)}
               onAdd={(item) => { if (!selectedIds.has(item.id)) toggle(item); }} />
+          )}
+          {!forPartner && styles.length > 0 && (() => {
+            const pieces = layout.map((l) => all[l.item_id]).filter(Boolean);
+            if (!pieces.some(isHijab) && !styleId) return null;
+            const chosen = styles.find((s) => s.id === styleId) ?? null;
+            const tip = suggestStyle(styles, pieces, styleUse);
+            return (
+              <div className="flex items-center gap-3 rounded-2xl bg-paper px-4 py-3">
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-semibold">Hijab style</p>
+                  <p className="truncate text-sm text-mute">{chosen ? chosen.name : tip ? `Suggested: ${tip.name}` : "None yet"}</p>
+                </div>
+                {!chosen && tip && <button type="button" className="btn btn-ghost btn-sm shrink-0" onClick={() => setStyleId(tip.id)}>Use it</button>}
+                <button type="button" className="btn btn-ghost btn-sm shrink-0" onClick={() => setPicking(true)}>{chosen ? "Change" : "Pick"}</button>
+              </div>
+            );
+          })()}
+          {picking && (
+            <StylePicker styles={styles} urls={styleUrls} current={styleId}
+              suggested={suggestStyle(styles, layout.map((l) => all[l.item_id]).filter(Boolean), styleUse)?.id ?? null}
+              onPick={setStyleId} onClose={() => setPicking(false)} />
           )}
           {!forPartner && <RepeatWarning repeats={repeated} />}
           {(() => {

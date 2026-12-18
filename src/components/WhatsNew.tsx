@@ -117,7 +117,82 @@ const ART: Record<NewArt, () => React.ReactElement> = {
   gaps: ArtGaps,
   search: ArtSearch,
   dbbackup: ArtDbBackup,
+  prep: ArtPrep,
+  hijabstyles: ArtHijabStyles,
+  anothercolour: ArtAnotherColour,
 };
+
+function ArtPrep() {
+  const tick = (y: number, done: boolean, text: string) => (
+    <g transform={`translate(150 ${y})`}>
+      <rect width="18" height="18" rx="5" fill={done ? COBALT : "#fff"} stroke={done ? COBALT : MUTE} strokeWidth="1.8" />
+      {done && <path d="M4.5 9.5 l3 3 l6 -7" fill="none" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />}
+      <text x="28" y="13.5" fontSize="11" fill={done ? MUTE : INK} textDecoration={done ? "line-through" : undefined}>{text}</text>
+    </g>
+  );
+  return (
+    <svg viewBox="0 0 300 240" className="h-full w-full" aria-hidden="true">
+      {/* a moon over an iron, next to the checklist */}
+      <path d="M84 34 a22 22 0 1 0 22 28 a18 18 0 0 1 -22 -28 z" fill={MANILA} />
+      <g transform="translate(70 150)">
+        <path d="M-46 30 Q-44 -14 6 -22 L46 -22 Q52 -22 52 -14 L52 30 Z" fill="#fff" stroke={INK} strokeWidth="3" strokeLinejoin="round" />
+        <path d="M-14 -22 Q-8 -46 20 -46 L36 -46 Q44 -46 44 -38 L44 -22" fill="none" stroke={INK} strokeWidth="3" />
+        <rect x="-46" y="30" width="98" height="7" rx="3" fill={INK} />
+        {[0, 1, 2].map((k) => <path key={k} d={`M${-40 + k * 10} ${-4 - k * 3} q-6 -8 0 -16 q6 -8 0 -16`} fill="none" stroke="#9dbbe8" strokeWidth="2.2" strokeLinecap="round" transform="translate(-14 -10)" />)}
+        <path d="M52 -6 q22 -4 26 26" fill="none" stroke={MUTE} strokeWidth="2" strokeLinecap="round" />
+      </g>
+      <rect x="138" y="60" width="148" height="132" rx="14" fill="#fff" stroke={LINE} strokeWidth="1.5" />
+      <text x="150" y="84" fontSize="11" fontWeight="700" fill={INK}>For tomorrow</text>
+      {tick(98, true, "Iron the shirt")}
+      {tick(126, false, "Wash the trousers")}
+      {tick(154, false, "Collect the abaya")}
+    </svg>
+  );
+}
+
+function ArtHijabStyles() {
+  // three little portraits, each wearing a different style, and a step card
+  const head = (x: number, fill: string, k: number) => (
+    <g key={k} transform={`translate(${x} 92)`}>
+      <rect x="-40" y="-60" width="80" height="112" rx="14" fill="#fff" stroke={k === 1 ? COBALT : LINE} strokeWidth={k === 1 ? 2.5 : 1.5} />
+      <circle cy="-14" r="13" fill="#d9b99b" />
+      {k === 0 && <path d="M-22 -10 q0 -32 22 -32 q22 0 22 32 l4 34 q-26 10 -52 0 z" fill={fill} />}
+      {k === 1 && <path d="M-20 -14 q0 -28 20 -28 q20 0 20 28 l10 30 l-12 18 l-24 -6 l-22 4 z" fill={fill} />}
+      {k === 2 && <path d="M-19 -18 q0 -24 19 -24 q19 0 19 24 l2 18 q-10 8 -21 8 q-11 0 -21 -8 z" fill={fill} />}
+      <circle cy="-14" r="11" fill="#d9b99b" />
+      <path d="M-30 34 q30 -20 60 0 v12 h-60 z" fill={fill} opacity="0.85" />
+    </g>
+  );
+  return (
+    <svg viewBox="0 0 300 240" className="h-full w-full" aria-hidden="true">
+      {head(58, "#9dbbe8", 0)}{head(150, ROSE, 1)}{head(242, "#3b4a6b", 2)}
+      <g transform="translate(150 196)">
+        <rect x="-112" y="-20" width="224" height="40" rx="12" fill={INK} />
+        <text x="-96" y="-2" fontSize="9.5" fill="#c3c8d4">1. Underscarf on</text>
+        <text x="-96" y="12" fontSize="9.5" fill="#c3c8d4">2. Long side over the left shoulder</text>
+      </g>
+    </svg>
+  );
+}
+
+function ArtAnotherColour() {
+  return (
+    <svg viewBox="0 0 300 240" className="h-full w-full" aria-hidden="true">
+      {[{ x: 82, fill: INK, label: "Black" }, { x: 218, fill: "#f4f1e8", label: "Cream" }].map((c, k) => (
+        <g key={k} transform={`translate(${c.x} 112)`}>
+          <rect x="-58" y="-82" width="116" height="164" rx="16" fill="#fff" stroke={k ? COBALT : LINE} strokeWidth={k ? 2.5 : 1.5} />
+          <g transform="translate(0 -14)"><Tee x={0} y={0} s={1.5} fill={c.fill} /></g>
+          <circle cx="-40" cy="44" r="6" fill={c.fill} stroke="rgba(0,0,0,.25)" />
+          <text x="-28" y="48" fontSize="11" fontWeight="700" fill={INK}>{c.label} tee</text>
+          <text x="-46" y="66" fontSize="9" fill={MUTE}>Zara, M, cotton</text>
+        </g>
+      ))}
+      <path d="M144 100 h12" stroke={COBALT} strokeWidth="3" strokeLinecap="round" />
+      <path d="M150 94 v12" stroke={COBALT} strokeWidth="3" strokeLinecap="round" />
+      <text x="150" y="224" textAnchor="middle" fontSize="10.5" fill={MUTE}>Same details, new colour</text>
+    </svg>
+  );
+}
 
 function ArtStyleIt() {
   // one piece in the middle, five little outfits around it

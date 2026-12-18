@@ -188,6 +188,7 @@ export default function SettingsPage() {
         <RowLink title="HangTag Wrapped" hint="Your year in clothes: most worn, top colours and your style." href="/wrapped" />
         <RowLink title="Closet gaps" hint="What's missing, worked out from what you own." href="/gaps" />
         <RowLink title="Tailor and repairs" hint="Pieces being fixed, and when to pick them up." href="/repairs" />
+        <RowLink title="Hijab styles" hint="The ways you tie your hijab, with photos and steps." href="/hijab-styles" />
         <RowLink title="Lookbook" hint="Your mirror photos of outfits you wore. Only you see them." href="/lookbook" />
         <RowLink title="Clear out" hint="Let go of pieces you don't wear." href="/clearout" />
         <RowLink title="Recently deleted" hint="Bring back pieces and outfits deleted in the last 30 days." href="/bin" />

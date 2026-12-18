@@ -340,6 +340,7 @@ export default function ItemPage() {
                 <button type="button" className="btn btn-ghost btn-sm" onClick={() => setRepairing(true)}>Needs fixing</button>
               )}
               <button type="button" className="btn btn-ghost btn-sm" onClick={() => setStyling(true)}>Style it 5 ways</button>
+              <Link href={`/add?like=${item.id}`} className="btn btn-ghost btn-sm">Add another colour</Link>
               {repairing && (
                 <RepairSheet item={item} repair={repair} onClose={() => setRepairing(false)}
                   onSaved={(rp, since) => { setRepair(rp); setItem({ ...item, repair_since: since }); setDraft((d) => d && { ...d, repair_since: since }); }} />

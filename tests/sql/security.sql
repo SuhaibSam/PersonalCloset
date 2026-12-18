@@ -167,6 +167,35 @@ do $$ begin
 end $$;
 reset role;
 
+-- ── Hijab styles (December 2026)
+reset role;
+insert into public.hijab_styles(id, owner_id, name, photo_path) values ('55555555-0000-0000-0000-000000000001', 'aaaaaaaa-0000-0000-0000-000000000001', 'Everyday wrap', 'aaaaaaaa-0000-0000-0000-000000000001/styles/1.jpg');
+insert into public.outfits(id, owner_id, created_by, title) values ('66666666-0000-0000-0000-000000000001', 'bbbbbbbb-0000-0000-0000-000000000002', 'bbbbbbbb-0000-0000-0000-000000000002', 'B outfit');
+insert into public.hijab_styles(id, owner_id, name) values ('55555555-0000-0000-0000-000000000002', 'bbbbbbbb-0000-0000-0000-000000000002', 'B style');
+select set_config('request.jwt.sub', 'bbbbbbbb-0000-0000-0000-000000000002', false);
+set role authenticated;
+select pg_temp.hidden($$select * from public.hijab_styles where owner_id = 'aaaaaaaa-0000-0000-0000-000000000001'$$, 'a friend seeing someone''s hijab styles');
+select pg_temp.denied($$update public.hijab_styles set name = 'x' where id = '55555555-0000-0000-0000-000000000001'$$, 'a friend changing someone''s style');
+select pg_temp.denied($$delete from public.hijab_styles where id = '55555555-0000-0000-0000-000000000001'$$, 'a friend deleting someone''s style');
+select pg_temp.denied($$insert into public.hijab_styles(owner_id, name) values ('aaaaaaaa-0000-0000-0000-000000000001', 'x')$$, 'a style in someone else''s name');
+select pg_temp.denied($$insert into public.hijab_styles(name, photo_path) values ('x', 'aaaaaaaa-0000-0000-0000-000000000001/styles/1.jpg')$$, 'someone else''s photo as your style');
+select pg_temp.denied($$insert into public.hijab_styles(name, photo_path) values ('x', 'bbbbbbbb-0000-0000-0000-000000000002/items/1.png')$$, 'a style photo outside the styles folder');
+select pg_temp.denied($$insert into public.outfit_styles(outfit_id, style_id) values ('66666666-0000-0000-0000-000000000001', '55555555-0000-0000-0000-000000000001')$$, 'linking someone else''s style to your outfit');
+select pg_temp.denied($$insert into public.outfit_styles(outfit_id, style_id) values ((select id from public.outfits where owner_id = 'aaaaaaaa-0000-0000-0000-000000000001' limit 1), '55555555-0000-0000-0000-000000000002')$$, 'linking your style to someone else''s outfit');
+do $$ begin
+  if public.can_read_photo('bbbbbbbb-0000-0000-0000-000000000002', 'aaaaaaaa-0000-0000-0000-000000000001/styles/1.jpg') then raise exception 'SECURITY CHECK FAILED: a friend can open a hijab style photo'; end if;
+end $$;
+-- your own: allowed
+do $$ begin
+  insert into public.outfit_styles(outfit_id, style_id) values ('66666666-0000-0000-0000-000000000001', '55555555-0000-0000-0000-000000000002');
+  if (select count(*) from public.outfit_styles) <> 1 then raise exception 'CHECK FAILED: linking your own style to your own outfit'; end if;
+end $$;
+reset role;
+select set_config('request.jwt.sub', 'aaaaaaaa-0000-0000-0000-000000000001', false);
+set role authenticated;
+select pg_temp.hidden($$select * from public.outfit_styles$$, 'seeing someone''s outfit styles');
+reset role;
+
 -- ── signed out
 set role anon;
 select pg_temp.hidden($$select * from public.items$$, 'signed out: seeing clothes');
@@ -174,6 +203,7 @@ select pg_temp.hidden($$select * from public.profiles where can_invite$$, 'signe
 select pg_temp.hidden($$select * from public.feedback$$, 'signed out: reading feedback');
 select pg_temp.hidden($$select * from public.wear_selfies$$, 'signed out: seeing selfies');
 select pg_temp.hidden($$select * from public.item_repairs$$, 'signed out: seeing repairs');
+select pg_temp.hidden($$select * from public.hijab_styles$$, 'signed out: seeing hijab styles');
 select pg_temp.denied($$select public.bin_list()$$, 'signed out: reading Recently deleted');
 select pg_temp.denied($$insert into public.web_vitals(page, metric, value, device) values ('/x', 'LCP', 1, 'phone')$$, 'signed out: writing speed measurements');
 reset role;

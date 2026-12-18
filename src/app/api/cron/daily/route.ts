@@ -8,6 +8,7 @@ import { emptyOldBins } from "@/lib/server/bin";
 import { planLimits, size, WARN_AT } from "@/lib/server/limits";
 import { latestChecks } from "@/lib/server/checks";
 import { backupDatabase } from "@/lib/server/dbBackup";
+import { prepFor, prepLine } from "@/lib/prep";
 import type { Item, Outfit } from "@/lib/types";
 
 export const runtime = "nodejs";
@@ -100,6 +101,34 @@ export async function GET(req: Request) {
     }
     report.reminded = reminded;
   } catch (e) { report.remindError = (e as Error).message; await logServerError("Evening reminders", e); }
+
+  // 1a. tonight's prep: in the evening, for an outfit planned for tomorrow, what to iron, wash, collect…
+  try {
+    let preps = 0;
+    if (pushConfigured()) {
+      const next = (day: string) => new Date(Date.parse(`${day}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+      const ahead = [...around, new Date(utc.getTime() + 2 * 86_400_000).toISOString().slice(0, 10)];
+      const { data: planned } = await db.from("outfits").select("id, owner_id, title, layout, planned_for")
+        .in("planned_for", ahead).in("status", ["saved", "accepted"]).is("deleted_at", null);
+      const list = ((planned ?? []) as Pick<Outfit, "id" | "owner_id" | "title" | "layout" | "planned_for">[])
+        .filter((o) => { const t = here(o.owner_id); return o.planned_for === next(t.day) && EVENING(t.hour); });
+      if (list.length) {
+        const { data: its } = await db.from("items").select("*").in("id", [...new Set(list.flatMap((o) => o.layout.map((l) => l.item_id)))]).is("deleted_at", null);
+        const byId = new Map(((its ?? []) as Item[]).map((i) => [i.id, i]));
+        for (const o of list) {
+          const pieces = o.layout.map((l) => byId.get(l.item_id)).filter((i): i is Item => Boolean(i) && i!.owner_id === o.owner_id);
+          const tasks = prepFor(pieces);
+          if (!tasks.length) continue; // nothing to do: no need to say so
+          preps += await notify([o.owner_id], {
+            title: "Tonight's prep",
+            body: `For “${o.title || "tomorrow's outfit"}”: ${prepLine(tasks)}`.slice(0, 180),
+            url: "/today",
+          }, `prep:${o.id}:${o.planned_for}`);
+        }
+      }
+    }
+    report.preps = preps;
+  } catch (e) { report.prepError = (e as Error).message; await logServerError("Tonight's prep", e); }
 
   // 1b. tailor pick-ups: the evening before the pick-up day, and once the evening after if it's still there
   try {
