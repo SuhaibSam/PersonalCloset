@@ -19,7 +19,7 @@ export function EventFields({ event, people, onEvent, onPeople, known, past = fa
     <div className="space-y-3">
       <label className="block">
         <span className="mb-1 block text-sm font-medium">{past ? "Where did you wear it?" : "What's it for?"}</span>
-        <input className="field" placeholder="e.g. Eid at Khala's, Sara's wedding" value={event} maxLength={120} onChange={(e) => onEvent(e.target.value)} />
+        <input className="field" placeholder="e.g. Eid at Khala's, Sara's wedding…" value={event} maxLength={120} onChange={(e) => onEvent(e.target.value)} />
       </label>
       <div>
         <span className="mb-1 block text-sm font-medium">{past ? "Who was there?" : "Who'll be there?"}</span>
@@ -34,7 +34,7 @@ export function EventFields({ event, people, onEvent, onPeople, known, past = fa
           </ul>
         )}
         <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (name.trim()) add(name); }}>
-          <input className="field" placeholder="A name or a group" value={name} maxLength={40} onChange={(e) => setName(e.target.value)} aria-label="Add a person" />
+          <input className="field" placeholder="A name or a group…" value={name} maxLength={40} onChange={(e) => setName(e.target.value)} aria-label="Add a person" />
           <button className="btn btn-ghost shrink-0" disabled={!name.trim()}>Add</button>
         </form>
         {offer.length > 0 && (

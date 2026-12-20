@@ -53,7 +53,7 @@ export default function LookbookPage() {
               <li key={s.id}>
                 <button className="stage block aspect-[3/4] w-full overflow-hidden rounded-xl" onClick={() => setOpen(s)} aria-label={`${s.title || "Outfit"}, ${dayLabel(s.day)}`}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  {urls[s.path] && <img src={urls[s.path]} alt="" className="h-full w-full object-cover" />}
+                  {urls[s.path] && <img loading="lazy" decoding="async" src={urls[s.path]} alt="" className="h-full w-full object-cover" />}
                 </button>
               </li>
             ))}
@@ -69,7 +69,7 @@ export default function LookbookPage() {
           <div className="px-3 pb-2">
             <p className="mb-2 text-sm text-mute">{dayLabel(open.day)}</p>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            {urls[open.path] && <img src={urls[open.path]} alt={`How you wore ${open.title || "it"}`} className="mx-auto max-h-[60dvh] w-auto max-w-full rounded-xl object-contain" />}
+            {urls[open.path] && <img src={urls[open.path]} alt={`How you wore ${open.title || "it"}`} width={1200} height={1600} className="mx-auto h-auto max-h-[60dvh] w-auto max-w-full rounded-xl object-contain" />}
           </div>
         </Sheet>
       )}

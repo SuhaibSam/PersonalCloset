@@ -20,7 +20,7 @@ function Thumbs({ items, urls }: { items: Item[]; urls: Record<string, string> }
       {shown.map((i) => (
         <span key={i.id} className="stage grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-lg" title={i.name}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          {urls[displayPath(i)] && <img onError={(e) => { e.currentTarget.style.visibility = "hidden"; }} src={urls[displayPath(i)]} alt="" className="h-full w-full object-contain p-0.5" />}
+          {urls[displayPath(i)] && <img loading="lazy" decoding="async" onError={(e) => { e.currentTarget.style.visibility = "hidden"; }} src={urls[displayPath(i)]} alt="" className="h-full w-full object-contain p-0.5" />}
         </span>
       ))}
       {items.length > shown.length && <span className="ml-1 shrink-0 whitespace-nowrap text-xs text-mute">+{items.length - shown.length} more</span>}
@@ -91,7 +91,7 @@ export default function GapsPage() {
                   <li key={item.id} className="flex items-center gap-3 py-3">
                     <span className="stage grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-lg">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      {urls[displayPath(item)] && <img onError={(e) => { e.currentTarget.style.visibility = "hidden"; }} src={urls[displayPath(item)]} alt="" className="h-full w-full object-contain p-0.5" />}
+                      {urls[displayPath(item)] && <img loading="lazy" decoding="async" onError={(e) => { e.currentTarget.style.visibility = "hidden"; }} src={urls[displayPath(item)]} alt="" className="h-full w-full object-contain p-0.5" />}
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-medium">{item.name}</span>

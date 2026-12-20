@@ -97,7 +97,7 @@ export function AiBudget() {
         ? "The amount you added in Google AI Studio (Billing), in AED, and the day you added it."
         : "The balance Google AI Studio shows now, in AED. HangTag's count is a close estimate; this lines it up."}</p>
       <div className="flex items-center gap-2">
-        <input className="field w-28 text-right tabular-nums" inputMode="decimal" value={amount} placeholder="0" autoFocus aria-label="Amount in AED"
+        <input className="field w-28 text-right tabular-nums" inputMode="decimal" value={amount} placeholder="0" aria-label="Amount in AED" name="amount" autoComplete="off"
           onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ""))} onKeyDown={(e) => { if (e.key === "Enter") saveForm(); }} />
         <span className="text-mute">AED</span>
         {form === "topup" && <DatePicker label="Day you added it" value={date} onChange={setDate} placeholder="Today" className="min-w-0 flex-1" />}
@@ -123,13 +123,13 @@ export function AiBudget() {
             <span className="font-semibold">Wallet</span>
             <span className="text-xs text-mute">your Google AI Studio credit</span>
           </div>
-          <p className="mt-1 font-display text-3xl font-bold tabular-nums">{fmt(aed(w.balance))} AED</p>
+          <p className="mt-1 font-display text-3xl font-bold tabular-nums">{fmt(aed(w.balance))} AED</p>
           <dl className="mt-3 grid grid-cols-[1fr_auto] gap-y-1 tabular-nums">
-            <dt className="text-mute">Set aside for allowances</dt><dd className="text-right">− {fmt(aed(site.reserved ?? 0))} AED</dd>
-            <dt className="font-semibold">Yours (no limit)</dt><dd className="text-right font-semibold">{fmt(aed(site.pool?.left ?? 0))} AED left</dd>
+            <dt className="text-mute">Set aside for allowances</dt><dd className="text-right">− {fmt(aed(site.reserved ?? 0))} AED</dd>
+            <dt className="font-semibold">Yours (no limit)</dt><dd className="text-right font-semibold">{fmt(aed(site.pool?.left ?? 0))} AED left</dd>
           </dl>
           <p className="mt-2 text-xs text-mute">
-            {fmt(aed(site.spent))} AED used this month.{w.expired > 0.0005 ? ` ${fmt(aed(w.expired))} AED expired unused.` : ""}{" "}
+            {fmt(aed(site.spent))} AED used this month.{w.expired > 0.0005 ? ` ${fmt(aed(w.expired))} AED expired unused.` : ""}{" "}
             Allowances people don&apos;t use carry over for up to 12 months, and stay theirs.
           </p>
           {walletForm}
@@ -140,11 +140,11 @@ export function AiBudget() {
                   <li key={e.id} className="flex items-center gap-3 py-2">
                     <span className="min-w-0 flex-1">
                       <span className="block font-semibold tabular-nums">
-                        {e.kind === "topup" ? `+ ${fmt(aed(e.amount_usd))} AED` : `Correction ${e.amount_usd >= 0 ? "+" : "−"} ${fmt(aed(Math.abs(e.amount_usd)))} AED`}
+                        {e.kind === "topup" ? `+ ${fmt(aed(e.amount_usd))} AED` : `Correction ${e.amount_usd >= 0 ? "+" : "−"} ${fmt(aed(Math.abs(e.amount_usd)))} AED`}
                       </span>
                       <span className="block text-xs text-mute">
                         {day(e.created_at)}{e.kind === "topup" ? (e.left > 0.0005
-                          ? `. ${fmt(aed(e.left))} AED left, ${new Date(e.expires_at) > new Date() ? `expires ${day(e.expires_at)}` : "expired"}`
+                          ? `. ${fmt(aed(e.left))} AED left, ${new Date(e.expires_at) > new Date() ? `expires ${day(e.expires_at)}` : "expired"}`
                           : ". All used") : ""}
                       </span>
                     </span>
@@ -160,21 +160,21 @@ export function AiBudget() {
         <div className="rounded-2xl bg-chalk p-4 text-sm">
           <div className="flex items-baseline justify-between gap-3">
             <span className="font-semibold">This month</span>
-            <span className="tabular-nums text-mute">{fmt(aed(site.spent))} of {fmt(capAed)} AED used</span>
+            <span className="tabular-nums text-mute">{fmt(aed(site.spent))} of {fmt(capAed)} AED used</span>
           </div>
           <div className="mt-2 h-2 overflow-hidden rounded-full bg-line" aria-hidden="true">
             <div className="h-full bg-ink" style={{ width: `${Math.min(100, (site.spent / site.limit) * 100)}%` }} />
           </div>
           <dl className="mt-3 grid grid-cols-[1fr_auto] gap-y-1 tabular-nums">
-            <dt className="text-mute">Monthly budget</dt><dd className="text-right">{fmt(capAed)} AED</dd>
-            <dt className="text-mute">Set aside in limits below</dt><dd className="text-right">− {fmt(aed(promised))} AED</dd>
-            <dt className="font-semibold">For people with no limit (you)</dt><dd className="text-right font-semibold">{fmt(Math.max(0, capAed - aed(promised)))} AED</dd>
+            <dt className="text-mute">Monthly budget</dt><dd className="text-right">{fmt(capAed)} AED</dd>
+            <dt className="text-mute">Set aside in limits below</dt><dd className="text-right">− {fmt(aed(promised))} AED</dd>
+            <dt className="font-semibold">For people with no limit (you)</dt><dd className="text-right font-semibold">{fmt(Math.max(0, capAed - aed(promised)))} AED</dd>
           </dl>
           {pool && (
             <div className="mt-3 border-t border-line/70 pt-3">
               <div className="flex items-baseline justify-between gap-3">
                 <span className="font-semibold">Yours</span>
-                <span className="tabular-nums text-mute">{fmt(aed(pool.spent))} of {fmt(aed(pool.limit))} AED used</span>
+                <span className="tabular-nums text-mute">{fmt(aed(pool.spent))} of {fmt(aed(pool.limit))} AED used</span>
               </div>
               <div className="mt-2 h-2 overflow-hidden rounded-full bg-line" aria-hidden="true">
                 <div className="h-full bg-cobalt" style={{ width: `${pool.limit > 0 ? Math.min(100, (pool.spent / pool.limit) * 100) : 100}%` }} />
@@ -210,7 +210,7 @@ export function AiBudget() {
               <div className="mb-2 flex items-baseline justify-between gap-3">
                 <span className="min-w-0 truncate font-semibold">{r.name}{r.is_owner && <span className="font-normal text-mute"> (you)</span>}</span>
                 <span className="shrink-0 text-sm tabular-nums text-mute">
-                  {fmt(aed(r.spent_usd))}{lim !== null ? ` of ${fmt(aed(r.spent_usd + avail(r, lim)))}` : ""} AED
+                  {fmt(aed(r.spent_usd))}{lim !== null ? ` of ${fmt(aed(r.spent_usd + avail(r, lim)))}` : ""} AED
                 </span>
               </div>
               {lim !== null && (
@@ -219,13 +219,13 @@ export function AiBudget() {
                 </div>
               )}
               {lim !== null && (site?.people?.[r.user_id]?.carried ?? 0) > 0.0005 && (
-                <p className="mb-2 text-xs text-mute">Includes {fmt(aed(site!.people![r.user_id].carried))} AED saved from earlier months.</p>
+                <p className="mb-2 text-xs text-mute">Includes {fmt(aed(site!.people![r.user_id].carried))} AED saved from earlier months.</p>
               )}
               <Allowance
                 label={`Limit for ${r.name}`}
                 value={choice === "custom" ? { choice, amount: aed(r.limit_usd!) } : { choice }}
                 choices={["default", "none", "custom"]}
-                defaultLabel={r.is_owner ? "No limit (you)" : def === null ? "Default (no limit)" : `Default (${fmt(aed(def))} AED)`}
+                defaultLabel={r.is_owner ? "No limit (you)" : def === null ? "Default (no limit)" : `Default (${fmt(aed(def))} AED)`}
                 busy={busy === r.user_id}
                 onChange={(c, a) => setPerson(r.user_id, c, a)}
               />

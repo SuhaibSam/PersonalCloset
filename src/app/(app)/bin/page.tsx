@@ -53,7 +53,7 @@ export default function BinPage() {
                 <li key={key} className="flex items-center gap-3 rounded-2xl bg-paper p-3">
                   <span className="stage grid h-16 w-14 shrink-0 place-items-center overflow-hidden rounded-xl">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    {r.photo && urls[r.photo] ? <img src={urls[r.photo]} alt="" className="h-full w-full object-contain" /> : (
+                    {r.photo && urls[r.photo] ? <img loading="lazy" decoding="async" src={urls[r.photo]} alt="" className="h-full w-full object-contain" /> : (
                       <svg viewBox="0 0 24 24" className="h-6 w-6 text-mute" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="3" /><path d="M8 8h8M8 12h8M8 16h5" /></svg>
                     )}
                   </span>

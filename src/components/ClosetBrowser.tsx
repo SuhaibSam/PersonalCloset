@@ -1,7 +1,7 @@
 "use client";
 
 import { Picker } from "./Picker";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { CATEGORIES, SEASONS } from "@/lib/constants";
 import { displayPath, type Item } from "@/lib/types";
 import { useSignedUrls } from "@/lib/useSignedUrls";
@@ -44,8 +44,40 @@ export function ClosetBrowser({ items, linkToItem = true, onPick, selectedIds, d
   useEffect(() => { if (cat === "fixing" && !fixingCount) setCat("all"); }, [cat, fixingCount]);
   useEffect(() => { if (cat === "wash" && !washing.length) setCat("all"); }, [cat, washing.length]);
   useEffect(() => { if (cat === "stored" && !storedCount) setCat("all"); }, [cat, storedCount]);
-  // /closet?show=stored (from Today's season card)
-  useEffect(() => { if (typeof location !== "undefined" && new URLSearchParams(location.search).get("show") === "stored") setCat("stored"); }, []);
+  // The closet's search and filters live in the address (?q=…&cat=…), so Back from a piece, a reload
+  // or a shared link keeps them. Only the page's own closet (not the outfit editor's small picker),
+  // and the address is replaced, not added to: the back button still leaves the closet in one step.
+  const synced = useRef(false);
+  useEffect(() => {
+    if (dense || typeof location === "undefined") return;
+    const p = new URLSearchParams(location.search);
+    const show = p.get("show"); // /closet?show=stored (from Today's season card)
+    const c = p.get("cat") ?? (show === "stored" ? "stored" : null);
+    if (c && /^[a-z]{2,12}$/.test(c)) setCat(c);
+    const s2 = p.get("season"); if (s2 && /^[a-z]{2,12}$/.test(s2)) setSeason(s2);
+    const qq = p.get("q"); if (qq) setQ(qq.slice(0, 120));
+    if (p.get("fav") === "1") setFavs(true);
+    const so = p.get("sort"); if (so && so in SORTS) setSort(so as keyof typeof SORTS);
+    const b = p.get("brand"); if (b) setBrand(b.slice(0, 60));
+    synced.current = true;
+  }, [dense]);
+  useEffect(() => {
+    if (dense || !synced.current) return;
+    const t = setTimeout(() => { // typing waits a moment, so the address isn't rewritten on every letter
+      const p = new URLSearchParams(location.search);
+      const set = (k: string, v: string | null) => (v ? p.set(k, v) : p.delete(k));
+      set("q", q.trim() || null);
+      set("cat", cat !== "all" ? cat : null);
+      set("season", season !== "all" ? season : null);
+      set("fav", favs ? "1" : null);
+      set("sort", sort !== "newest" ? sort : null);
+      set("brand", brand !== "all" ? brand : null);
+      p.delete("show");
+      const next = `${location.pathname}${p.size ? `?${p}` : ""}${location.hash}`;
+      if (next !== `${location.pathname}${location.search}${location.hash}`) history.replaceState(history.state, "", next);
+    }, 350);
+    return () => clearTimeout(t);
+  }, [dense, q, cat, season, favs, sort, brand]);
   const active = (season !== "all" ? 1 : 0) + (brand !== "all" ? 1 : 0) + (favs ? 1 : 0) + (sort !== "newest" ? 1 : 0);
   const brands = useMemo(() => [...new Set(items.map((i) => i.brand?.trim()).filter(Boolean) as string[])].sort((a, b) => a.localeCompare(b)), [items]);
 
@@ -73,7 +105,7 @@ export function ClosetBrowser({ items, linkToItem = true, onPick, selectedIds, d
     <div>
       {!dense && (
         <div className="mb-3 flex gap-2">
-          <input className="field !py-2.5" placeholder="Try “green dress”" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search clothes" type="search" />
+          <input className="field !py-2.5" type="search" name="closetSearch" autoComplete="off" spellCheck={false} enterKeyHint="search" placeholder="Try “green dress”…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search clothes" />
           <button className={`btn shrink-0 !py-2 ${filtersOpen || active ? "btn-primary" : "btn-ghost"}`} onClick={() => setFiltersOpen(!filtersOpen)} aria-expanded={filtersOpen}>
             <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4" /></svg>
             Filter{active ? ` ${active}` : ""}
@@ -134,12 +166,13 @@ export function ClosetBrowser({ items, linkToItem = true, onPick, selectedIds, d
         </div>
       )}
       {dense && (
-        <input className="field mb-3 !py-2" placeholder="Search" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search clothes" />
+        <input className="field mb-3 !py-2" type="search" name="closetSearch" autoComplete="off" spellCheck={false} enterKeyHint="search" placeholder="Search…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search clothes" />
       )}
       {shown.length === 0 ? (
         <p className="py-10 text-center text-mute [overflow-wrap:anywhere]">{q.trim() ? `Nothing in your closet matches “${q.trim()}”.` : "Nothing matches these filters."}</p>
       ) : (
-        <div className={dense ? "grid grid-cols-3 gap-3" : "grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5"}>
+        // a big closet: the browser skips drawing cards that are off screen (they remember their size)
+        <div className={`${dense ? "grid grid-cols-3 gap-3" : "grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5"} ${shown.length > 60 ? "lazy-cards" : ""}`}>
           {shown.map((item) => (
             <GarmentCard
               key={item.id}

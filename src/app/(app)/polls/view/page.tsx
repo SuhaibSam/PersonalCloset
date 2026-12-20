@@ -1,5 +1,6 @@
 "use client";
 
+import { PhotoViewer } from "@/components/PhotoViewer";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { ErrorNote, PageTitle, Spinner } from "@/components/ui";
@@ -21,6 +22,7 @@ function Poll() {
   const [busy, setBusy] = useState(false);
   const [sure, setSure] = useState(false);
   const [big, setBig] = useState<string | null>(null);
+  const closeBig = useCallback(() => setBig(null), []);
 
   const load = useCallback(() => {
     pollsApi<{ poll: PollView }>({ query: `?id=${encodeURIComponent(id)}` })
@@ -89,7 +91,7 @@ function Poll() {
         <section className="mt-5 rounded-2xl bg-paper p-4">
           <label className="block">
             <span className="text-sm font-medium">Say why (optional)</span>
-            <input className="field mt-1.5" value={note} maxLength={140} onChange={(e) => setNote(e.target.value)} placeholder="The colour suits you!" />
+            <input className="field mt-1.5" value={note} maxLength={140} onChange={(e) => setNote(e.target.value)} placeholder="The colour suits you…" />
           </label>
           <button className="btn btn-primary mt-3 w-full justify-center" disabled={choice === null || busy} onClick={() => act({ action: "vote", idx: choice, note })}>
             {busy ? "Saving…" : poll.myVote === null ? (choice === null ? "Tap the one you like" : "Vote") : "Change my vote"}
@@ -120,11 +122,7 @@ function Poll() {
       )}
 
       {big && (
-        <div className="fixed inset-0 z-[70] grid place-items-center bg-black/80 p-4" role="dialog" aria-modal="true" aria-label="Outfit" onClick={() => setBig(null)}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={big} alt="Outfit" className="max-h-[85dvh] max-w-full rounded-xl bg-white object-contain" />
-          <button className="btn btn-ghost absolute bottom-6 bg-paper" onClick={() => setBig(null)}>Close</button>
-        </div>
+        <PhotoViewer src={big} alt="Outfit" white onClose={closeBig} />
       )}
     </div>
   );

@@ -20,7 +20,8 @@ export function Sheet({ title, onClose, children, labelledBy, footer }: { title:
     window.addEventListener("keydown", key);
     const lock = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    panel.current?.focus();
+    // focus the sheet for screen readers, unless something in it asked for focus (the Cancel of a delete)
+    if (!panel.current?.contains(document.activeElement)) panel.current?.focus();
     return () => { window.removeEventListener("keydown", key); document.body.style.overflow = lock; };
   }, [onClose]);
 

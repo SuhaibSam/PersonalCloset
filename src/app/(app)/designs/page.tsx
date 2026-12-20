@@ -93,9 +93,9 @@ function DesignCard({ d, urls, profile, onChange }: { d: Design; urls: Record<st
   return (
     <article className="rounded-2xl bg-paper p-3">
       <div className="stage relative grid aspect-square place-items-center rounded-2xl p-3">
-        {urls[d.image_path] && <img src={urls[d.image_path]} alt={d.garment} className="garment max-h-full max-w-full object-contain" />}
+        {urls[d.image_path] && <img loading="lazy" decoding="async" src={urls[d.image_path]} alt={d.garment} className="garment max-h-full max-w-full object-contain" />}
         {d.fabric_path && urls[d.fabric_path] && (
-          <img src={urls[d.fabric_path]} alt="Fabric" className="absolute bottom-3 right-3 h-16 w-16 rounded-xl object-cover shadow-md ring-2 ring-white" />
+          <img loading="lazy" decoding="async" src={urls[d.fabric_path]} alt="Fabric" className="absolute bottom-3 right-3 h-16 w-16 rounded-xl object-cover shadow-md ring-2 ring-white" />
         )}
         <span className="absolute left-3 top-3 rounded-full bg-paper/90 px-2.5 py-1 text-xs font-medium shadow-sm">{STATUS[d.status]}</span>
       </div>

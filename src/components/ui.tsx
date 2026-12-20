@@ -32,7 +32,7 @@ export function Spinner({ label }: { label?: string }) {
 export function PageTitle({ children, action }: { children: React.ReactNode; action?: React.ReactNode }) {
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
-      <h1 className="text-3xl font-bold sm:text-4xl">{children}</h1>
+      <h1 className="text-3xl font-bold text-balance sm:text-4xl">{children}</h1>
       {action}
     </div>
   );

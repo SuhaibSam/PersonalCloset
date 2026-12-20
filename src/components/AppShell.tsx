@@ -148,6 +148,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-dvh pb-24 md:pb-10">
+      {/* keyboard users: jump past the header straight to the page (shows only when tabbed to) */}
+      <a href="#main" className="sr-only z-[80] rounded-full bg-ink text-sm font-semibold text-on-ink focus:not-sr-only focus:fixed focus:px-4 focus:py-2 focus:left-3 focus:top-[calc(env(safe-area-inset-top,0px)+0.75rem)]">Skip to content</a>
       {/* the tour covers everything, so whoever sees it doesn't get "What's new" on top */}
       <Guide autoOpen={isNew} onDone={() => markUpdatesSeen(session.user.id)} />
       <WhatsNew uid={session.user.id} auto={!(isNew && !guideSeen())} owner={Boolean(profile?.can_invite)} />
@@ -179,7 +181,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       )}
       {switching && <div className="fixed inset-x-0 top-[env(safe-area-inset-top,0px)] z-40 h-0.5 animate-pulse bg-cobalt" aria-hidden="true" />}
-      <main className={`mx-auto max-w-6xl px-4 pt-6 transition-opacity duration-150 ${switching ? "pointer-events-none opacity-40" : ""}`}>{children}</main>
+      <main id="main" tabIndex={-1} className={`mx-auto max-w-6xl scroll-mt-20 px-4 pt-6 outline-none transition-opacity duration-150 ${switching ? "pointer-events-none opacity-40" : ""}`}>{children}</main>
 
       <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-paper/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden" aria-label="Main">
         <div className="mx-auto grid max-w-md grid-cols-5">

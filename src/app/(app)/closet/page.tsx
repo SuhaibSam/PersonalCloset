@@ -159,7 +159,7 @@ export default function ClosetPage() {
               <button className="btn bg-paper text-ink hover:bg-manila hover:text-on-manila" disabled={!count} onClick={() => setEditing(true)}>Edit {count || ""}</button>
               {ai.enabled ? (
                 <button className="btn bg-paper text-ink hover:bg-manila hover:text-on-manila" disabled={!count} onClick={redrawSelected}>
-                  Redraw {count || ""} {count > 0 && <span className="font-normal text-mute">≈ {cost.toFixed(cost < 10 ? 2 : 0)} AED</span>}
+                  Redraw {count || ""} {count > 0 && <span className="font-normal text-mute">≈ {cost.toFixed(cost < 10 ? 2 : 0)} AED</span>}
                 </button>
               ) : (
                 <span className="text-sm text-on-ink/70">AI redraw isn&apos;t available right now.</span>
@@ -170,7 +170,7 @@ export default function ClosetPage() {
                   onDeleted={(ids) => { setItems((list) => list?.filter((i) => !ids.includes(i.id)) ?? list); setSelected(new Set()); }} />
               )}
               {left !== null && count > 0 && cost > left && (
-                <p className="w-full text-sm text-on-ink-warn">That's more than this month's remaining budget (about {left.toFixed(0)} AED). Redrawing stops when it runs out.</p>
+                <p className="w-full text-sm text-on-ink-warn">That's more than this month's remaining budget (about {left.toFixed(0)} AED). Redrawing stops when it runs out.</p>
               )}
             </div>
           )}

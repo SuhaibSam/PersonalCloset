@@ -65,7 +65,7 @@ export function StyleItSheet({ piece, onClose }: { piece: Item; onClose: () => v
                 <li key={p.id} className="min-w-0">
                   <div className={`stage grid aspect-square place-items-center overflow-hidden rounded-xl ${p.id === piece.id ? "ring-2 ring-cobalt" : ""}`}>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    {urls[displayPath(p)] && <img onError={(e) => { e.currentTarget.style.visibility = "hidden"; }} src={urls[displayPath(p)]} alt="" className="h-full w-full object-contain p-1" />}
+                    {urls[displayPath(p)] && <img loading="lazy" decoding="async" onError={(e) => { e.currentTarget.style.visibility = "hidden"; }} src={urls[displayPath(p)]} alt="" className="h-full w-full object-contain p-1" />}
                   </div>
                   <p className="mt-1 truncate text-[11px] text-mute" title={p.name}>{p.name}</p>
                 </li>

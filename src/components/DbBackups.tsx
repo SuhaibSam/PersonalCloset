@@ -138,7 +138,7 @@ function RestoreSheet({ file, onClose }: { file: File; onClose: () => void }) {
             {who === "one" && (
               <label className="block">
                 <span className="text-sm font-semibold">Their username</span>
-                <input className="field mt-1" value={username} onChange={(e) => { setUsername(e.target.value); setSure(false); }} placeholder="@username" autoCapitalize="none" autoCorrect="off" />
+                <input className="field mt-1" value={username} onChange={(e) => { setUsername(e.target.value); setSure(false); }} placeholder="@username…" autoCapitalize="none" autoCorrect="off" />
               </label>
             )}
             <ErrorNote>{error}</ErrorNote>

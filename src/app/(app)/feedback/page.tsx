@@ -13,9 +13,9 @@ type Kind = "problem" | "idea" | "other";
 type Sent = { id: number; kind: Kind; message: string; status: string; reply: string | null; replied_at: string | null; created_at: string };
 
 const KINDS: { id: Kind; label: string; placeholder: string }[] = [
-  { id: "problem", label: "A problem", placeholder: "What happened, and what did you expect? For example: “The hijab looks too big on my blue dress.”" },
-  { id: "idea", label: "An idea", placeholder: "What would make HangTag better for you?" },
-  { id: "other", label: "Other", placeholder: "Tell us anything." },
+  { id: "problem", label: "A problem", placeholder: "What happened, and what did you expect? For example: “The hijab looks too big on my blue dress”…" },
+  { id: "idea", label: "An idea", placeholder: "What would make HangTag better for you…" },
+  { id: "other", label: "Other", placeholder: "Tell us anything…" },
 ];
 
 export default function FeedbackPage() {

@@ -54,7 +54,7 @@ export default function SignupPage() {
 
   return (
     <main className="mx-auto max-w-sm px-5 py-14">
-      <Link href="/"><Wordmark /></Link>
+      <Link href="/" className="inline-block py-2.5" aria-label="HangTag home"><Wordmark /></Link>
       {checkEmail ? (
         <>
           <h1 className="mt-10 text-4xl font-extrabold">Check your email</h1>
@@ -69,23 +69,23 @@ export default function SignupPage() {
           <form onSubmit={submit} className="space-y-4">
             <label className="block">
               <span className="mb-1 block text-sm font-medium">Your name</span>
-              <input className="field" required value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
+              <input className="field" name="name" required value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
             </label>
             <label className="block">
               <span className="mb-1 block text-sm font-medium">Username</span>
               <div className="flex items-center gap-1">
                 <span className="text-mute">@</span>
-                <input className="field" required value={username} onChange={(e) => setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ""))} autoComplete="username" maxLength={24} />
+                <input className="field" name="username" required value={username} onChange={(e) => setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ""))} autoComplete="username" spellCheck={false} autoCapitalize="none" autoCorrect="off" maxLength={24} />
               </div>
               <span className="mt-1 block text-xs text-mute">Friends find you by this.</span>
             </label>
             <label className="block">
               <span className="mb-1 block text-sm font-medium">Email</span>
-              <input className="field" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
+              <input className="field" type="email" name="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" spellCheck={false} autoCapitalize="none" />
             </label>
             <label className="block">
               <span className="mb-1 block text-sm font-medium">Password</span>
-              <input className="field" type="password" required value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" minLength={8} />
+              <input className="field" type="password" name="password" required value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" minLength={8} />
             </label>
             <ErrorNote>{error}</ErrorNote>
             <button className="btn btn-primary w-full !py-3" disabled={busy}>{busy ? "Creating account…" : "Create account"}</button>

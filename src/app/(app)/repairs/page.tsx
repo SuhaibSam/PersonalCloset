@@ -64,7 +64,7 @@ export default function RepairsPage() {
             <li key={item.id} className="flex gap-3 rounded-2xl bg-paper p-3">
               <Link href={`/item/${item.id}`} className="stage grid h-20 w-20 shrink-0 place-items-center overflow-hidden rounded-xl" aria-label={item.name}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                {urls[displayPath(item)] && <img onError={(e) => { e.currentTarget.style.visibility = "hidden"; }} src={urls[displayPath(item)]} alt="" className="h-full w-full object-contain p-1" />}
+                {urls[displayPath(item)] && <img loading="lazy" decoding="async" onError={(e) => { e.currentTarget.style.visibility = "hidden"; }} src={urls[displayPath(item)]} alt="" className="h-full w-full object-contain p-1" />}
               </Link>
               <div className="min-w-0 flex-1">
                 <p className="line-clamp-2 font-semibold [overflow-wrap:anywhere]">{item.name}</p>

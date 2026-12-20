@@ -50,7 +50,7 @@ function PollRow({ p }: { p: PollView }) {
         {p.options.map((o) => (
           <span key={o.idx} className="stage block h-16 w-12 overflow-hidden rounded-lg border-2 border-paper">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            {o.image && <img src={o.image} alt="" className="h-full w-full object-contain" />}
+            {o.image && <img loading="lazy" decoding="async" src={o.image} alt="" className="h-full w-full object-contain" />}
           </span>
         ))}
       </span>

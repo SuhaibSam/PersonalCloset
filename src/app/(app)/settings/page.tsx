@@ -208,7 +208,7 @@ export default function SettingsPage() {
         </Panel>
         <Panel title="Change password">
           <form onSubmit={changePassword} className="space-y-3">
-            <input className="field" type="password" autoComplete="new-password" placeholder="New password (8 or more characters)" value={password} onChange={(e) => setPassword(e.target.value)} aria-label="New password" />
+            <input className="field" type="password" autoComplete="new-password" placeholder="New password (8 or more characters)…" value={password} onChange={(e) => setPassword(e.target.value)} aria-label="New password" />
             <button className="btn btn-ghost">Change password</button>
           </form>
         </Panel>

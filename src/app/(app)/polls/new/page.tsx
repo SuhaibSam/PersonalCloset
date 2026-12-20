@@ -93,7 +93,7 @@ export default function NewPollPage() {
       <section className="rounded-2xl bg-paper p-4">
         <label className="block">
           <span className="font-semibold">What are you asking?</span>
-          <input className="field mt-2" value={question} maxLength={140} onChange={(e) => setQuestion(e.target.value)} placeholder="Which one for tonight?" />
+          <input className="field mt-2" value={question} maxLength={140} onChange={(e) => setQuestion(e.target.value)} placeholder="Which one for tonight…" />
         </label>
         <div className="mt-2 flex flex-wrap gap-2">
           {QUESTIONS.map((q) => <button key={q} className="chip" aria-pressed={question === q} onClick={() => setQuestion(q)}>{q}</button>)}

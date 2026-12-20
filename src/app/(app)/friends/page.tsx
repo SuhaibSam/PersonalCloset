@@ -101,7 +101,7 @@ export default function FriendsPage() {
 
       <section className="mb-8">
         <label className="mb-1 block font-medium" htmlFor="find">Find people</label>
-        <input id="find" className="field max-w-md" placeholder="Search by username or name" value={q} onChange={(e) => setQ(e.target.value)} />
+        <input id="find" className="field max-w-md" placeholder="Search by username or name…" value={q} onChange={(e) => setQ(e.target.value)} />
         {results.length > 0 && (
           <ul className="mt-3 max-w-xl space-y-2">
             {results.map((p) => {

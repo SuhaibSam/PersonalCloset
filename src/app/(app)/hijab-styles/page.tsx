@@ -48,7 +48,7 @@ export default function HijabStylesPage() {
                   onClick={() => setOpen(isOpen ? null : s.id)} aria-expanded={isOpen} aria-label={`${s.name}: ${isOpen ? "hide" : "show"} the steps`}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   {s.photo_path && urls[s.photo_path]
-                    ? <img src={urls[s.photo_path]} alt="" className="h-full w-full object-cover" onError={(e) => { e.currentTarget.style.visibility = "hidden"; }} />
+                    ? <img loading="lazy" decoding="async" src={urls[s.photo_path]} alt="" className="h-full w-full object-cover" onError={(e) => { e.currentTarget.style.visibility = "hidden"; }} />
                     : !s.photo_path && <NoPhoto />}
                 </button>
                 <div className="min-w-0 flex-1 px-1 pb-1 pt-2">

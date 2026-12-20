@@ -22,6 +22,7 @@ import { detailsHint, itemFields } from "@/lib/itemFields";
 import { dayLabel } from "@/lib/events";
 import { dueLabel, repairDone, repairOf, type Repair } from "@/lib/repairs";
 import { RepairSheet } from "@/components/RepairSheet";
+import { useLeaveGuard } from "@/lib/useLeaveGuard";
 import { StyleItSheet } from "@/components/StyleIt";
 import type { OutfitWear } from "@/lib/types";
 
@@ -66,6 +67,11 @@ export default function ItemPage() {
   }, [id]);
 
   const urls = useSignedUrls([item ? displayPath(item) : null, item?.original_path, item?.image_path, item?.studio_path, item?.back_path]);
+  // unsaved changes to the details (not the things that save straight away, like "I wore this")
+  const EDITABLE = ["name", "category", "color", "seasons", "tags", "notes", "is_private", "favorite", "use_studio", "brand", "size", "material", "pattern", "formality", "care", "wash_after", "stored_at"] as const;
+  const pick = (i: Item | null | undefined) => (i ? JSON.stringify(EDITABLE.map((k) => i[k] ?? null)) : "");
+  const dirty = Boolean(item && draft && item.owner_id === session?.user.id && !saving && pick(item) !== pick(draft));
+  useLeaveGuard(dirty);
 
   if (item === undefined) return <Spinner label="Loading…" />;
   if (!item || !draft) {
@@ -380,12 +386,12 @@ export default function ItemPage() {
             <div className={showSize ? "grid grid-cols-[1fr_8rem] gap-3" : ""}>
               <label className="block">
                 <span className="mb-1 block text-sm font-medium">Brand</span>
-                <input className="field" placeholder="Optional" value={draft.brand ?? ""} onChange={(e) => set({ brand: e.target.value })} />
+                <input className="field" placeholder="Optional…" value={draft.brand ?? ""} onChange={(e) => set({ brand: e.target.value })} />
               </label>
               {showSize && (
                 <label className="block">
                   <span className="mb-1 block text-sm font-medium">{fields.size?.label ?? "Size"}</span>
-                  <input className="field" placeholder={fields.size?.placeholder ?? ""} value={draft.size ?? ""} onChange={(e) => set({ size: e.target.value })} />
+                  <input className="field" placeholder={fields.size?.placeholder ? `${fields.size.placeholder}…` : ""} value={draft.size ?? ""} onChange={(e) => set({ size: e.target.value })} />
                 </label>
               )}
             </div>
@@ -421,12 +427,12 @@ export default function ItemPage() {
                   <div className={showPattern ? "grid grid-cols-2 gap-3" : ""}>
                     <label className="block">
                       <span className="mb-1 block text-sm font-medium">{fields.material.label}</span>
-                      <input className="field" placeholder={fields.material.placeholder} value={draft.material ?? ""} onChange={(e) => set({ material: e.target.value })} />
+                      <input className="field" placeholder={`${fields.material.placeholder}…`} value={draft.material ?? ""} onChange={(e) => set({ material: e.target.value })} />
                     </label>
                     {showPattern && (
                       <label className="block">
                         <span className="mb-1 block text-sm font-medium">Pattern</span>
-                        <input className="field" placeholder="Striped" value={draft.pattern ?? ""} onChange={(e) => set({ pattern: e.target.value })} />
+                        <input className="field" placeholder="Striped…" value={draft.pattern ?? ""} onChange={(e) => set({ pattern: e.target.value })} />
                       </label>
                     )}
                   </div>
@@ -446,16 +452,16 @@ export default function ItemPage() {
                   </div>
                   <label className="block">
                     <span className="mb-1 block text-sm font-medium">Tags</span>
-                    <input className="field" placeholder="work, linen, gift from mum" value={draft.tags.join(", ")}
+                    <input className="field" placeholder="work, linen, gift from mum…" value={draft.tags.join(", ")}
                       onChange={(e) => set({ tags: e.target.value.split(",").map((t) => t.trim()).filter(Boolean) })} />
                   </label>
                   <label className="block">
                     <span className="mb-1 block text-sm font-medium">Care</span>
-                    <input className="field" placeholder={fields.care} value={draft.care ?? ""} onChange={(e) => set({ care: e.target.value })} />
+                    <input className="field" placeholder={`${fields.care.replace(/[.…]$/, "")}…`} value={draft.care ?? ""} onChange={(e) => set({ care: e.target.value })} />
                   </label>
                   <label className="block">
                     <span className="mb-1 block text-sm font-medium">Notes</span>
-                    <textarea className="field min-h-20" value={draft.notes} onChange={(e) => set({ notes: e.target.value })} placeholder={fields.notes} />
+                    <textarea className="field min-h-20" value={draft.notes} onChange={(e) => set({ notes: e.target.value })} placeholder={`${fields.notes.replace(/[.…]$/, "")}…`} />
                   </label>
                 </div>
               </Panel>

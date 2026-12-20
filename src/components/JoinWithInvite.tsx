@@ -44,7 +44,7 @@ export function JoinWithInvite() {
       <form onSubmit={(e) => { e.preventDefault(); redeem(code); }} className="mt-8 space-y-4">
         <label className="block">
           <span className="mb-1 block text-sm font-medium">Invite code</span>
-          <input className="field font-semibold uppercase tracking-widest" required autoFocus value={code} maxLength={12}
+          <input className="field font-semibold uppercase tracking-widest" name="inviteCode" required value={code} maxLength={12} spellCheck={false} autoCapitalize="characters" autoCorrect="off"
             onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))} autoComplete="off" />
         </label>
         <ErrorNote>{error}</ErrorNote>

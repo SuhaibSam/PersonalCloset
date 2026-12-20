@@ -49,11 +49,11 @@ function LoginForm() {
     <form onSubmit={submit} className="space-y-4">
       <label className="block">
         <span className="mb-1 block text-sm font-medium">Email</span>
-        <input className="field" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+        <input className="field" type="email" name="email" autoComplete="email" spellCheck={false} autoCapitalize="none" required value={email} onChange={(e) => setEmail(e.target.value)} />
       </label>
       <label className="block">
         <span className="mb-1 block text-sm font-medium">Password</span>
-        <input className="field" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+        <input className="field" type="password" name="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
       </label>
       <ErrorNote>{error}</ErrorNote>
       {sent && <p className="text-sm text-mute">Check your inbox for a link to reset your password.</p>}
@@ -74,7 +74,7 @@ export default function LoginPage() {
   if (!isConfigured) return <SetupNotice />;
   return (
     <main className="mx-auto max-w-sm px-5 py-14">
-      <Link href="/"><Wordmark /></Link>
+      <Link href="/" className="inline-block py-2.5" aria-label="HangTag home"><Wordmark /></Link>
       <h1 className="mt-10 text-4xl font-extrabold">Welcome back</h1>
       <Suspense><LoginForm /></Suspense>
     </main>

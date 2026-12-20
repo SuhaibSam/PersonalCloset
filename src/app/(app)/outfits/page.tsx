@@ -258,13 +258,13 @@ function OutfitCard({ o, uid, items, urls, people, onRespond, onWore, onRemove }
         <div className="mt-3 flex flex-wrap gap-2">
           {o.status === "idea" && !forPartner ? (
             <>
-              <input className="field !py-1.5 text-sm" placeholder={`Say thanks to ${personName(creator).split(" ")[0]} (optional)`} value={reply} onChange={(e) => setReply(e.target.value)} />
+              <input className="field !py-1.5 text-sm" aria-label={`A thank-you to ${personName(creator).split(" ")[0]}`} name="reply" autoComplete="off" placeholder={`Say thanks to ${personName(creator).split(" ")[0]} (optional)…`} value={reply} onChange={(e) => setReply(e.target.value)} />
               <button className="btn btn-primary !py-1.5 text-sm" onClick={() => onRespond(o, "accepted", reply)}>Save to my outfits</button>
               <button className="btn btn-ghost !py-1.5 text-sm" onClick={() => onRespond(o, "declined", reply)}>Not for me</button>
             </>
           ) : o.status === "suggested" && !forPartner ? (
             <>
-              <input className="field !py-1.5 text-sm" placeholder={`Reply to ${personName(creator).split(" ")[0]} (optional)`} value={reply} onChange={(e) => setReply(e.target.value)} />
+              <input className="field !py-1.5 text-sm" aria-label={`A reply to ${personName(creator).split(" ")[0]}`} name="reply" autoComplete="off" placeholder={`Reply to ${personName(creator).split(" ")[0]} (optional)…`} value={reply} onChange={(e) => setReply(e.target.value)} />
               <button className="btn btn-rose !py-1.5 text-sm" onClick={() => onRespond(o, "accepted", reply)}>Love it, keep it</button>
               <button className="btn btn-ghost !py-1.5 text-sm" onClick={() => onRespond(o, "declined", reply)}>Not this time</button>
             </>

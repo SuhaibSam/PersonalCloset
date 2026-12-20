@@ -48,7 +48,7 @@ export function RepairSheet({ item, repair, onSaved, onClose }: {
           <div className="mt-2 flex flex-wrap gap-2">
             {FIXES.map((f) => <button key={f} type="button" className="chip" aria-pressed={tags.includes(f)} onClick={() => toggle(f)}>{f}</button>)}
           </div>
-          <input className="field mt-2" value={what} maxLength={200} onChange={(e) => setWhat(e.target.value)} placeholder="Or describe it" aria-label="What needs doing" />
+          <input className="field mt-2" value={what} maxLength={200} onChange={(e) => setWhat(e.target.value)} placeholder="Or describe it…" aria-label="What needs doing" />
         </section>
         <section>
           <h3 className="text-sm font-semibold">Where is it?</h3>
@@ -58,7 +58,7 @@ export function RepairSheet({ item, repair, onSaved, onClose }: {
           </div>
           {atShop && (
             <div className="mt-3 space-y-3">
-              <input className="field" value={shop} maxLength={80} onChange={(e) => setShop(e.target.value)} placeholder="Which shop" aria-label="Which shop" />
+              <input className="field" value={shop} maxLength={80} onChange={(e) => setShop(e.target.value)} placeholder="Which shop…" aria-label="Which shop" />
               <DatePicker label="Pick it up on" placeholder="Pick-up day (optional)" value={due} onChange={setDue} />
               <p className="text-xs text-mute">You&apos;ll get a reminder the evening before.</p>
             </div>

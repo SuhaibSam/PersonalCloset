@@ -1,5 +1,6 @@
 "use client";
 
+import { PhotoViewer } from "@/components/PhotoViewer";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { AiBudget } from "@/components/AiBudget";
@@ -24,7 +25,7 @@ const ADVICE: Record<string, string> = {
 };
 const MB = 1024 * 1024, GB = 1024 * MB;
 const size = (b: number) => (b >= GB ? `${(b / GB).toFixed(b >= 10 * GB ? 0 : 1)} GB` : b >= MB ? `${Math.round(b / MB)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
-const aed = (usd: number) => `${(usd * AED).toFixed(usd * AED < 10 ? 1 : 0)} AED`;
+const aed = (usd: number) => `${(usd * AED).toFixed(usd * AED < 10 ? 1 : 0)} AED`;
 const TABS = [
   { id: "overview", label: "Overview" },
   { id: "people", label: "People" },
@@ -295,6 +296,7 @@ const KIND_LABEL: Record<string, string> = { problem: "Problem", idea: "Idea", o
 function FeedbackList({ items, reload }: { items: AdminFeedback[]; reload: () => void }) {
   const [show, setShow] = useState<"open" | "all">("open");
   const [big, setBig] = useState<string | null>(null);
+  const closeBig = useCallback(() => setBig(null), []);
   const list = show === "open" ? items.filter((f) => f.status !== "done") : items;
   return (
     <>
@@ -303,11 +305,7 @@ function FeedbackList({ items, reload }: { items: AdminFeedback[]; reload: () =>
         <ul className="mt-4 space-y-3">{list.map((f) => <FeedbackCard key={f.id} f={f} reload={reload} onZoom={setBig} />)}</ul>
       )}
       {big && (
-        <div className="fixed inset-0 z-[70] grid place-items-center bg-black/80 p-4" role="dialog" aria-modal="true" aria-label="Screenshot" onClick={() => setBig(null)}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={big} alt="Screenshot" className="max-h-[85dvh] max-w-full rounded-xl object-contain" />
-          <button className="btn btn-ghost absolute bottom-6 bg-paper" onClick={() => setBig(null)}>Close</button>
-        </div>
+        <PhotoViewer src={big} alt="Screenshot" onClose={closeBig} />
       )}
     </>
   );
@@ -351,7 +349,7 @@ function FeedbackCard({ f, reload, onZoom }: { f: AdminFeedback; reload: () => v
         </div>
       )}
       <textarea className="field mt-3 min-h-[4.5rem] resize-y text-sm" value={reply} maxLength={2000} onChange={(e) => setReply(e.target.value)}
-        placeholder={f.reply ? "Write another reply" : `Reply to ${f.name} (they'll get a notification)`} aria-label={`Reply to ${f.name}`} />
+        placeholder={f.reply ? "Write another reply…" : `Reply to ${f.name} (they'll get a notification)…`} aria-label={`Reply to ${f.name}`} />
       <ErrorNote>{error}</ErrorNote>
       <div className="mt-3 flex flex-wrap gap-2">
         <button className="btn btn-primary btn-sm" disabled={!reply.trim() || busy} onClick={() => act({ action: "feedback", reply }, () => setReply(""))}>Send reply</button>

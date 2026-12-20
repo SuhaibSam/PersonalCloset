@@ -65,7 +65,7 @@ export function HijabStyleSheet({ uid, style, photoUrl, onSaved, onDeleted, onCl
           <div className="min-w-0 flex-1">
             <label className="block">
               <span className="text-sm font-semibold">Name</span>
-              <input className="field mt-1" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} placeholder="Everyday wrap" />
+              <input className="field mt-1" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} placeholder="Everyday wrap…" />
             </label>
             <button type="button" className="btn btn-ghost btn-sm mt-2" onClick={() => pickRef.current?.click()}>{shown ? "Change photo" : "Add a photo"}</button>
             <input ref={pickRef} type="file" accept="image/*" className="hidden" aria-label="Style photo"
@@ -130,7 +130,7 @@ export function StylePicker({ styles, urls, current, suggested, onPick, onClose 
               aria-pressed={current === s.id} onClick={() => { onPick(s.id); onClose(); }}>
               <span className="stage grid aspect-[4/5] place-items-center overflow-hidden rounded-xl">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                {s.photo_path ? urls[s.photo_path] && <img src={urls[s.photo_path]} alt="" className="h-full w-full object-cover" onError={(e) => { e.currentTarget.style.visibility = "hidden"; }} /> : <NoPhoto />}
+                {s.photo_path ? urls[s.photo_path] && <img loading="lazy" decoding="async" src={urls[s.photo_path]} alt="" className="h-full w-full object-cover" onError={(e) => { e.currentTarget.style.visibility = "hidden"; }} /> : <NoPhoto />}
               </span>
               <span className="mt-1.5 block truncate text-sm font-semibold">{s.name}</span>
               {suggested === s.id && <span className="text-xs font-medium text-cobalt">Suggested</span>}

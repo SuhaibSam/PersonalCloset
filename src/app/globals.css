@@ -32,7 +32,11 @@
   --font-sans: "Instrument Sans", ui-sans-serif, system-ui, sans-serif;
 }
 
-html { background: var(--color-chalk); color: var(--color-ink); color-scheme: light; }
+html { background: var(--color-chalk); color: var(--color-ink); color-scheme: light; -webkit-tap-highlight-color: transparent; }
+/* no 300ms double-tap-zoom wait on taps (pinch zoom still works) */
+a, button, input, select, textarea, label, [role="button"] { touch-action: manipulation; }
+/* on a computer the page doesn't bounce past its ends; phones keep pull-to-refresh */
+@media (pointer: fine) { html { overscroll-behavior: none; } }
 
 /* Dark theme: the same names, darker values. Manila tags stay manila. */
 html.dark {
@@ -156,6 +160,11 @@ h1, h2, h3, .font-display { font-family: var(--font-display); letter-spacing: -0
   font-size: 0.95rem;
 }
 .field:focus { outline: 2px solid var(--color-cobalt); outline-offset: -1px; }
+/* search boxes look like the other fields (no browser styling or built-in clear button) */
+/* long closet grids: cards off screen aren't drawn until you scroll near them */
+.lazy-cards > * { content-visibility: auto; contain-intrinsic-size: auto 14rem; }
+input[type="search"].field { -webkit-appearance: none; appearance: none; }
+input[type="search"]::-webkit-search-cancel-button, input[type="search"]::-webkit-search-decoration { -webkit-appearance: none; appearance: none; }
 
 .btn {
   flex-shrink: 0;
@@ -174,8 +183,11 @@ h1, h2, h3, .font-display { font-family: var(--font-display); letter-spacing: -0
 .btn-on-ink { background: transparent; color: var(--color-on-ink); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-on-ink) 40%, transparent); }
 .btn-on-ink:hover:not(:disabled) { background: color-mix(in srgb, var(--color-on-ink) 12%, transparent); }
 .btn-rose { background: var(--color-rose); color: var(--color-on-ink); }
+.btn-rose:hover:not(:disabled) { background: color-mix(in srgb, var(--color-rose) 85%, black); }
 .btn-danger { background: transparent; color: #b42318; box-shadow: inset 0 0 0 1px #f0c4bf; }
 .dark .btn-danger { color: #ff8f96; box-shadow: inset 0 0 0 1px #5a2a30; }
+.btn-danger:hover:not(:disabled) { background: #fdecea; box-shadow: inset 0 0 0 1px #b42318; }
+.dark .btn-danger:hover:not(:disabled) { background: #3a1d22; box-shadow: inset 0 0 0 1px #ff8f96; }
 
 .chip {
   flex-shrink: 0; /* chips keep their size; a row of them scrolls sideways or wraps */
@@ -183,6 +195,8 @@ h1, h2, h3, .font-display { font-family: var(--font-display); letter-spacing: -0
   box-shadow: inset 0 0 0 1px var(--color-line); background: transparent; white-space: nowrap;
 }
 .chip[aria-pressed="true"] { background: var(--color-ink); color: var(--color-on-ink); box-shadow: none; }
+button.chip:hover:not(:disabled):not([aria-pressed="true"]), a.chip:hover { background: var(--color-paper); box-shadow: inset 0 0 0 1px var(--color-mute); }
+button.chip:disabled { opacity: 0.5; cursor: not-allowed; }
 }
 
 @media (prefers-reduced-motion: reduce) {

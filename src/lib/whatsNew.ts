@@ -32,6 +32,31 @@ export type Update = { id: string; date: string; title: string; things: NewThing
 
 export const UPDATES: Update[] = [
   {
+    id: "2026-12-i",
+    date: "December 2026",
+    title: "Smoother and safer",
+    things: [
+      {
+        title: "Leave without saving?",
+        art: "prep",
+        fix: true,
+        body: "Changed an outfit or a piece's details and tapped away, or swiped back? HangTag now asks before your changes are lost.",
+      },
+      {
+        title: "Your closet remembers its filters",
+        art: "search",
+        fix: true,
+        body: "Search or pick a filter, open a piece, then go back: your search and filters are still there.",
+      },
+      {
+        title: "Safer delete questions",
+        art: "bin",
+        fix: true,
+        body: "When HangTag asks “Delete?”, Cancel is now the button that’s ready, so a stray press of Enter never deletes anything.",
+      },
+    ],
+  },
+  {
     id: "2026-12-h",
     date: "December 2026",
     title: "Ready for tomorrow",

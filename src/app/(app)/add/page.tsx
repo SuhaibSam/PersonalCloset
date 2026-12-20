@@ -403,7 +403,7 @@ export default function AddPage() {
           <label className="mt-6 flex cursor-pointer items-center gap-4 rounded-2xl bg-paper px-4 py-3.5">
             <span className="min-w-0 flex-1">
               <span className="block font-semibold">Studio photos</span>
-              <span className="block text-sm text-mute">Clean, wrinkle-free photos made by AI{left !== null ? `. ${left} AED ${ai.personal ? "of your allowance " : ""}left this month` : ""}</span>
+              <span className="block text-sm text-mute">Clean, wrinkle-free photos made by AI{left !== null ? `. ${left} AED ${ai.personal ? "of your allowance " : ""}left this month` : ""}</span>
             </span>
             <input type="checkbox" role="switch" className="peer sr-only" checked={useAi} onChange={(e) => setUseAi(e.target.checked)} />
             <span aria-hidden="true" className="relative h-7 w-12 shrink-0 rounded-full bg-line transition-colors peer-checked:bg-ink peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-cobalt after:absolute after:left-1 after:top-1 after:h-5 after:w-5 after:rounded-full after:bg-white after:shadow dark:peer-checked:after:bg-chalk after:transition-transform peer-checked:after:translate-x-5" />
@@ -569,8 +569,8 @@ export default function AddPage() {
               )}
               {c.draft && c.note && <p className="text-xs text-mute">{c.note}</p>}
               <div className="flex gap-2">
-                <input className="field" placeholder="Brand (optional)" value={c.brand ?? ""} onChange={(e) => update(c.key, { brand: e.target.value, brandEvidence: undefined })} aria-label="Brand" />
-                <input className="field w-24 shrink-0" placeholder="Size" value={c.size ?? ""} onChange={(e) => update(c.key, { size: e.target.value })} aria-label="Size" />
+                <input className="field" placeholder="Brand (optional)…" value={c.brand ?? ""} onChange={(e) => update(c.key, { brand: e.target.value, brandEvidence: undefined })} aria-label="Brand" />
+                <input className="field w-24 shrink-0" placeholder="Size…" value={c.size ?? ""} onChange={(e) => update(c.key, { size: e.target.value })} aria-label="Size" />
               </div>
               {(c.brandEvidence || ai.enabled) && (
                 <div className="flex items-center justify-between gap-2 text-xs text-mute">

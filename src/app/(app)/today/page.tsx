@@ -129,7 +129,7 @@ export default function TodayPage() {
           <form onSubmit={applyCity} className="flex flex-wrap items-end gap-2">
             <label className="min-w-0 flex-1">
               <span className="mb-1 block text-sm font-medium">Your city</span>
-              <input className="field" value={city} onChange={(e) => setCity(e.target.value)} placeholder="e.g. Dubai" />
+              <input className="field" value={city} onChange={(e) => setCity(e.target.value)} placeholder="e.g. Dubai…" />
             </label>
             <button className="btn btn-ghost">Check weather</button>
             <p className="w-full text-xs text-mute">Location is off, so tell us where you are. Or skip this, and outfits are picked without the weather.</p>
@@ -137,14 +137,15 @@ export default function TodayPage() {
         )}
 
         <div className="mt-5">
-          <p className="mb-2 text-sm font-medium">What&apos;s today for?</p>
+          <p className="mb-2 text-sm font-medium" id="today-for">What&apos;s today for?</p>
           <div className="-mx-1 flex flex-wrap gap-2 px-1">
             {OCCASIONS.map((o) => (
               <button key={o} className="chip" aria-pressed={occasion === o} onClick={() => setOccasion(o)}>{o}</button>
             ))}
           </div>
           <input className="field mt-3" value={note} onChange={(e) => setNote(e.target.value)} maxLength={200}
-            placeholder="Anything else? e.g. dinner at a nice restaurant, lots of walking" />
+            aria-label="Anything else about today" name="todayNote" autoComplete="off"
+            placeholder="Anything else? e.g. dinner out, lots of walking…" />
         </div>
 
         <button className="btn btn-primary mt-5 w-full !py-3 sm:w-auto" onClick={() => suggest(false)} disabled={busy || wState === "locating" || items.length < 2}>

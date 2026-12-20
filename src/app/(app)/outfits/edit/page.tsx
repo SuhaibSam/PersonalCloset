@@ -4,13 +4,14 @@ import { DatePicker } from "@/components/Picker";
 import { EventFields, RepeatWarning } from "@/components/EventFields";
 import { knownPeople, myWears, repeats } from "@/lib/events";
 import { localDay } from "@/lib/wear";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { ClosetBrowser } from "@/components/ClosetBrowser";
 import { FinishLook } from "@/components/FinishLook";
 import { StylePicker } from "@/components/HijabStyleSheet";
 import { isHijab, suggestStyle, type HijabStyle } from "@/lib/hijabSuggest";
 import { myStyles, outfitStyles, setOutfitStyle } from "@/lib/hijabStyles";
+import { useLeaveGuard } from "@/lib/useLeaveGuard";
 import { OutfitBoard, slotFor } from "@/components/OutfitBoard";
 import { ErrorNote, Panel, Spinner } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
@@ -22,7 +23,6 @@ import { AVATAR_ENABLED, AvatarView, type OutfitAvatarOptions } from "@/features
 
 function Editor() {
   const params = useSearchParams();
-  const router = useRouter();
   const { session, profile, partner } = useAuth();
   const uid = session!.user.id;
   const outfitId = params.get("id");
@@ -46,6 +46,14 @@ function Editor() {
   const [styleId, setStyleId] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
   const [styleUse, setStyleUse] = useState<Map<string, string>>(new Map());
+  // unsaved changes: what the outfit looked like when it opened, to compare against
+  const [baseline, setBaseline] = useState<string | null>(null);
+  const [styleTouched, setStyleTouched] = useState(false);
+  const snapshot = JSON.stringify({ layout: layout.map((l) => l.item_id), meta });
+  useEffect(() => { if (!loading && baseline === null) setBaseline(snapshot); }, [loading, baseline, snapshot]);
+  const dirty = !saving && baseline !== null && (snapshot !== baseline || styleTouched);
+  const guard = useLeaveGuard(dirty);
+  const pickStyle = (id: string | null) => { setStyleId(id); setStyleTouched(true); };
 
   useEffect(() => {
     (async () => {
@@ -145,7 +153,7 @@ function Editor() {
       if (id) tell(idea ? "friend_idea" : "outfit_for_you", id); // a notification on their phone
     }
     if (res.error) return setError(res.error.message.includes("row-level security") ? `${first} isn't taking outfit ideas right now, or you're no longer friends.` : res.error.message);
-    router.push("/outfits");
+    guard.go("/outfits");
   }
 
   return (
@@ -193,9 +201,9 @@ function Editor() {
         </div>
 
         <div className="mx-auto mt-5 max-w-md space-y-3">
-          <input className="field" placeholder="Name it, e.g. Friday dinner" value={meta.title} onChange={(e) => setMeta({ ...meta, title: e.target.value })} aria-label="Outfit name" />
+          <input className="field" placeholder="Name it, e.g. Friday dinner…" value={meta.title} onChange={(e) => setMeta({ ...meta, title: e.target.value })} aria-label="Outfit name" />
           <div className={`grid gap-3 ${idea ? "grid-cols-1" : "grid-cols-2"}`}>
-            <input className="field" placeholder="Occasion" value={meta.occasion} onChange={(e) => setMeta({ ...meta, occasion: e.target.value })} aria-label="Occasion" />
+            <input className="field" placeholder="Occasion…" value={meta.occasion} onChange={(e) => setMeta({ ...meta, occasion: e.target.value })} aria-label="Occasion" />
             {!idea && <DatePicker label="When to wear it" placeholder="Date (optional)" value={meta.planned_for} onChange={(v) => setMeta({ ...meta, planned_for: v })} />}
           </div>
           {!forPartner && (
@@ -225,7 +233,7 @@ function Editor() {
                   <p className="text-sm font-semibold">Hijab style</p>
                   <p className="truncate text-sm text-mute">{chosen ? chosen.name : tip ? `Suggested: ${tip.name}` : "None yet"}</p>
                 </div>
-                {!chosen && tip && <button type="button" className="btn btn-ghost btn-sm shrink-0" onClick={() => setStyleId(tip.id)}>Use it</button>}
+                {!chosen && tip && <button type="button" className="btn btn-ghost btn-sm shrink-0" onClick={() => pickStyle(tip.id)}>Use it</button>}
                 <button type="button" className="btn btn-ghost btn-sm shrink-0" onClick={() => setPicking(true)}>{chosen ? "Change" : "Pick"}</button>
               </div>
             );
@@ -233,7 +241,7 @@ function Editor() {
           {picking && (
             <StylePicker styles={styles} urls={styleUrls} current={styleId}
               suggested={suggestStyle(styles, layout.map((l) => all[l.item_id]).filter(Boolean), styleUse)?.id ?? null}
-              onPick={setStyleId} onClose={() => setPicking(false)} />
+              onPick={pickStyle} onClose={() => setPicking(false)} />
           )}
           {!forPartner && <RepeatWarning repeats={repeated} />}
           {(() => {
@@ -248,7 +256,7 @@ function Editor() {
               </p>
             );
           })()}
-          <textarea className="field min-h-20" placeholder={forPartner ? `A note for ${first}` : "Notes"} value={meta.note} onChange={(e) => setMeta({ ...meta, note: e.target.value })} aria-label="Note" />
+          <textarea className="field min-h-20" placeholder={forPartner ? `A note for ${first}…` : "Notes…"} value={meta.note} onChange={(e) => setMeta({ ...meta, note: e.target.value })} aria-label="Note" />
           <ErrorNote>{error}</ErrorNote>
           <button className={`btn w-full !py-3 ${forPartner && !idea ? "btn-rose" : "btn-primary"}`} onClick={save} disabled={saving}>
             {saving ? "Saving…" : idea ? `Send the idea to ${first}` : forPartner ? `Send to ${first}` : "Save outfit"}

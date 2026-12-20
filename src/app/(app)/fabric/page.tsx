@@ -207,13 +207,13 @@ export default function FabricPage() {
               ]} />
           </div>
           {garment === "custom" && !info.suits?.includes(custom) && (
-            <input className="field mt-2" value={custom} placeholder="e.g. bisht, co-ord set, bomber jacket" autoFocus
+            <input className="field mt-2" value={custom} placeholder="e.g. bisht, co-ord set, bomber jacket…"
               onChange={(e) => setCustom(e.target.value)} aria-label="What should it become?" />
           )}
           <div className="mt-3">
             <Panel title="Your wishes (optional)" open={!!notes || !!shapeUrl}
               hint={notes || shapeUrl ? [notes && "Described", shapeUrl && "shape photo added"].filter(Boolean).join(", ").replace(/^./, (x) => x.toUpperCase()) : "Describe it, or add a photo of a shape you love"}>
-              <textarea className="field min-h-20" value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={500} placeholder={hint} aria-label="How do you want it?" />
+              <textarea className="field min-h-20" value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={500} placeholder={`${hint.replace(/[.…]$/, "")}…`} aria-label="How do you want it?" />
               <p className="mt-4 text-sm font-medium">A shape you love</p>
               <p className="mb-2 text-xs text-mute">A screenshot from a shop or a photo of a dress you like. Only its cut is copied, never its colours or fabric.</p>
               <div className="flex items-center gap-3">

@@ -33,13 +33,13 @@ export function ChooseUsername() {
       <form onSubmit={save} className="mt-8 space-y-4">
         <label className="block">
           <span className="mb-1 block text-sm font-medium">Your name</span>
-          <input className="field" required value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
+          <input className="field" name="name" required value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
         </label>
         <label className="block">
           <span className="mb-1 block text-sm font-medium">Username</span>
           <div className="flex items-center gap-1">
             <span className="text-mute">@</span>
-            <input className="field" required autoFocus value={username} maxLength={24}
+            <input className="field" name="username" required value={username} maxLength={24} spellCheck={false} autoCapitalize="none" autoCorrect="off"
               onChange={(e) => setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ""))} autoComplete="username" />
           </div>
         </label>

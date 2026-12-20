@@ -163,7 +163,7 @@ function Grid({ items, urls, caption }: { items: Item[]; urls: Record<string, st
         <li key={i.id}>
           <Link href={`/item/${i.id}`} className="block">
             <span className="stage block aspect-square overflow-hidden rounded-xl">
-              {urls[displayPath(i)] && <img src={urls[displayPath(i)]} alt="" className="garment h-full w-full object-contain p-2" />}
+              {urls[displayPath(i)] && <img loading="lazy" decoding="async" src={urls[displayPath(i)]} alt="" className="garment h-full w-full object-contain p-2" />}
             </span>
             <span className="mt-1 block truncate text-xs font-medium">{i.name}</span>
             <span className="block truncate text-xs text-mute">{caption(i)}</span>

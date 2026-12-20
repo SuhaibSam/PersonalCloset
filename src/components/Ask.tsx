@@ -35,8 +35,9 @@ export function AskHost() {
   return (
     <Sheet title={r.only ? "Something went wrong" : "Are you sure?"} onClose={() => answer(false)} labelledBy={id}
       footer={<>
-        {!r.only && <button className="btn btn-ghost" onClick={() => answer(false)}>{r.no ?? "Cancel"}</button>}
-        <button className={`btn ${r.danger ? "btn-danger" : "btn-primary"}`} autoFocus onClick={() => answer(true)}>{r.yes ?? "OK"}</button>
+        {/* for a delete, Enter (or a stray tap of the keyboard) cancels; it never confirms */}
+        {!r.only && <button className="btn btn-ghost" autoFocus={r.danger} onClick={() => answer(false)}>{r.no ?? "Cancel"}</button>}
+        <button className={`btn ${r.danger ? "btn-danger" : "btn-primary"}`} autoFocus={!r.danger} onClick={() => answer(true)}>{r.yes ?? "OK"}</button>
       </>}>
       <p className="px-3 pb-2 text-[0.95rem] leading-relaxed text-ink">{r.message}</p>
     </Sheet>

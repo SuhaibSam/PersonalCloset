@@ -94,7 +94,7 @@ export default function ClearOutPage() {
   const photo = (i: Item) => (
     <Link href={`/item/${i.id}`} className="stage block aspect-square w-24 shrink-0 overflow-hidden rounded-xl">
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      {urls[displayPath(i)] && <img src={urls[displayPath(i)]} alt={i.name} className="h-full w-full object-contain p-2" />}
+      {urls[displayPath(i)] && <img loading="lazy" decoding="async" src={urls[displayPath(i)]} alt={i.name} className="h-full w-full object-contain p-2" />}
     </Link>
   );
 
@@ -146,7 +146,7 @@ export default function ClearOutPage() {
                 </div>
                 {giving === i.id ? (
                   <form className="mt-3 flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); patch(i, { leaving: "give", leaving_note: to.trim().slice(0, 60) || null }); setGiving(null); setTo(""); }}>
-                    <input className="field min-w-0 flex-1" placeholder="Who to? (optional)" value={to} maxLength={60} onChange={(e) => setTo(e.target.value)} autoFocus />
+                    <input className="field min-w-0 flex-1" aria-label="Who you're giving it to" name="giveTo" autoComplete="off" placeholder="Who to? (optional)…" value={to} maxLength={60} onChange={(e) => setTo(e.target.value)} />
                     <button className="btn btn-primary">Give away</button>
                     <button type="button" className="btn btn-ghost" onClick={() => { setGiving(null); setTo(""); }}>Cancel</button>
                   </form>

@@ -213,7 +213,7 @@ function Tags({ count, at, onPick }: { count: number; at: number; onPick: (n: nu
               className={`block origin-top ${current ? "motion-safe:animate-[guide-tag-pop_1.1s_ease-out]" : "motion-safe:animate-[guide-sway_3.6s_ease-in-out_infinite]"}`}
               style={current ? undefined : { animationDelay: `${-n * 0.55}s` }}
             >
-              <svg viewBox="0 0 20 34" className={`transition-all duration-300 ${current ? "h-11 w-[1.6rem]" : "h-8 w-[1.15rem]"}`} aria-hidden="true">
+              <svg viewBox="0 0 20 34" className={`transition-[height,width] duration-300 ${current ? "h-11 w-[1.6rem]" : "h-8 w-[1.15rem]"}`} aria-hidden="true">
                 <line x1="10" y1="0" x2="10" y2="9" stroke="var(--color-ink)" strokeWidth="1.3" />
                 <path d="M10 7 L18.5 14 V31.5 a1.5 1.5 0 0 1 -1.5 1.5 H3 a1.5 1.5 0 0 1 -1.5 -1.5 V14 Z"
                   fill={current || done ? "#ead9b2" : "#ffffff"} stroke={current ? "#1b2130" : "#b99c5e"} strokeWidth="1.3" strokeLinejoin="round" />
