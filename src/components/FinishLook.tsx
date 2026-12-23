@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 import { Sheet } from "@/components/Picker";
 import { finishTheLook } from "@/lib/finishLook";
+import { wardrobeOf } from "@/lib/gaps";
 import { displayPath, type Item } from "@/lib/types";
 import { useSignedUrls } from "@/lib/useSignedUrls";
 import { swatch } from "@/lib/colourNames";
@@ -23,7 +24,7 @@ export function FinishLook({ outfit, pool, onAdd, onClose }: { outfit: Item[]; p
           </p>
         ) : groups.map((g) => (
           <section key={g.slot}>
-            <h3 className="text-sm font-semibold">{g.label}</h3>
+            <h3 className="text-sm font-semibold">{g.slot === "accessory" && wardrobeOf(pool, "") === "men" ? "Accessories" : g.label}</h3>
             <ul className="mt-2 space-y-2">
               {g.picks.map(({ item, why }) => {
                 const dot = swatch(item);

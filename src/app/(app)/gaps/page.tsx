@@ -7,7 +7,7 @@ import { useAuth } from "@/lib/auth";
 import { closetGaps } from "@/lib/gaps";
 import { orphans } from "@/lib/styleIt";
 import { supabase } from "@/lib/supabase";
-import { displayPath, type Item } from "@/lib/types";
+import { bodyOf, displayPath, type Item } from "@/lib/types";
 import { useSignedUrls } from "@/lib/useSignedUrls";
 
 // Me → Closet gaps: what's missing (worked out from what you own), what's out of balance,
@@ -29,7 +29,7 @@ function Thumbs({ items, urls }: { items: Item[]; urls: Record<string, string> }
 }
 
 export default function GapsPage() {
-  const { session } = useAuth();
+  const { session, profile } = useAuth();
   const [items, setItems] = useState<Item[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
@@ -38,7 +38,7 @@ export default function GapsPage() {
       .then(({ data, error }) => (error ? setError(error.message) : setItems((data ?? []) as Item[])));
   }, [session]);
 
-  const { gaps, balance } = useMemo(() => (items ? closetGaps(items) : { gaps: [], balance: [] }), [items]);
+  const { gaps, balance } = useMemo(() => (items ? closetGaps(items, 5, bodyOf(profile?.avatar)) : { gaps: [], balance: [] }), [items, profile?.avatar]);
   const lonely = useMemo(() => (items ? orphans(items) : []), [items]);
   const urls = useSignedUrls([...gaps.flatMap((g) => g.goesWith.slice(0, 4)), ...lonely.map((o) => o.item)].map(displayPath));
 

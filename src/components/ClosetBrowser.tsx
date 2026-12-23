@@ -7,6 +7,7 @@ import { displayPath, type Item } from "@/lib/types";
 import { useSignedUrls } from "@/lib/useSignedUrls";
 import { GarmentCard } from "./GarmentCard";
 import { parseSearch, searchItems } from "@/lib/search";
+import { wardrobeOf } from "@/lib/gaps";
 
 type Props = {
   items: Item[];
@@ -31,6 +32,7 @@ const SORTS = {
 
 export function ClosetBrowser({ items, linkToItem = true, onPick, selectedIds, dense, selectable, onShown, onClean }: Props) {
   const [cat, setCat] = useState<string>("all");
+  const menswear = useMemo(() => wardrobeOf(items, "") === "men", [items]);
   const [season, setSeason] = useState<string>("all");
   const [q, setQ] = useState("");
   const [favs, setFavs] = useState(false);
@@ -105,7 +107,7 @@ export function ClosetBrowser({ items, linkToItem = true, onPick, selectedIds, d
     <div>
       {!dense && (
         <div className="mb-3 flex gap-2">
-          <input className="field !py-2.5" type="search" name="closetSearch" autoComplete="off" spellCheck={false} enterKeyHint="search" placeholder="Try “green dress”…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search clothes" />
+          <input className="field !py-2.5" type="search" name="closetSearch" autoComplete="off" spellCheck={false} enterKeyHint="search" placeholder={menswear ? "Try “navy shirt”…" : "Try “green dress”…"} value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search clothes" />
           <button className={`btn shrink-0 !py-2 ${filtersOpen || active ? "btn-primary" : "btn-ghost"}`} onClick={() => setFiltersOpen(!filtersOpen)} aria-expanded={filtersOpen}>
             <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4" /></svg>
             Filter{active ? ` ${active}` : ""}

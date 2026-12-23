@@ -160,9 +160,9 @@ export default function SettingsPage() {
 
       {/* studio photos */}
       <section className="mt-4 rounded-2xl bg-paper p-4">
-        <p className="font-semibold">Studio photos</p>
-        <p className="mb-3 text-sm text-mute">The body shape AI uses for pieces that aren&apos;t clearly cut for men or women.</p>
-        <div role="radiogroup" aria-label="Studio photo shape" className="grid grid-cols-3 rounded-full bg-chalk p-1">
+        <p className="font-semibold">Men&apos;s or women&apos;s clothes</p>
+        <p className="mb-3 text-sm text-mute">Used for studio photos and for suggestions like Closet gaps. Neutral works it out from your closet.</p>
+        <div role="radiogroup" aria-label="Men's or women's clothes" className="grid grid-cols-3 rounded-full bg-chalk p-1">
           {([["women", "Women's"], ["men", "Men's"], ["", "Neutral"]] as const).map(([v, label]) => (
             <button key={v || "n"} type="button" role="radio" aria-checked={body === v} onClick={() => setBodyNow(v)}
               className={`rounded-full px-2 py-2 text-sm font-semibold transition-colors ${body === v ? "bg-ink text-on-ink" : "text-mute hover:text-ink"}`}>{label}</button>
@@ -188,7 +188,7 @@ export default function SettingsPage() {
         <RowLink title="HangTag Wrapped" hint="Your year in clothes: most worn, top colours and your style." href="/wrapped" />
         <RowLink title="Closet gaps" hint="What's missing, worked out from what you own." href="/gaps" />
         <RowLink title="Tailor and repairs" hint="Pieces being fixed, and when to pick them up." href="/repairs" />
-        <RowLink title="Hijab styles" hint="The ways you tie your hijab, with photos and steps." href="/hijab-styles" />
+        {bodyOf(profile?.avatar) !== "men" && <RowLink title="Hijab styles" hint="The ways you tie your hijab, with photos and steps." href="/hijab-styles" />}
         <RowLink title="Lookbook" hint="Your mirror photos of outfits you wore. Only you see them." href="/lookbook" />
         <RowLink title="Clear out" hint="Let go of pieces you don't wear." href="/clearout" />
         <RowLink title="Recently deleted" hint="Bring back pieces and outfits deleted in the last 30 days." href="/bin" />

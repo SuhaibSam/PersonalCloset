@@ -10,6 +10,26 @@ import type { Item } from "./types.ts";
 export type Gap = { kind: string; category: string; colour: string; hex: string; goesWith: Item[]; score: number; why: string };
 export type Balance = { text: string; category: string };
 
+// whose closet it is: Me → body shape (Women / Men), or worked out from the clothes in it
+export type Wardrobe = "women" | "men";
+/** "men" or "women": the setting when there is one, otherwise a guess from the clothes. */
+export function wardrobeOf(closet: Pick<Item, "category" | "name">[], body: "women" | "men" | ""): Wardrobe {
+  if (body) return body;
+  const feminine = /\b(dress|skirt|abaya|hijab|shayla|khimar|niqab|blouse|heels?|handbag|clutch|kaftan|jalabiya|earrings?|necklace|bra|leggings)\b/i;
+  return closet.some((i) => i.category === "dress" || feminine.test(i.name)) ? "women" : "men";
+}
+
+const MEN: Record<string, string[]> = {
+  bottom: ["black", "navy", "denim", "beige", "grey", "olive", "charcoal"],
+  top: ["white", "black", "navy", "grey", "light blue", "olive", "beige"],
+  shoes: ["black", "white", "brown", "tan"],
+  outerwear: ["navy", "black", "camel", "olive", "grey"],
+  // bags, jewellery and scarves only if you already wear them (see below)
+  bag: ["black", "brown"],
+  jewelry: ["silver", "black"],
+  accessory: ["black", "brown", "navy"],
+};
+const OPTIONAL_FOR_MEN = new Set(["bag", "jewelry", "accessory"]);
 const CANDIDATES: Record<string, string[]> = {
   bottom: ["black", "navy", "denim", "beige", "white", "olive", "grey"],
   top: ["white", "black", "cream", "navy", "blush", "sage", "grey"],
@@ -22,15 +42,17 @@ const CANDIDATES: Record<string, string[]> = {
 const NAME: Record<string, string> = {
   bottom: "bottoms", top: "tops", shoes: "shoes", bag: "bags", outerwear: "jackets", accessory: "scarves or hijabs", jewelry: "jewellery",
 };
+const NAME_MEN: Record<string, string> = { ...NAME, bottom: "trousers", accessory: "belts or caps", jewelry: "watches" };
 /** "Black trousers or a skirt", "A camel bag", "Tan shoes", "Gold jewellery" */
-const kindName = (cat: string, colour: string) => {
+const kindName = (cat: string, colour: string, w: Wardrobe) => {
   const c = colour[0].toUpperCase() + colour.slice(1);
   const a = /^[aeiou]/i.test(colour) ? "An" : "A";
   switch (cat) {
-    case "bottom": return `${c} trousers or a skirt`;
+    case "bottom": return w === "men" ? `${c} trousers` : `${c} trousers or a skirt`;
+    case "top": return w === "men" ? `${a} ${colour} shirt or tee` : `${a} ${colour} top`;
     case "shoes": return `${c} shoes`;
-    case "jewelry": return `${c} jewellery`;
-    case "accessory": return `${a} ${colour} scarf or hijab`;
+    case "jewelry": return w === "men" ? `${a} ${colour} watch or bracelet` : `${c} jewellery`;
+    case "accessory": return w === "men" ? `${a} ${colour} belt or cap` : `${a} ${colour} scarf or hijab`;
     case "outerwear": return `${a} ${colour} jacket`;
     default: return `${a} ${colour} ${cat}`;
   }
@@ -49,14 +71,16 @@ function sameColour(a: Pick<Item, "color" | "color_hex">, hex: string) {
   return d < 90;
 }
 
-export function closetGaps(closet: Item[], limit = 5): { gaps: Gap[]; balance: Balance[] } {
+export function closetGaps(closet: Item[], limit = 5, body: "women" | "men" | "" = ""): { gaps: Gap[]; balance: Balance[] } {
   const mine = closet.filter((i) => !i.leaving);
   const by = (cat: string) => mine.filter((i) => i.category === cat);
-  const balance = balanceOf(by);
+  const w = wardrobeOf(mine, body);
+  const balance = balanceOf(by, w);
   const short = new Set(balance.map((b) => b.category));
   const gaps: Gap[] = [];
-  for (const [cat, colours] of Object.entries(CANDIDATES)) {
+  for (const [cat, colours] of Object.entries(w === "men" ? MEN : CANDIDATES)) {
     const owned = by(cat);
+    if (w === "men" && OPTIONAL_FOR_MEN.has(cat) && !owned.length) continue; // no bag suggestions for someone who doesn't carry one
     const partners = WITH[cat].flatMap(by);
     if (partners.length < 2) continue;
     for (const colour of colours) {
@@ -69,8 +93,8 @@ export function closetGaps(closet: Item[], limit = 5): { gaps: Gap[]; balance: B
       const lonely = goesWith.filter((p) => !owned.some((o) => colourScore(o, [p]).score >= 2)).length;
       const score = goesWith.length + lonely + (owned.length === 0 ? 4 : 0) + (short.has(cat) ? 8 : 0);
       gaps.push({
-        kind: kindName(cat, colour), category: cat, colour, hex, goesWith, score,
-        why: owned.length === 0 ? `You don't have any ${NAME[cat]} yet.` : lonely >= 2 ? `${lonely} of them have nothing like it to go with them now.` : "",
+        kind: kindName(cat, colour, w), category: cat, colour, hex, goesWith, score,
+        why: owned.length === 0 ? `You don't have any ${(w === "men" ? NAME_MEN : NAME)[cat]} yet.` : lonely >= 2 ? `${lonely} of them have nothing like it to go with them now.` : "",
       });
     }
   }
@@ -85,7 +109,7 @@ export function closetGaps(closet: Item[], limit = 5): { gaps: Gap[]; balance: B
   return { gaps: picked, balance };
 }
 
-function balanceOf(by: (cat: string) => Item[]): Balance[] {
+function balanceOf(by: (cat: string) => Item[], w: Wardrobe): Balance[] {
   const balance: Balance[] = [];
   const tops = by("top").length, bottoms = by("bottom").length, dresses = by("dress").length;
   if (tops >= 6 && bottoms * 3 < tops) balance.push({ category: "bottom", text: `You have ${tops} tops but ${bottoms === 0 ? "no" : `only ${bottoms}`} bottom${bottoms === 1 ? "" : "s"}. Every new bottom that goes with them makes up to ${tops} new outfits.` });
@@ -95,7 +119,7 @@ function balanceOf(by: (cat: string) => Item[]): Balance[] {
   if (clothes.has(3) && by("shoes").length && !levels("shoes").has(3) && !levels("shoes").has(2))
     balance.push({ category: "shoes", text: "You have dressy clothes, but no dressy shoes to wear with them." });
   if (clothes.has(0) || clothes.has(1)) {
-    if (by("shoes").length && !levels("shoes").has(0) && !levels("shoes").has(1)) balance.push({ category: "shoes", text: "All your shoes are dressy. Something easy, like trainers or flats, would go with your everyday clothes." });
+    if (by("shoes").length && !levels("shoes").has(0) && !levels("shoes").has(1)) balance.push({ category: "shoes", text: `All your shoes are dressy. Something easy, like ${w === "men" ? "trainers or loafers" : "trainers or flats"}, would go with your everyday clothes.` });
   }
   if (dresses + tops >= 8 && by("outerwear").length === 0) balance.push({ category: "outerwear", text: "You don't have a jacket or coat yet, for cooler evenings or air-conditioned offices." });
   return balance;

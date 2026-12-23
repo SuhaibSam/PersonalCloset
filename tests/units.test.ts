@@ -303,3 +303,25 @@ test("hijab styles: the right style for the outfit", () => {
   const yesterday = new Date(Date.now() - 864e5).toISOString().slice(0, 10);
   assert.equal(suggestStyle(two, [piece({ formality: "casual" })], new Map([["A", yesterday]]))?.name, "B");
 });
+
+test("closet gaps suit whose closet it is", () => {
+  const mens = [
+    piece({ name: "White shirt", category: "top", color: "white" }), piece({ name: "Navy polo", category: "top", color: "navy" }),
+    piece({ name: "Grey tee", category: "top", color: "grey" }), piece({ name: "Olive overshirt", category: "top", color: "olive" }),
+    piece({ name: "Light blue oxford", category: "top", color: "light blue" }), piece({ name: "Black tee", category: "top", color: "black" }),
+    piece({ name: "Beige chinos", category: "bottom", color: "beige" }), piece({ name: "White trainers", category: "shoes", color: "white" }),
+  ];
+  for (const body of ["men", ""] as const) {
+    const { gaps, balance } = closetGaps(mens, 10, body);
+    const text = [...gaps.map((g) => `${g.kind} ${g.why}`), ...balance.map((b) => b.text)].join(" | ");
+    assert.ok(!/skirt|bag|hijab|scarf|jewellery|blush|nude|flats/i.test(text), `no womenswear for men (${body || "worked out"}): ${text}`);
+    assert.ok(gaps.some((g) => g.category === "bottom" && /trousers$/.test(g.kind)), "trousers suggested");
+  }
+  // a man who does carry a bag can still get bag ideas
+  const withBag = [...mens, piece({ name: "Black backpack", category: "bag", color: "black" })];
+  assert.ok(closetGaps(withBag, 10, "men").gaps.every((g) => g.category !== "bag" || /^A (black|brown) bag$/.test(g.kind)));
+  // a women's closet (set, or worked out from a dress) keeps the full list
+  const womens = [...mens, piece({ name: "Floral dress", category: "dress", color: "pink" })];
+  assert.ok(closetGaps(womens, 10, "").gaps.some((g) => /skirt|bag|hijab/i.test(g.kind)));
+  assert.ok(closetGaps(mens, 10, "women").gaps.some((g) => /skirt|bag|hijab/i.test(g.kind)), "the setting wins");
+});

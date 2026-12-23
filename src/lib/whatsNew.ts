@@ -32,6 +32,20 @@ export type Update = { id: string; date: string; title: string; things: NewThing
 
 export const UPDATES: Update[] = [
   {
+    id: "2026-12-j",
+    date: "December 2026",
+    title: "Suggestions that fit you",
+    things: [
+      {
+        title: "Closet gaps for men's closets",
+        art: "gaps",
+        fix: true,
+        body: "Closet gaps no longer suggests skirts, bags, hijabs or jewellery for a men's closet. It follows Me → Men's or women's clothes, or works it out from your clothes.",
+        go: { label: "See my gaps", href: "/gaps" },
+      },
+    ],
+  },
+  {
     id: "2026-12-i",
     date: "December 2026",
     title: "Smoother and safer",
